@@ -6,11 +6,11 @@ const frames = [
 ];
 // Each gun keeps its projectile type and salvo geometry through overdrive.
 const guns=[
-  {kind:"needle", damage:1, speed:760, offsets:[0], angles:[0],
+  {kind:"needle", laneAngle:.062, damage:1, speed:760, offsets:[0], angles:[0],
     boost:{name:"三线聚束",speed:825,thrust:1.12,offsets:[-11,0,11],angles:[.035,0,-.035]}},
-  {kind:"fragment", damage:1, speed:555, offsets:[-9,9], angles:[-.055,.055],
+  {kind:"fragment", laneAngle:.028, mainInterval:.16, damage:1, speed:555, offsets:[-9,9], angles:[-.055,.055],
     boost:{name:"四路翼炮",speed:695,thrust:1.10,offsets:[-15,-6,6,15],angles:[-.20,-.055,.055,.20]}},
-  {kind:"heavy", damage:2, speed:435, offsets:[-13,0,13], angles:[0,0,0],
+  {kind:"heavy", laneAngle:.012, mainInterval:.36, damage:2, speed:435, offsets:[-13,0,13], angles:[0,0,0],
     boost:{name:"六管重炮",speed:575,thrust:1.08,offsets:[-21,-13,-5,5,13,21],angles:[0,0,0,0,0,0]}}
 ];
 const ammoPods={
@@ -19,6 +19,91 @@ const ammoPods={
   lance:{name:"贯穿光矛",rate:10,power:2,mark:"Ⅱ",color:"#78ebef"},
   seeker:{name:"追踪导弹",rate:10,power:1,mark:"✦",color:"#d4a5ff"}
 };
+const elements={
+  flame:{name:"烈焰弹芯",mark:"火",color:"#ff7950"},
+  frost:{name:"霜冻弹芯",mark:"冰",color:"#70deff"},
+  shock:{name:"雷鸣弹芯",mark:"雷",color:"#d399ff"}
+};
+const bossAmmoResist={overdrive:20,spread:20,lance:25,seeker:60};
+// Only the element assignments rotate. Resistance values stay fixed throughout a run.
+const bossAffinities=[
+  {flame:50,frost:-10,shock:15},
+  {flame:15,frost:50,shock:-10},
+  {flame:-10,frost:15,shock:50}
+];
+function bossSignal(){
+  // Endless stays at the defeated boss's rank until the next 25-second tick.
+  const endless=mission==="endless";
+  const group=endless?Math.max(bossKills,Math.floor(level/3)):Math.floor(level/3);
+  const rank=endless?(group+1)*3:level+1;
+  const affinity=bossAffinities[group%bossAffinities.length];
+  const [strong,,weak]=Object.keys(affinity).sort((a,b)=>affinity[b]-affinity[a]);
+  return {rank,affinity,strong,weak};
+}
+function drawBossRadar(c,signal,locked){
+  const {rank,affinity,strong,weak}=signal;
+  const accent="#81f4d6",angle=time*2.2;
+  c.save();c.translate(12,12);
+  c.fillStyle="#101b29ed";c.fillRect(0,0,234,54);
+  c.fillStyle=accent;c.fillRect(0,0,2,54);
+  c.save();c.translate(30,27);
+  c.lineWidth=1;c.strokeStyle="#39736d";
+  for(const r of [10,20]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+  }
+  c.beginPath();c.moveTo(-20,0);c.lineTo(20,0);c.moveTo(0,-20);c.lineTo(0,20);c.stroke();
+  c.save();c.rotate(angle);
+  c.fillStyle="#6df6c436";c.beginPath();c.moveTo(0,0);c.arc(0,0,20,-1,0);c.fill();
+  c.strokeStyle=accent;c.beginPath();c.moveTo(0,0);c.lineTo(20,0);c.stroke();c.restore();
+  c.fillStyle=elements[strong].color;c.beginPath();c.arc(9,-9,3,0,Math.PI*2);c.fill();
+  c.restore();
+  c.textAlign="left";c.font="bold 12px sans-serif";c.fillStyle=accent;
+  c.fillText((locked?"首领锁定":"首领预警")+"  /  "+(mission==="endless"?"强度 "+rank:"第 "+rank+" 关"),60,20);
+  c.font="bold 14px sans-serif";c.fillStyle=elements[strong].color;
+  c.fillText(elements[strong].mark+"抗 "+affinity[strong]+"%",60,41);
+  c.fillStyle=elements[weak].color;
+  c.fillText("推荐"+elements[weak].mark+" +"+(-affinity[weak])+"%",132,41);
+  c.restore();
+}
+function bulletDamage(e,s,damage=s.damage){
+  if(!e.boss)return damage;
+  const ammo=bossAmmoResist[s.ammo]??0,element=e.affinity?.[s.element]??0;
+  return damage*(1-ammo/100)*(1-element/100);
+}
+function impact(e,s){
+  if(protectedBoss(e))return;
+  const damage=bulletDamage(e,s);
+  strike(e,damage);
+  if(s.element==="shock"){
+    const next=fieldTarget(e,145,new Set([e]));
+    if(next){
+      strike(next,bulletDamage(next,s,s.damage*.45));
+      if(!e.arcFlash){
+        devices.push({kind:"arc",segments:[{from:{x:e.x,y:e.y,depth:4},to:{x:next.x,y:next.y}}],left:.1});
+        e.arcFlash=.1;
+      }
+    }
+  }else if(e.hp>0&&s.element==="frost"){
+    e.chill=1.5;
+  }else if(e.hp>0&&s.element==="flame"){
+    // Pool hits into four quarter-second ticks, even during rapid fire.
+    e.burn??={delay:.25,ticks:[0,0,0,0]};
+    for(let i=0;i<4;i++)e.burn.ticks[i]+=damage*.075;
+  }
+}
+function advanceElements(e,dt){
+  if(e.chill)e.chill=Math.max(0,e.chill-dt);
+  if(e.arcFlash)e.arcFlash=Math.max(0,e.arcFlash-dt);
+  if(!e.burn)return;
+  e.burn.delay-=dt;
+  while(e.burn&&e.burn.delay<=0&&e.hp>0){
+    const tick=e.burn.ticks.shift();
+    e.burn.ticks.push(0);
+    e.burn.delay+=.25;
+    strike(e,tick);
+    if(!e.burn.ticks[0])e.burn=null;
+  }
+}
 // Profiles follow the hangar order: Falcon, Kite, Bastion. Angles are radians from forward.
 const ammoProfiles={
   spread:[
@@ -37,15 +122,20 @@ const ammoProfiles={
     {angles:[-.55,-.28,0,.28,.55],speed:395}
   ]
 };
+function equipMagazine(p,kind,duration=9){
+  if(p.ammo[kind])p.ammo[kind].time=Math.max(p.ammo[kind].time,duration);
+  else p.ammo[kind]={time:duration,fire:0};
+}
 function weaponName(p,compact=false){
   const active=Object.entries(p.ammo);
   if(!active.length)return frames[p.frame].gun;
   if(compact&&active.length>1)return active.length+" 类弹仓齐射";
   return active.map(([kind,slot])=>ammoPods[kind].name+" "+Math.ceil(slot.time)+"s").join(" · ");
 }
-function projectile(p, kind, offset, angle, speed, damage){
+function projectile(p, kind, offset, angle, speed, damage,ammo=null){
   shots.push({x:p.x+offset,y:p.y-17,vx:Math.sin(angle)*speed,vy:-Math.cos(angle)*speed,
-    speed,damage,kind,life:2.4,hit:new Set(),c:kind==="lance"?"#78ebef":kind==="seeker"?"#d4a5ff":Art.colors[p.i]});
+    speed,damage,kind,ammo,element:p.element,life:2.4,hit:new Set(),
+    c:elements[p.element]?.color??(kind==="lance"?"#78ebef":kind==="seeker"?"#d4a5ff":Art.colors[p.i])});
 }
 function fireWeapon(p,ammo=null){
   const gun=guns[p.frame];
@@ -57,13 +147,15 @@ function fireWeapon(p,ammo=null){
   const damage=gun.damage+upgrades.power+(bonus?bonus.power+bossKills:0);
   salvo.angles.forEach((angle,i)=>{
     const offset=salvo.offsets?.[i]??(i-(salvo.angles.length-1)/2)*7;
-    projectile(p,kind,offset,angle,speed,damage);
+    projectile(p,kind,offset,angle,speed,damage,ammo);
   });
+  const angleStep=special ? .04 : gun.laneAngle;
   for(let i=0;i<upgrades.lanes;i++){
     const side=i%2===0?-1:1,band=1+Math.floor(i/2);
-    projectile(p,kind,side*(15+Math.min(band,8)*2),side*Math.min(.04*band,.5),speed,damage);
+    projectile(p,kind,side*(15+Math.min(band,8)*2),side*Math.min(angleStep*band,.5),speed,damage,ammo);
   }
-  let interval=frames[p.frame].interval/(1+(upgrades.rate+(bonus?bonus.rate+5*bossKills:0))/100);
+  const baseInterval=ammo ? frames[p.frame].interval : gun.mainInterval??frames[p.frame].interval;
+  let interval=baseInterval/(1+(upgrades.rate+(bonus?bonus.rate+5*bossKills:0))/100);
   if(p.phase>0)interval*=.46;
   if(p.i===0)Sound.effect("fire");
   return interval;
@@ -93,10 +185,10 @@ function advanceShot(s,dt){
     if(e.hp<=0||s.hit.has(e))continue;
     const along=clamp(((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
     if(Math.hypot(e.x-x-along*dx,e.y-y-along*dy)>e.r+2)continue;
-    strike(e,s.damage);
+    impact(e,s);
     if(s.kind==="fragment"){
       for(const neighbor of enemies){
-        if(neighbor!==e&&neighbor.hp>0&&near(e,neighbor,72+neighbor.r))strike(neighbor,Math.ceil(s.damage/2));
+        if(neighbor!==e&&neighbor.hp>0&&near(e,neighbor,72+neighbor.r))strike(neighbor,bulletDamage(neighbor,s,Math.ceil(s.damage/2)));
       }
       spark(e.x,e.y,"#ffce85",3);
     }
@@ -114,14 +206,17 @@ function drawShot(c,s){
   }
   c.restore();
 }
-function drawPod(c,d){
-  const payload=ammoPods[d.kind]||barragePods[d.kind];c.save();c.translate(d.x,d.y);c.textAlign="center";
+function drawPod(c,d,recommended){
+  const payload=ammoPods[d.kind]||elements[d.kind]||barragePods[d.kind];c.save();c.translate(d.x,d.y);c.textAlign="center";
   if(payload){
     c.strokeStyle="#ffe3c1";c.beginPath();c.moveTo(-18,-21);c.lineTo(-7,-4);c.moveTo(18,-21);c.lineTo(7,-4);c.stroke();
     c.fillStyle=payload.color;c.beginPath();c.arc(0,-21,18,Math.PI,2*Math.PI);c.fill();
     c.fillStyle="#222735";c.fillRect(-13,-8,26,21);c.strokeStyle=payload.color;c.strokeRect(-13,-8,26,21);
     c.fillStyle=payload.color;c.font="bold 16px sans-serif";c.fillText(payload.mark,0,9);
-    c.fillStyle="#191a28";c.fillRect(-38,16,76,20);c.fillStyle="#fff0d0";c.font="bold 14px sans-serif";c.fillText(payload.name,0,31);
+    const match=d.kind===recommended;
+    c.fillStyle=match?"#123832":"#191a28";c.fillRect(-38,16,76,20);
+    c.fillStyle=match?"#91ffda":"#fff0d0";c.font="bold 14px sans-serif";
+    c.fillText(match?"推荐 · "+payload.mark+"芯":payload.name,0,31,74);
   }else if(d.kind==="core"){
     c.fillStyle="#8cedff";c.beginPath();c.moveTo(0,-15);c.lineTo(13,-9);c.lineTo(10,7);c.lineTo(0,15);c.lineTo(-10,7);c.lineTo(-13,-9);c.closePath();c.fill();
     c.fillStyle="#18394e";c.font="bold 17px sans-serif";c.fillText("ϟ",0,7);

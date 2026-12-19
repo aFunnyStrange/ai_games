@@ -142,6 +142,29 @@ test("shield blocks a whole hit, armor reduces hull damage before wear and repai
   `);
 });
 
+test("main guns keep distinct opening and full-lane firepower against bosses and groups",()=>{
+  for(const lanes of [0,9]){
+    const results=[0,1,2].map(frame=>game(frame,0)(`
+      upgrades.lanes=${lanes};p.x=450;p.y=470;
+      function measure(offsets,r){
+        shots=[];p.fire=0;
+        enemies=offsets.map(dx=>({...target(450+dx,100),r,hp:100000}));
+        // Fire for 18 seconds, then let rounds in flight reach the targets.
+        for(let tick=0;tick<1200;tick++){
+          if(tick<1080)movePlayer(p,1/60,[]);
+          shots=shots.filter(s=>advanceShot(s,1/60));
+        }
+        return enemies.reduce((total,e)=>total+100000-e.hp,0);
+      }
+      [measure([0],58),measure([-100,-50,0,50,100],24)];
+    `));
+    const [light,medium,heavy]=results;
+    assert(medium[0]>light[0]*1.2);
+    assert(heavy[0]>medium[0]*1.2);
+    assert(medium[1]>Math.max(light[1],heavy[1]));
+  }
+});
+
 test("Falcon threads a narrow gap and Kite fragments damage neighboring aircraft",()=>{
   game(0,0)(`
     fireWeapon(p);assert.equal(shots.length,1);assert.equal(shots[0].vx,0);
@@ -234,7 +257,7 @@ test("rank 63 arc branches recursively, and a lone boss takes one field hit",()=
   `);
 });
 
-for(const frame of [0,1,2])test("rank 21 moves seeker drops to a single signature volley: "+frame,()=>{
+for(const frame of [0,1,2])test("rank 21 moves seeker drops to a three-second signature magazine: "+frame,()=>{
   game(frame,6)(`
     mission="endless";prepareLevel(19);ammoBag=["seeker"];dropAmmo(20,30);
     assert.equal(drops.pop().kind,"seeker");activateBarrage(p);assert.equal(shots.length,0);
@@ -243,12 +266,53 @@ for(const frame of [0,1,2])test("rank 21 moves seeker drops to a single signatur
     assert(drops.every(d=>d.kind!=="seeker"));
     p.emitter=null;p.signatureCd=0;upgrades.lanes=4;upgrades.power=7;
     activateBarrage(p);activateBarrage(p);
+    assert.equal(p.ammo.seeker.time,3);movePlayer(p,dt,[]);
     assert.equal(shots.length,[2,3,5][modelIndex]+4);
     assert(shots.every(s=>s.kind==="seeker"&&s.damage===guns[modelIndex].damage+14));
-    assert(!p.ammo.seeker);
     assert(modelIndex===2?fronts.length>0:p.emitter.kind===signatureKinds[modelIndex]);
+    shots=[];equipMagazine(p,"lance");
+    for(let i=0;i<179;i++)movePlayer(p,1/60,[]);
+    assert(shots.filter(s=>s.kind==="seeker").length>9);
+    assert(shots.some(s=>s.kind==="lance"));assert(p.ammo.seeker);
+    movePlayer(p,1/60,[]);assert(!p.ammo.seeker);
   `);
 });
+
+for(const frame of [0,1,2])test("seeker cooldown survives core resets and is per pilot: "+frame,()=>{
+  game(frame,6)(`
+    mission="endless";prepareLevel(20);
+    function tick(seconds){
+      for(let i=0;i<seconds*60;i++){movePlayer(p,1/60,[]);movePlayer(other,1/60,[]);advanceEmitters(1/60);}
+    }
+    activateBarrage(p);
+    assert.equal(p.seekerCd,18);
+    tick(2);pickup("core");
+    assert.equal(p.signatureCd,0);assert(p.ammo.seeker.time<1.01);
+    tick(2);assert(!p.ammo.seeker);tick(4);activateBarrage(p);assert(!p.ammo.seeker);tick(2);
+    tick(7);pickup("core");activateBarrage(p);
+    assert(p.signatureCd>0);assert(p.seekerCd>0);assert(!p.ammo.seeker);
+    activateBarrage(other);assert.equal(other.ammo.seeker.time,3);
+    tick(1);assert.equal(p.seekerCd,0);assert(!p.ammo.seeker);
+    tick(9);pickup("core");activateBarrage(p);
+    assert.equal(p.ammo.seeker.time,3);assert.equal(p.seekerCd,18);
+  `);
+});
+
+for(const [type,lastRank] of [["endless",9],["campaign",5]]){
+  test(type+" lane reward odds, final eligible rank and cumulative cap",()=>{
+    game(1,2)(`
+      mission="${type}";prepareLevel(${lastRank}-1);
+      Math.random=()=>.3;offerUpgrades();assert(!offers.some(o=>o.key==="lanes"));
+      Math.random=()=>.299;upgrades.lanes=8;offerUpgrades();
+      assert.equal(offers[0].key,"lanes");assert.equal(offers[0].value,1);
+      selectUpgrade(0);assert.equal(upgrades.lanes,9);
+      prepareLevel(${lastRank}-1);offerUpgrades();assert(!offers.some(o=>o.key==="lanes"));
+      upgrades.lanes=2;prepareLevel(${lastRank});Math.random=()=>0;offerUpgrades();
+      assert.equal(new Set(offers.map(o=>o.key)).size,3);
+      assert(!offers.some(o=>o.key==="lanes"));assert.equal(upgrades.lanes,2);
+    `);
+  });
+}
 
 test("complete supply bags give the intended item shares",()=>{
   game(0,0)(`
@@ -258,6 +322,8 @@ test("complete supply bags give the intended item shares",()=>{
     assert.equal(count("arc"),15);assert.equal(count("mine"),15);
     drops=[];for(let i=0;i<10;i++)dropAmmo(300,100);
     assert.equal(count("seeker"),1);
+    for(const kind of ["spread","lance","overdrive"])assert.equal(count(kind),2);
+    for(const kind of Object.keys(elements))assert.equal(count(kind),1);
   `);
 });
 
@@ -274,7 +340,7 @@ test("late endless ranks increase ordinary fighter durability and actual hit dam
 test("endless bosses rotate opening skills, telegraph, fire each wave and recover",()=>{
   game(2,0)(`
     mission="endless";
-    for(const [rank,kind,count] of [[3,"chevron",220],[6,"spiral",360],[9,"gate",240],[12,"chevron",220]]){
+    for(const [rank,kind,count] of [[3,"chevron",50],[6,"spiral",90],[9,"gate",80],[12,"chevron",50],[21,"chevron",220],[24,"spiral",360],[27,"gate",240]]){
       prepareLevel(rank-1);enemies=[];hazards=[];deploy(true);
       const boss=enemies[0];boss.y=100;enemyVolley(boss,p);
       assert.equal(boss.sustained.kind,kind);
@@ -290,7 +356,7 @@ test("endless bosses rotate opening skills, telegraph, fire each wave and recove
 });
 
 test("boss barrages overlap on screen and cycle despite the escort fire budget",()=>{
-  for(const rank of [3,6,9]){
+  for(const rank of [21,24,27]){
     const peak=game(2,0)(`
       mission="endless";prepareLevel(${rank}-1);spawnIn=99;deploy(true);
       const boss=enemies[0];boss.y=100;boss.hp=boss.max=1e7;
@@ -320,7 +386,7 @@ test("patrols and sentries hold, then charge a fixed point and explode without l
     const origin=foe.y;advanceCombo(foe,.5);assert.equal(foe.y,origin);
     const before=p.hp,points=score,loot=drops.length;
     for(let i=0;i<240&&foe.hp>0;i++)advanceCombo(foe,1/60);
-    assert.equal(foe.hp,0);assert.equal(p.hp,before-1);
+    assert.equal(foe.hp,0);assert.equal(p.hp,before-.6);
     assert.equal(score,points);assert.equal(drops.length,loot);
   `);
 });
@@ -374,23 +440,30 @@ test("challenge bosses respect the approach time and still arrive without kills"
 test("both modes deploy pulse and sweeping lasers, missile bursts and hostile mines",()=>{
   game(1,0)(`
     for(const m of ["campaign","endless"]){
-      mission=m;prepareLevel(m==="endless"?2:0);enemies=[];deploy(true);
+      mission=m;prepareLevel(m==="endless"?20:7);enemies=[];deploy(true);
       const boss=enemies[0];boss.x=p.x;boss.y=80;p.armor=0;p.hp=100;p.guard=0;
       for(const k of ["pulseLaser","spinLaser","missileBurst"])assert(boss.pattern.includes(k));
       boss.pattern=["pulseLaser"];enemyVolley(boss,p);
       advanceBeam(boss,.99);assert.equal(p.hp,100);
+      const x=p.x;
+      assert(boss.beam.rays.length>=11);
       for(let n=0;n<4;n++){
-        p.guard=0;advanceBeam(boss,n===0?.02:.24);assert(boss.beam.active);assert(p.hp<100);
+        p.x=x+(n%2)*41;
+        p.guard=0;advanceBeam(boss,n===0?.02:.24);assert(boss.beam.active);assert(p.hp<100);assert(boss.beam.rays.some(r=>r.x===p.x));
         if(n<3){p.guard=0;const hp=p.hp;advanceBeam(boss,.26);assert(!boss.beam.active);assert.equal(p.hp,hp);}
       }
       advanceBeam(boss,.4);assert(!boss.beam);
-      boss.pattern=["spinLaser"];enemyVolley(boss,p);const startX=boss.beam.dx;
+      p.x=x;boss.pattern=["spinLaser"];enemyVolley(boss,p);assert.equal(boss.beam.rays.length,5);
+      const center=boss.beam.rays[2],startX=center.dx;
       p.guard=0;const hp=p.hp;advanceBeam(boss,1);assert.equal(p.hp,hp);
-      advanceBeam(boss,1.2);assert(p.hp<hp);assert(Math.abs(startX-boss.beam.dx)>.5);
+      advanceBeam(boss,1.2);assert(p.hp<hp);assert(Math.abs(startX-center.dx)>.5);
       advanceBeam(boss,1.21);assert(!boss.beam);
       hazards=[];boss.pattern=["missileBurst"];enemyVolley(boss,p);advanceSustained(boss,.99);
       assert.equal(hazards.length,0);advanceSustained(boss,2.02);
-      assert.equal(hazards.length,8);assert(hazards.every(b=>b.kind==="missile"&&b.tracking&&b.boss));
+      assert.equal(hazards.length,32);assert(hazards.every(b=>b.kind==="missile"&&b.tracking&&b.boss));
+      boss.pattern=["laser"];enemyVolley(boss,p);assert.equal(boss.beam.rays.length,11);
+      const outer=boss.beam.rays[3];p.x=outer.x+outer.dx*300;p.y=outer.y+outer.dy*300;
+      const beforeFan=p.hp;p.guard=0;advanceBeam(boss,1.01);assert(p.hp<beforeFan);
       wave=2;deploy();const sentry=enemies.find(e=>e.heavy);assert(sentry.pattern.includes("minefield"));
       sentry.pattern=["minefield"];enemyVolley(sentry,p);const mine=hazards.at(-1);
       p.guard=0;other.guard=0;other.x=p.x+5;other.y=p.y;p.x+=80;
@@ -427,7 +500,7 @@ test("boss escorts screen ordinary shots while a lance pierces both ranks and th
 
 test("bosses launch four dense mine rows with connected gaps in both modes",()=>{
   for(const type of ["campaign","endless"])game(1,0)(`
-    mission="${type}";prepareLevel(2);deploy(true);
+    mission="${type}";prepareLevel(mission==="endless"?20:7);deploy(true);
     const boss=enemies[0];boss.y=100;boss.hp=boss.max/2;other.hp=0;
     advanceMineCurtain(boss,3.9);assert.equal(hazards.length,0);
     advanceMineCurtain(boss,.11);
@@ -446,21 +519,35 @@ test("bosses launch four dense mine rows with connected gaps in both modes",()=>
   `);
 });
 
-test("entry relays chase, retarget, shock only on the live link and break on interception",()=>{
+for(const frame of [0,1,2])test("starter can escape the live mesh vertically: "+frame,()=>{
+  game(frame,0)(`
+    prepareLevel(0);spawnIn=99;other.hp=0;p.x=450;p.y=260;p.guard=0;
+    const left=target(378,230),right=target(522,230);
+    enemies=[left,right];linkGridPair(left,right);
+    gridPair.charge=1.9;update(.01,[]);assert.equal(p.hp,p.maxHp);
+    gridPair.charge=2;update(.01,[]);assert(p.hp<p.maxHp);
+    keys.add("ArrowDown");
+    for(let i=0;i<30;i++)update(1/60,[]);
+    assert(energizedGrid());assert(p.y-left.y>gridHalfHeight);
+    const hp=p.hp;p.guard=0;update(.01,[]);assert.equal(p.hp,hp);
+  `);
+});
+
+test("entry relays chase, retarget, shock inside the live mesh and break on interception",()=>{
   game(2,0)(`
     prepareLevel(4);spawnIn=0;update(.01,[]);
     assert(gridPair);const {left,right}=gridPair;
     assert(Math.abs(right.x-left.x-144)<1e-8);assert(!energizedGrid());
     p.x=650;p.y=450;other.hp=0;
-    for(let i=0;i<230;i++)advanceGridPair(.02);
+    for(let i=0;i<350;i++)advanceGridPair(.02);
     assert(energizedGrid());assert(Math.abs((left.x+right.x)/2-p.x)<.1);
-    p.x=300;for(let i=0;i<120;i++)advanceGridPair(.02);
+    p.x=300;for(let i=0;i<150;i++)advanceGridPair(.02);
     assert(Math.abs((left.x+right.x)/2-p.x)<.1);
     p.guard=0;p.armor=0;update(.01,[]);assert(p.hp<p.maxHp);
     other.hp=other.maxHp;other.x=750;other.y=270;p.hp=0;
-    for(let i=0;i<150;i++)advanceGridPair(.02);
+    for(let i=0;i<200;i++)advanceGridPair(.02);
     assert(Math.abs(left.y-other.y)<.1);
-    const wall={kind:"sweepWall",dir:1,x:left.x-10,y:left.y,halfHeight:90,damage:1,hit:new Set()};
+    const wall={kind:"sweepWall",dir:1,x:left.x-10,y:left.y+115,halfHeight:90,damage:1,hit:new Set()};
     fronts=[wall];advanceFronts(.1);assert.equal(fronts.length,0);
     strike(right,right.hp);assert(!energizedGrid());
     fronts=[{...wall,x:left.x-10}];advanceFronts(.1);assert.equal(fronts.length,1);
@@ -489,31 +576,30 @@ test("rank 54 point defense punishes staying in front and drops individual locks
   `);
 });
 
-test("boss shield blanks cannon, lance and signature hits for three seconds, then cools for twenty",()=>{
+test("entry immunity and timed boss shields cycle independently of pilot position",()=>{
   for(const type of ["campaign","endless"])game(0,0)(`
     mission="${type}";prepareLevel(0);deploy(true);
-    const boss=enemies[0];enemies=[boss];boss.x=p.x;boss.y=110;
-    advanceBossShield(boss,60);assert.equal(boss.shieldTime,0);
-    p.y=boss.y+150;
-    advanceBossShield(boss,.011);assert.equal(boss.shieldTime,3);
-    p.x=boss.x+61;advanceBossShield(boss,3);advanceBossShield(boss,25);
-    assert.equal(boss.shieldTime,0);assert.equal(boss.shieldCooldown,0);
-    p.x=boss.x;advanceBossShield(boss,.01);assert.equal(boss.shieldTime,3);
+    const boss=enemies[0];enemies=[boss];
+    strike(boss,10000);assert.equal(boss.hp,boss.max);
+    for(let i=0;i<150;i++)update(1/60,[]);
+    assert(enteringBoss(boss));assert.equal(boss.hp,boss.max);assert.equal(boss.volley,0);
+    assert.equal(boss.shieldCooldown,8);
+    for(let i=0;i<8;i++)update(1/60,[]);
+    assert(!enteringBoss(boss));assert.equal(boss.shieldTime,0);
+    boss.x=p.x;p.y=450;
+    advanceBossShield(boss,boss.shieldCooldown-.01);assert.equal(boss.shieldTime,0);
+    advanceBossShield(boss,.01);assert(Math.abs(boss.shieldTime-3)<1e-6);
+    const before=boss.hp;
     for(const ammo of [null,"lance"]){
       shots=[];fireWeapon(p,ammo);
       for(const s of shots)advanceShot(s,.6);
-      assert.equal(boss.hp,boss.max);
     }
-    activateBarrage(p);advanceEmitters(1);assert.equal(boss.hp,boss.max);
-    advanceBossShield(boss,2.99);strike(boss,10000);assert.equal(boss.hp,boss.max);
-    advanceBossShield(boss,.011);assert.equal(boss.shieldCooldown,20);
-    advanceEmitters(.25);assert(boss.hp<boss.max);
-    p.x=boss.x+100;advanceBossShield(boss,10);p.x=boss.x;
-    advanceBossShield(boss,9.99);assert.equal(boss.shieldTime,0);
-    advanceBossShield(boss,.011);assert.equal(boss.shieldTime,3);
-    p.x=boss.x+61;advanceBossShield(boss,3);advanceBossShield(boss,25);
-    assert.equal(boss.shieldTime,0);assert.equal(boss.shieldCooldown,0);
-    p.x=boss.x;advanceBossShield(boss,.01);assert.equal(boss.shieldTime,3);
+    activateBarrage(p);advanceEmitters(1);assert.equal(boss.hp,before);
+    advanceBossShield(boss,2.99);strike(boss,10000);assert.equal(boss.hp,before);
+    advanceBossShield(boss,.01);assert.equal(boss.shieldTime,0);
+    advanceEmitters(.25);assert(boss.hp<before);
+    p.y=boss.y+120;advanceBossShield(boss,7.99);assert.equal(boss.shieldTime,0);
+    advanceBossShield(boss,.01);assert(Math.abs(boss.shieldTime-3)<1e-6);
   `);
 });
 
@@ -521,7 +607,7 @@ test("ten challenge bosses give nine choices, finish immediately and record acti
   game(2,0)(`
     for(let i=0;i<10;i++){
       assert.equal(level,i);assert(Number.isFinite(pressure.speed));
-      deploy(true);const boss=enemies.find(e=>e.boss);strike(boss,boss.hp);
+      deploy(true);const boss=enemies.find(e=>e.boss);boss.y=100;strike(boss,boss.hp);
       update(.02,[]);
       if(i<9){assert.equal(mode,"reward");assert.equal(offers.length,3);selectUpgrade(0);}
     }
@@ -574,7 +660,7 @@ test("one drop per medium kill, boss reward instead of loot, logistics timer res
       const count=drops.length;supplyIn=1;strike({...target(300,160),hp:1,heavy:true},1);
       assert.equal(drops.length,count+1);
       const kind=drops.at(-1).kind;
-      if(ammoPods[kind]){ammo++;assert(supplyIn>=75&&supplyIn<=90);}
+      if(ammoPods[kind]||elements[kind]){ammo++;assert(supplyIn>=75&&supplyIn<=90);}
       else if(kind==="core")core++;
       else if(barragePods[kind])field++;
     }
@@ -591,10 +677,10 @@ test("endless rank 27 withstands late-game stacked seeker and lance fire",()=>{
     p.ammo={lance:{time:9,fire:0},seeker:{time:9,fire:0}};
     // Stationary centerline benchmark, including projectile travel and box expiry.
     let ticks=0;
-    while(boss.hp>0&&ticks<60*30){
+    while(boss.hp>0&&ticks<60*9){
       movePlayer(p,1/60,[]);shots=shots.filter(s=>advanceShot(s,1/60));ticks++;
     }
-    assert(boss.hp<=0);assert(ticks>=8*60&&ticks<=25*60);
+    assert(boss.hp>boss.max*.50&&boss.hp<boss.max*.60);
     upgrades.lanes=0;upgrades.rate=0;assert.equal(enemyMaxHp(true,false),boss.max);
   `);
 });
@@ -614,5 +700,229 @@ test("endless durability grows by encounter and crew size; campaign baseline is 
     }
     players.push(other);assert(enemyMaxHp(true,false)>priorHp[2]);
     mission="campaign";players=[p];prepareLevel(2);assert.equal(enemyMaxHp(true,false),194);
+  `);
+});
+
+
+for(const frame of [0,1,2])test("element cores replace each other across all magazines: "+frame,()=>{
+  game(frame,4)(`
+    let prior=null;
+    for(const element of ["flame","frost","shock","flame"]){
+      pickup(element);
+      assert.equal(p.element,element);assert.equal(other.element,null);
+      if(prior)assert.notEqual(prior.element,element);
+      for(const ammo of [null,...Object.keys(ammoPods)]){
+        shots=[];upgrades.lanes=2;fireWeapon(p,ammo);
+        assert(shots.length>=3);
+        assert(shots.every(s=>s.element===element&&s.ammo===ammo&&s.c===elements[element].color));
+        prior=shots[0];
+      }
+    }
+    assert.deepEqual(Object.keys(p.ammo),[]);
+  `);
+});
+
+test("fire ticks, frost reload delay, lightning transfer and shield immunity",()=>{
+  game(0,0)(`
+    const a=target(300,100),b=target(390,100),c=target(550,100);
+    enemies=[a,b,c];
+    impact(a,{damage:100,element:"flame"});
+    advanceElements(a,.5);assert.equal(a.hp,385);
+    advanceElements(a,.5);assert.equal(a.hp,370);assert(!a.burn);
+    impact(a,{damage:100,element:"frost"});
+    update(.1,[]);assert(Math.abs(a.fire-b.fire-.045)<1e-6);
+    advanceElements(a,1.5);assert.equal(a.chill,0);
+    impact(a,{damage:100,element:"shock"});
+    assert.equal(b.hp,455);assert.equal(c.hp,500);
+    a.shieldTime=2;
+    for(const element of Object.keys(elements))impact(a,{element,damage:100});
+    assert.equal(a.hp,170);assert.equal(b.hp,455);assert(!a.burn&&!a.chill);
+  `);
+});
+
+test("boss gun and element multipliers combine only on projectiles",()=>{
+  game(1,0)(`
+    for(const missionType of ["campaign","endless"]){
+      mission=missionType;
+      for(bossKills=0;bossKills<3;bossKills++){
+        prepareLevel(3*bossKills+2);enemies=[];deploy(true);const boss=enemies[0];
+        assert.equal(boss.affinity,bossAffinities[bossKills]);
+        for(const [ammo,percent] of [[null,100],["overdrive",80],["spread",80],["lance",75],["seeker",40]]){
+          for(const element of [null,...Object.keys(elements)]){
+            const ratio=1-(boss.affinity[element]??0)/100;
+            assert(Math.abs(bulletDamage(boss,{ammo,element,damage:100})-percent*ratio)<1e-6);
+          }
+        }
+        boss.y=100;strike(boss,10);assert.equal(boss.hp,boss.max-10);
+      }
+    }
+  `);
+});
+
+test("rank 45 Falcon burst needs follow-up fire against the boss",()=>{
+  game(0,14)(`
+    mission="endless";players=[p];prepareLevel(44);
+    Object.assign(upgrades,{lanes:3,rate:330,power:39});
+    deploy(true);const boss=enemies[0];enemies=[boss];boss.y=100;p.x=boss.x;p.y=470;
+    activateBarrage(p);
+    let ticks=0;
+    while(boss.hp>0&&ticks<60*20){
+      advanceBossShield(boss,1/60);advanceElements(boss,1/60);
+      if(ticks===240)equipMagazine(p,"overdrive");
+      if(ticks===300)equipMagazine(p,"lance");
+      movePlayer(p,1/60,[]);advanceEmitters(1/60);
+      shots=shots.filter(s=>advanceShot(s,1/60));ticks++;
+    }
+    assert(ticks>11*60&&boss.hp<=0);
+  `);
+});
+
+for(const missionType of ["campaign","endless"])test(missionType+" echo rounds use individual three-second refunds",()=>{
+  game(2,0)(`
+    mission="${missionType}";prepareLevel(mission==="endless"?20:7);deploy(true);const boss=enemies[0];boss.y=100;
+    for(const kind of ["chevron","spiral","gate","missileBurst"]){
+      hazards=[];boss.pattern=[kind];enemyVolley(boss,p);
+      advanceSustained(boss,6);
+      assert.equal(hazards.some(b=>b.echo),kind!=="missileBurst");
+      assert(hazards.some(b=>!b.echo));
+    }
+    boss.pattern=["gate"];enemyVolley(boss,p);advanceSustained(boss,6);
+    const echo=hazards.find(b=>b.echo);
+    function collide(){assert(!advanceHostile({...echo,x:p.x,y:p.y},0));}
+    p.hp=p.maxHp=134;p.guard=10;p.shield=true;
+    collide();assert(!p.shield);assert.equal(p.hp,134);assert.equal(p.echoHeals.length,0);
+    collide();assert.equal(p.hp,120.6);assert.equal(p.armor,6);
+    movePlayer(p,1,[]);collide();assert.equal(p.hp,107.2);
+    p.maxHp+=12;
+    movePlayer(p,1.99,[]);assert.equal(p.hp,107.2);
+    movePlayer(p,.01,[]);assert.equal(p.hp,117.92);
+    movePlayer(p,1,[]);assert.equal(p.hp,128.64);
+    assert.equal(p.echoHeals.length,0);assert.equal(other.echoHeals.length,0);
+  `);
+});
+
+test("echo refunds cap at full health and never survive a pilot loss",()=>{
+  game(0,0)(`
+    hitEcho(p);assert.equal(p.hp,5.4);
+    for(let i=0;i<180;i++)movePlayer(p,1/60,[]);
+    assert.equal(p.hp,5.88);
+    hitEcho(p);p.hp=6;movePlayer(p,3,[]);assert.equal(p.hp,6);
+    for(let i=0;i<10;i++)hitEcho(p);
+    assert.equal(p.hp,0);assert.equal(p.echoHeals.length,0);
+    p.hp=3;movePlayer(p,4,[]);assert.equal(p.hp,3);
+  `);
+});
+
+for(const type of ["campaign","endless"])test(type+" heavy pilot has time to react to early pulse switches",()=>{
+  game(2,0)(`
+    mission="${type}";players=[p];
+    const full=mission==="endless"?6:7;
+    for(let i=0;i<=full;i++){
+      prepareLevel(mission==="endless"?3*i+2:i);
+      const timing=laserTiming(true);
+      assert.equal(timing.damage,i<full?.75:1);
+      if(i===full){assert.equal(timing.warning,1);assert.equal(timing.pulsePeriod,.5);}
+    }
+    prepareLevel(mission==="endless"?2:0);deploy(true);
+    const boss=enemies[0];boss.y=100;boss.x=p.x;boss.pattern=["pulseLaser"];
+    p.guard=0;p.armor=0;p.maxHp=p.hp=100;enemyVolley(boss,p);
+    const afterHit=mission==="endless"?99.1:98.5;
+    advanceBeam(boss,1.49);assert.equal(p.hp,100);
+    advanceBeam(boss,.02);assert.equal(p.hp,afterHit);
+    p.guard=0;p.x+=41;
+    // Wait 300 ms after each lane switch, then steer with the starter heavy fighter.
+    for(let i=0;i<2;i++){
+      advanceBeam(boss,.26);
+      assert(!boss.beam.active);assert(boss.beam.rays.some(ray=>Math.abs(ray.x-p.x)<=1));
+      advanceBeam(boss,.30);
+      const key=i%2?"ArrowRight":"ArrowLeft";keys.add(key);
+      for(let j=0;j<10;j++){movePlayer(p,1/60,[]);advanceBeam(boss,1/60);}
+      keys.delete(key);advanceBeam(boss,.30-10/60);
+      assert(boss.beam.active);assert.equal(p.hp,afterHit);
+    }
+    boss.pattern=["spinLaser"];enemyVolley(boss,p);
+    const timing=boss.beam.timing;
+    assert(timing.arc/timing.spinTime*465<frames[2].speed);
+    assert.equal(timing.spinTime,3.2);
+  `);
+});
+
+test("early endless damage ramps gradually and rejoins normal damage at rank 21",()=>{
+  game(0,0)(`
+    mission="endless";
+    function damage(boss){
+      p.hp=100;p.guard=p.armor=0;incomingHit(p,boss);
+      return Math.round((100-p.hp)*10)/10;
+    }
+    let prior=0;
+    for(let i=0;i<=20;i++){
+      prepareLevel(i);
+      const base=damage(false);
+      if(i===0)assert.equal(base,.6);
+      else assert(base>=prior&&base-prior<=.21);
+      assert.equal(p.guard,1.6);prior=base;
+      const heavy=damage(true);
+      if(i<20){assert(heavy<(i<10?2:4));assert(p.guard>.75);}
+      else {assert.equal(heavy,4);assert.equal(p.guard,.75);}
+    }
+    mission="campaign";prepareLevel(2);assert.equal(damage(true),6);assert.equal(p.guard,.75);
+  `);
+});
+
+test("both modes switch all boss barrages at the intended boundary",()=>{
+  game(0,0)(`
+    for(const [type,rank,early] of [["endless",18,true],["endless",19,false],["endless",21,false],["campaign",7,true],["campaign",8,false]]){
+      mission=type;prepareLevel(rank-1);enemies=[];deploy(true);
+      const boss=enemies[0];boss.y=100;
+      for(const [kind,light,dense] of [["chevron",50,220],["spiral",90,360],["gate",80,240],["missileBurst",12,32]]){
+        hazards=[];boss.pattern=[kind];enemyVolley(boss,p);advanceSustained(boss,6);
+        assert.equal(hazards.length,early?light:dense);
+        assert.equal(hazards.some(b=>b.echo),!early&&kind!=="missileBurst");
+        if(kind==="spiral")assert.equal(hazards.filter(b=>b.echo).length,early?0:40);
+      }
+      for(const [kind,light,dense] of [["spinLaser",3,5],["laser",5,11]]){
+        boss.pattern=[kind];enemyVolley(boss,p);
+        assert.equal(boss.beam.rays.length,early?light:dense);
+      }
+      boss.pattern=["pulseLaser"];enemyVolley(boss,p);
+      const rays=boss.beam.rays;
+      assert.equal(rays[1].x-rays[0].x,early?144:82);
+      let pulses=0,active=false;
+      while(boss.beam){
+        advanceBeam(boss,.01);
+        if(boss.beam?.active&&!active)pulses++;
+        active=boss.beam?.active;
+      }
+      assert.equal(pulses,early?3:4);
+      hazards=[];advanceMineCurtain(boss,4);
+      assert.equal(hazards.length,early?11:13);
+      advanceMineCurtain(boss,.65);
+      assert.equal(boss.mineRound,early?0:2);
+    }
+  `);
+});
+
+for(const type of ["campaign","endless"])test(type+" radar predicts fixed resistances in three-rank rotations",()=>{
+  game(0,0)(`
+    mission="${type}";
+    for(let i=0;i<(mission==="endless"?90:10);i++){
+      prepareLevel(i);enemies=[];
+      const group=Math.floor(i/3),signal=bossSignal();
+      assert.equal(signal.rank,mission==="endless"?3*(group+1):i+1);
+      assert.equal(signal.strong,["flame","frost","shock"][group%3]);
+      assert.equal(signal.weak,["frost","shock","flame"][group%3]);
+      assert.equal(signal.affinity[signal.strong],50);
+      assert.equal(signal.affinity[signal.weak],-10);
+      assert(Object.values(signal.affinity).includes(15));
+      if(mission==="endless"&&i%3!==2)continue;
+      deploy(true);const boss=enemies[0];
+      assert.equal(boss.affinity,signal.affinity);
+      assert.equal(bulletDamage(boss,{damage:100,element:signal.strong}),50);
+      bossKills++;
+      if(mission==="endless"){
+        assert.equal(bossSignal().rank,i+4);
+        assert.notEqual(bossSignal().strong,signal.strong);
+      }
+    }
   `);
 });

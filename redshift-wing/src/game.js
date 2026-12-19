@@ -11,11 +11,11 @@ const keyboardMaps=[["KeyA","KeyD","KeyW","KeyS","KeyH"],["ArrowLeft","ArrowRigh
 const selectedFrames=[1,0,2,1];
 let supplyIn=0,level=0,pressure=sectors[0],mission="campaign",escorts=0;
 let ammoBag=[],lootBag=[],difficulty=0;
-function skillLaunchesSeekers(){return mission==="endless"&&level>=20;}
+function isLateEndless(){return mission==="endless"&&level>=20;}
 function dropAmmo(x,y){
   if(!ammoBag.length){
-    ammoBag=["overdrive","spread","lance","overdrive","spread","lance","overdrive","spread","lance"];
-    if(!skillLaunchesSeekers())ammoBag.push("seeker");
+    ammoBag=["overdrive","spread","lance","overdrive","spread","lance","flame","frost","shock"];
+    if(!isLateEndless())ammoBag.push("seeker");
   }
   const [kind]=ammoBag.splice(Math.floor(Math.random()*ammoBag.length),1);
   drops.push({kind,x,y,base:x,age:0});
@@ -48,7 +48,7 @@ function endlessGrowth(index){
 }
 function prepareLevel(index){
   level=index;stage=index%stages.length;
-  if(skillLaunchesSeekers())ammoBag=ammoBag.filter(kind=>kind!=="seeker");
+  if(isLateEndless())ammoBag=ammoBag.filter(kind=>kind!=="seeker");
   difficulty=mission==="endless"?2*Math.log1p(index)*endlessGrowth(index):index;
   if(mission==="endless"){
     const intensity=difficulty/(difficulty+5);
@@ -65,9 +65,19 @@ function prepareLevel(index){
 function latePressure(){
   return mission==="endless"?Math.log1p(Math.max(0,level-24)/8):0;
 }
-function incomingHit(p,boss=false){
-  const base=mission==="endless"?1+Math.floor(difficulty/3+5*latePressure()):1+level+Math.floor(level/8);
-  hit(p,boss?2*base:base,boss?.75:1.6);
+function incomingHit(p,boss=false,scale=1){
+  let base=1+level+Math.floor(level/8),bossGuard=.75;
+  if(mission==="endless"){
+    if(isLateEndless()){
+      base=1+Math.floor(difficulty/3+5*latePressure());
+    }else{
+      // Join the normal 2-damage curve at rank 21 without a jump at rank 11.
+      const progress=level/20;
+      base=.6+1.4*progress*progress;
+      bossGuard+=.4*(1-progress);
+    }
+  }
+  hit(p,(boss?2*base:base)*scale,boss?bossGuard:1.6);
 }
 function soloCrew(){return keyboardCount===1&&padSlots.length===0;}
 function roster(){
@@ -77,10 +87,13 @@ function roster(){
     const f=frames[p.frame],tint=Art.colors[i];
     const skillKey=soloCrew()?"H、逗号或手柄 Y":i<keyboardCount?["H",","][i]:"Y";
     const signature=barragePods[signatureKinds[p.frame]];
+    const seekerStatus=!menu&&isLateEndless()?'<br>追踪联动'+(p.seekerCd>0?' 冷却 '+Math.ceil(p.seekerCd)+' 秒':' 就绪'):'';
+    const element=elements[p.element];
+    const chip=element?'<span style="color:'+element.color+'">'+element.name+' · </span>':'';
     const heading='<b><span>P'+(i+1)+'</span>'+f.name+' · '+f.role+'</b>';
     const choices=frames.map((airframe,j)=>'<option value="'+j+'" '+(p.frame===j?'selected':'')+'>'+airframe.name+' · '+airframe.role+'</option>').join("");
     const info=menu?'<canvas class="preview" width="100" height="78" aria-hidden="true"></canvas><select aria-label="P'+(i+1)+' 战机" data-seat="'+i+'">'+choices+'</select><p>生命 '+f.hull+'　装甲 '+f.armor+'（减伤 '+armorReductionPercent(f.armor)+'%）　航速 '+f.speed+'　'+f.gun+([' · 小判定穿弹',' · 命中溅射邻机',''][p.frame])+'<br>超频：'+guns[p.frame].boost.name+' · '+guns[p.frame].offsets.length+' → '+guns[p.frame].boost.offsets.length+' 发<br>'+skillKey+'　'+signature.name+' · 冷却 '+signature.cooldown+' 秒</p>':
-      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+f.armor+'（减伤 '+armorReductionPercent(p.armor)+'%）'+(p.shield?'　护盾 ×1':'')+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪'):'失联 · 等待队友救援')+'</p>';
+      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+f.armor+'（减伤 '+armorReductionPercent(p.armor)+'%）'+(p.shield?'　护盾 ×1':'')+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?chip+weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪')+seekerStatus:'失联 · 等待队友救援')+'</p>';
     return '<div class="pilot" style="--tint:'+tint+'">'+heading+info+'</div>';
   }).join("");
   if(menu)document.querySelectorAll(".preview").forEach((el,i)=>Art.craft(el.getContext("2d"),50,38,1.05,.48,Art.colors[i],0,selectedFrames[i]));
@@ -106,7 +119,7 @@ function start(){
   enemies=[];shots=[];hazards=[];drops=[];sparks=[];rings=[];
   resetUpgrades();resetBarrages();prepareLevel(0);$("mission").disabled=true;ammoBag=[];lootBag=[];supplyIn=50+Math.random()*10;
   const count=keyboardCount+padSlots.length;
-  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,pendingWeapons:[],ammo:{},signatureCd:0,emitter:null,barrageHeld:false}));
+  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,echoHeals:[],pendingWeapons:[],element:null,ammo:{},signatureCd:0,seekerCd:0,emitter:null,barrageHeld:false}));
   $("cover").hidden=true;$("result").hidden=true;$("launch").textContent="Ⅱ　暂停飞行";$("launch").disabled=false;
   document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=true);
   $("channel").textContent="LIVE";showStage();roster();alertCrew("进入落日峡谷");
@@ -136,7 +149,7 @@ function finish(win){
 function spark(x,y,color,n){for(let i=0;i<n;i++){const angle=Math.random()*Math.PI*2,speed=30+Math.random()*160;
   sparks.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,color,life:.16+Math.random()*.45});}}
 function strike(e,damage){
-  if(e.hp<=0||e.shieldTime>0)return;
+  if(e.hp<=0||protectedBoss(e))return;
   e.hp-=damage;
   spark(e.x,e.y,"#ffd79a",2);
   if(e.hp>0)return;
@@ -209,6 +222,7 @@ function controls(p,pads){
 }
 function movePlayer(p,dt,pads){
   if(!p.hp)return;
+  advanceEchoHeals(p,dt);
   let [dx,dy,skill]=controls(p,pads);const len=Math.max(1,Math.hypot(dx,dy));
   if(p.armor<frames[p.frame].armor){
     p.regen+=dt;
@@ -222,6 +236,7 @@ function movePlayer(p,dt,pads){
   p.x=clamp(p.x+dx/len*speed*dt,20,880);p.y=clamp(p.y+dy/len*speed*dt,35,510);
   p.guard-=dt;p.phase-=dt;p.fire-=dt;
   p.signatureCd=Math.max(0,p.signatureCd-dt);
+  p.seekerCd=p.seekerCd>dt+1e-8?p.seekerCd-dt:0;
   if(skill&&!p.barrageHeld)activateBarrage(p);
   p.barrageHeld=skill;
   for(const [kind,slot] of Object.entries(p.ammo)){
@@ -237,9 +252,27 @@ function hit(p,damage=1,guardTime=1.6,trueDamage=false){
   p.regen=0;
   if(p.shield){p.shield=false;p.guard=.7+.25*Math.log2(1+bossKills);spark(p.x,p.y,"#89e4ff",24);alertCrew("P"+(p.i+1)+" 护盾抵消命中");roster();return;}
   const damageTenths=Math.round(damage*(trueDamage?10:(100-armorReductionPercent(p.armor))/10));
-  p.hp=Math.max(0,Math.round(p.hp*10)-damageTenths)/10;
+  p.hp=Math.max(0,Math.round(p.hp*100)-damageTenths*10)/100;
+  if(!p.hp)p.echoHeals.length=0;
   if(!trueDamage)p.armor=Math.max(0,p.armor-1);
   p.guard=Math.max(p.guard,guardTime);spark(p.x,p.y,Art.colors[p.i],20);Sound.effect("hurt");roster();}
+function hitEcho(p){
+  const before=p.hp;
+  hit(p,p.maxHp/10,.3,true);
+  if(!p.hp||p.hp===before)return;
+  // Store hundredths so a later max-health upgrade cannot change the refund.
+  p.echoHeals.push({left:3,amount:Math.round((before-p.hp)*80)});
+  spark(p.x,p.y,"#ffdd55",12);
+}
+function advanceEchoHeals(p,dt){
+  if(!p.echoHeals.length)return;
+  for(const heal of p.echoHeals)heal.left-=dt;
+  let amount=0;
+  while(p.echoHeals.length&&p.echoHeals[0].left<=1e-8)amount+=p.echoHeals.shift().amount;
+  if(!amount||!p.hp)return;
+  p.hp=Math.min(p.maxHp,(Math.round(p.hp*100)+amount)/100);
+  spark(p.x,p.y,"#8dffca",10);roster();
+}
 function enemyMaxHp(boss,heavy){
   // A new boss arrives every three endless ranks. Budget for the permanent
   // upgrades earned between encounters without reading the player's loadout.
@@ -258,7 +291,7 @@ function deploy(boss=false){
   for(let i=0;i<count;i++){const heavy=!boss&&wave%3===2&&i===Math.floor(count/2);
     const x=boss?450:clamp(center+(i-(count-1)/2)*72,45,855);
     const hp=enemyMaxHp(boss,heavy);
-    const bossPatterns=[["chevron","pulseLaser","spiral","missileBurst","fan","spinLaser","laser"],["spiral","missileBurst","gate","spinLaser","wheel","pulseLaser","missile"],["gate","spinLaser","chevron","pulseLaser","spiral","missileBurst","fan"]];
+    const bossPatterns=[["chevron","pulseLaser","spiral","missileBurst","gate","spinLaser","laser"],["spiral","missileBurst","gate","spinLaser","chevron","pulseLaser","laser"],["gate","spinLaser","chevron","pulseLaser","spiral","missileBurst","laser"]];
     let pattern=["aim"];
     if(boss)pattern=bossPatterns[mission==="endless"?Math.floor(level/3)%bossPatterns.length:stage];
     else if(heavy)pattern=["minefield","stream","missile","wheel","laser","fan"];
@@ -271,7 +304,8 @@ function deploy(boss=false){
   if(boss){
     const leader=enemies[enemies.length-1];
     if(mission==="endless"?level>=20:level>=7)leader.pointDefense=new Map();
-    leader.shieldTime=0;leader.shieldCooldown=0;
+    leader.affinity=bossSignal().affinity;
+    leader.shieldTime=0;leader.shieldCooldown=bossOpenTime;
     leader.mineDelay=4;leader.mineRound=0;
     leader.escortCapacity=level<3?4:level<7?6:10;
     leader.reserves=level<3?2:level<7?3:5;
@@ -295,13 +329,23 @@ function deployBossEscorts(leader,batch=leader.escortCapacity){
   }
   return launched;
 }
+const bossStationY=100,bossOpenTime=8,bossShieldTime=3;
+function enteringBoss(e){return e.boss&&e.y<bossStationY;}
+function protectedBoss(e){return enteringBoss(e)||e.shieldTime>0;}
 function advanceBossShield(boss,dt){
+  if(enteringBoss(boss))return;
   if(boss.shieldTime>0){
-    boss.shieldTime=Math.max(0,boss.shieldTime-dt);
-    if(!boss.shieldTime)boss.shieldCooldown=20;
+    boss.shieldTime-=dt;
+    if(boss.shieldTime<=1e-8){
+      boss.shieldCooldown=bossOpenTime+boss.shieldTime;
+      boss.shieldTime=0;
+    }
   }else{
-    boss.shieldCooldown=Math.max(0,boss.shieldCooldown-dt);
-    if(!boss.shieldCooldown&&players.some(p=>inBossFront(boss,p)))boss.shieldTime=3;
+    boss.shieldCooldown-=dt;
+    if(boss.shieldCooldown<=1e-8){
+      boss.shieldTime=bossShieldTime+boss.shieldCooldown;
+      boss.shieldCooldown=0;
+    }
   }
 }
 function advanceEscortCall(leader,dt){
@@ -345,13 +389,21 @@ function update(dt,pads){
   supplyIn-=dt;
   if(supplyIn<=0){
     dropAmmo(65+Math.random()*770,-15);
-    alertCrew("后勤空投 · 武器弹仓");
+    alertCrew("后勤空投 · 武器补给");
   }
   players.forEach(p=>movePlayer(p,dt,pads));
   advanceGridPair(dt);
   friendlyContact();
   volleyDelay=Math.max(0,volleyDelay-dt);
   for(const e of enemies){
+    if(e.hp<=0)continue;
+    if(enteringBoss(e)){
+      flyEnemy(e,dt);
+      e.fire=.25;
+      continue;
+    }
+    if(e.boss)advanceBossShield(e,dt);
+    advanceElements(e,dt);
     if(e.hp<=0)continue;
     if(e.boss&&e.y>10){
       advanceEscortCall(e,dt);
@@ -369,7 +421,7 @@ function update(dt,pads){
     else if(e.beam)advanceBeam(e,dt);
     else {
       if(e.flight!=="relay"||!gridIntact())flyEnemy(e,dt);
-      e.fire-=dt;if(e.fire<=0)e.cooling=false;
+      e.fire-=dt*(e.chill?(e.boss?.85:.55):1);if(e.fire<=0)e.cooling=false;
       if(e.fire<=0 && e.y>10 && e.y<410){
         const target=players.filter(p=>p.hp).sort((a,b)=>Math.abs(a.x-e.x)-Math.abs(b.x-e.x))[0];
         if(target&&clearToFire(e,target)){
@@ -380,7 +432,6 @@ function update(dt,pads){
         }
       }
     }
-    if(e.boss&&e.y>10)advanceBossShield(e,dt);
     if(e.pointDefense&&e.y>10)advancePointDefense(e,dt);
     for(const p of players)if(e.hp>0&&!e.combo?.dive&&near(e,p,e.r+7))incomingHit(p,e.boss);
   }
@@ -392,19 +443,24 @@ function update(dt,pads){
   advanceEmitters(dt);advanceFronts(dt);advanceDevices(dt);
   if(energizedGrid()){
     const {left,right}=gridPair;
-    for(const p of players)if(p.hp&&Math.hypot(p.x-clamp(p.x,left.x,right.x),p.y-left.y)<=8)incomingHit(p);
+    for(const p of players)if(p.hp&&p.x>=left.x&&p.x<=right.x&&Math.abs(p.y-left.y)<=gridHalfHeight)incomingHit(p);
   }
   hazards=hazards.filter(b=>advanceHostile(b,dt));
   const falling=drops;drops=[];
   for(const d of falling){
-    const special=barragePods[d.kind],cargo=ammoPods[d.kind]||special;d.y+=(cargo?79:90)*dt;
+    const special=barragePods[d.kind],cargo=ammoPods[d.kind]||elements[d.kind]||special;d.y+=(cargo?79:90)*dt;
     if(cargo){d.age+=dt;d.x=d.base+Math.sin(d.age*1.7)*22;}
     const p=players.find(p=>p.hp&&near(p,d,cargo?32:24));
     if(p){if(special){const released=useFieldItem(p,d.kind,pads);alertCrew("P"+(p.i+1)+(released?" 已触发 · ":" 等待锁敌 · ")+special.name);}
-      else if(cargo){if(p.ammo[d.kind])p.ammo[d.kind].time=9;else p.ammo[d.kind]={time:9,fire:0};alertCrew("P"+(p.i+1)+" 已装备 · "+weaponName(p));}
+      else if(elements[d.kind]){
+        p.element=d.kind;
+        spark(p.x,p.y,elements[d.kind].color,16);
+        alertCrew("P"+(p.i+1)+" 已装填 · "+elements[d.kind].name);
+      }
+      else if(cargo){equipMagazine(p,d.kind);alertCrew("P"+(p.i+1)+" 已装备 · "+weaponName(p));}
       else if(d.kind==="core"){
         p.shield=true;p.signatureCd=0;spark(p.x,p.y,"#80e4ff",18);alertCrew("P"+(p.i+1)+" 护盾上线 · 技能就绪");
-      }else if(p.hp<p.maxHp)p.hp=Math.min(p.maxHp,p.hp+2+bossKills);
+      }else if(p.hp<p.maxHp)p.hp=Math.min(p.maxHp,(Math.round(p.hp*100)+(2+bossKills)*100)/100);
       else p.armor=Math.min(frames[p.frame].armor,p.armor+1+bossKills);
       Sound.effect("heal");roster();}
     if(!p&&d.y<625)drops.push(d);
@@ -423,7 +479,14 @@ function draw(){
   Art.background(ctx,stage,mode==="menu",time);if(mode==="menu")return;
   for(let i=0;i<44;i++){ctx.fillStyle="#ffdfb848";ctx.fillRect((i*197)%900,(i*79+time*64)%600,2,5);}
 
-  for(const e of enemies){Art.enemy(ctx,e,time);if(e.shieldTime>0){ctx.strokeStyle="#85f2ff";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(e.x,e.y,e.r+10,e.r+4,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}if(e.pointDefense&&e.y>10)drawPointDefense(ctx,e);if(e.combo)drawCombo(ctx,e);if(e.sustained||e.cooling)drawSustained(ctx,e);if(!e.boss&&e.onScreen>25&&!e.combo?.dive){
+  const boss=enemies.find(e=>e.boss),signal=bossSignal();
+  drawBossRadar(ctx,signal,Boolean(boss));
+  for(const e of enemies){Art.enemy(ctx,e,time);
+    if(e.chill||e.burn){
+      ctx.fillStyle=e.chill?elements.frost.color:elements.flame.color;
+      ctx.fillRect(e.x-8,e.y+e.r+3,16,3);
+    }
+    if(protectedBoss(e)){ctx.strokeStyle="#85f2ff";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(e.x,e.y,e.r+10,e.r+4,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}if(e.pointDefense&&e.y>10)drawPointDefense(ctx,e);if(e.combo)drawCombo(ctx,e);if(e.sustained||e.cooling)drawSustained(ctx,e);if(!e.boss&&e.onScreen>25&&!e.combo?.dive){
     ctx.strokeStyle="#ffc68b";ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(e.x,e.y,e.r+6,Math.PI,Math.PI+Math.PI*Math.max(0,30-e.onScreen)/5);ctx.stroke();ctx.lineWidth=1;
   }if(e.beam)drawBeam(ctx,e.beam);}
@@ -431,7 +494,7 @@ function draw(){
   for(const s of shots)drawShot(ctx,s);
   for(const b of hazards)drawHostile(ctx,b);
   drawBarrages(ctx);
-  for(const d of drops)drawPod(ctx,d);
+  for(const d of drops)drawPod(ctx,d,signal.weak);
   ctx.textAlign="center";ctx.font="bold 13px Consolas,monospace";
   for(const p of players){const tint=Art.colors[p.i];ctx.fillStyle=tint;
     if(!p.hp){ctx.strokeStyle=tint;ctx.beginPath();ctx.arc(p.x,p.y,20,0,7);ctx.stroke();ctx.fillText("✚",p.x,p.y+4);ctx.fillText("P"+(p.i+1)+" 救援 "+Math.floor(p.rescue*100)+"%",p.x,p.y+38);continue;}
@@ -442,19 +505,40 @@ function draw(){
     for(let i=0;i<frames[p.frame].armor;i++){ctx.fillStyle=i<p.armor?tint:"#484451";ctx.fillRect(p.x-frames[p.frame].armor*4.5+i*9,p.y+35,7,3);}}
   for(const r of rings){ctx.globalAlpha=r.life/.55;ctx.strokeStyle=r.color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,Math.max(1,(1-r.life/.55)*(r.radius||235)),0,7);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1;}
   for(const s of sparks){ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,4,4);}
-  const boss=enemies.find(e=>e.boss);if(boss){ctx.fillStyle="#231e30";ctx.fillRect(260,20,380,8);ctx.fillStyle="#ff9186";ctx.fillRect(260,20,380*boss.hp/boss.max,8);ctx.font="bold 14px Consolas,monospace";ctx.textAlign="center";ctx.fillStyle="#fff2dd";ctx.fillText("首领　"+Math.ceil(boss.hp)+" / "+boss.max+(boss.shieldTime>0?"　无敌盾 "+boss.shieldTime.toFixed(1)+"s":boss.shieldCooldown>0?"　盾充能 "+Math.ceil(boss.shieldCooldown)+"s":"　近防盾就绪"),450,45);}
+  if(boss){ctx.fillStyle="#231e30";ctx.fillRect(260,20,380,8);ctx.fillStyle="#ff9186";ctx.fillRect(260,20,380*boss.hp/boss.max,8);ctx.font="bold 14px Consolas,monospace";ctx.textAlign="center";ctx.fillStyle="#fff2dd";ctx.fillText("首领　"+Math.ceil(boss.hp)+" / "+boss.max+(enteringBoss(boss)?"　入场免伤":boss.shieldTime>0?"　无敌盾 "+boss.shieldTime.toFixed(1)+"s":"　开盾倒计时 "+Math.ceil(boss.shieldCooldown)+"s"),450,45);
+    ctx.font="bold 12px sans-serif";
+    ctx.fillStyle="#191a28ed";ctx.fillRect(260,48,380,16);
+    ctx.fillStyle="#ffe6b1";
+    const resist=Object.entries(boss.affinity).map(([k,v])=>elements[k].mark+(v<0?"弱":"抗")+Math.abs(v)+"%");
+    const {overdrive,lance,seeker}=bossAmmoResist;
+    ctx.fillText(resist.join("  ")+"  ·  超频/扇射抗"+overdrive+"%  贯穿抗"+lance+"%  追踪抗"+seeker+"%",450,60,374);
+  }
   players.forEach((p,i)=>{
     const width=192,x=12+i*222,y=543,f=frames[p.frame];
+    if(p.echoHeals.length){
+      ctx.fillStyle="#191a28ed";ctx.fillRect(x,y-18,width,18);
+      ctx.fillStyle="#ffdf75";ctx.font="bold 12px sans-serif";ctx.textAlign="left";
+      const next=p.echoHeals[0];
+      ctx.fillText("回响 ×"+p.echoHeals.length+"   "+(Math.ceil(next.left*10)/10)+"s 后 +"+next.amount/100,x+8,y-5);
+    }
     ctx.fillStyle="#191a28ed";ctx.fillRect(x,y,width,53);
     ctx.fillStyle=Art.colors[i];ctx.textAlign="left";ctx.font="bold 15px sans-serif";
-    ctx.font="bold 12px sans-serif";ctx.fillText("P"+(i+1)+" "+f.name+"　生命 "+p.hp+"/"+p.maxHp+"　甲 "+p.armor+"/"+f.armor+(p.shield?"　盾":""),x+8,y+17);
+    ctx.font="bold 12px sans-serif";ctx.fillText("P"+(i+1)+" "+f.name+"　生命 "+p.hp+"/"+p.maxHp+"　甲 "+p.armor+"/"+f.armor+(p.shield?"　盾":""),x+8,y+17,width-12);
     for(let h=0;h<f.armor;h++){ctx.fillStyle=h<p.armor?Art.colors[i]:"#55515c";ctx.fillRect(x+8+h*14,y+26,12,8);}
-    ctx.fillStyle="#fff2d4";ctx.font="12px sans-serif";ctx.fillText(weaponName(p,true),x+66+f.armor*4,y+35);
+    const element=elements[p.element];
+    ctx.font="12px sans-serif";
+    if(element){ctx.fillStyle=element.color;ctx.fillText(element.mark,x+10+f.armor*14,y+35);}
+    ctx.fillStyle="#fff2d4";ctx.fillText(weaponName(p,true),x+26+f.armor*14,y+35,width-30-f.armor*14);
     ctx.font="11px sans-serif";ctx.fillStyle="#d3cbbf";
     const trigger=soloCrew()?"H / , / Y":i<keyboardCount?["H",","][i]:"Y";
     const signature=barragePods[signatureKinds[p.frame]];
     ctx.fillStyle=p.signatureCd>0?"#a7a6ab":signature.color;
     ctx.fillText(trigger+" "+signature.name+(p.signatureCd>0?" "+Math.ceil(p.signatureCd)+"s":" ●"),x+8,y+49);
+    if(isLateEndless()){
+      ctx.fillStyle=p.seekerCd>0?"#a7a6ab":"#ddb5ff";
+      ctx.textAlign="right";
+      ctx.fillText("追踪 "+(p.seekerCd>0?Math.ceil(p.seekerCd)+"s":"●"),x+width-8,y+49);
+    }
   });
   ctx.textAlign="center";
   if(noticeTime>0){ctx.fillStyle="#24202fcf";ctx.fillRect(315,64,270,35);ctx.fillStyle="#ffe0a1";ctx.font="bold 18px Microsoft YaHei";ctx.fillText(notice,450,88);}

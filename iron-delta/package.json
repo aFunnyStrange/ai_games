@@ -1,0 +1,19 @@
+{
+  "name": "iron-delta",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "^0.160.1",
+    "ws": "^8.23.4"
+  }
+}

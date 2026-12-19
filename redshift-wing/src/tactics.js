@@ -11,7 +11,7 @@ function flyEnemy(e,dt) {
   e.age+=dt;
   if(e.boss){
     e.x=450+Math.sin(e.age*.72)*315;
-    e.y=Math.min(100,e.y+65*dt);
+    e.y=Math.min(bossStationY,e.y+65*dt);
   }else if(e.flight==="escort"&&e.leader.hp>0){
     const x=e.leader.x+e.offset,y=e.leader.y+e.depth;
     e.x+=clamp(x-e.x,-270*dt,270*dt);

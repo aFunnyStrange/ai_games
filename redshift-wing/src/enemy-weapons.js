@@ -2,9 +2,10 @@
 const missileCone = 18 * Math.PI / 180;
 const angleDifference = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+const gridHalfHeight=40;
 let gridPair=null,gridPending=false;
 function linkGridPair(left,right){
-  gridPair={left,right,charge:0};
+  gridPair={left,right,charge:0,speed:95+10*level};
   for(const e of [left,right]){
     e.flight="relay";e.pattern=["aim"];e.fire=2;
     e.hp=e.max=Math.ceil(enemyMaxHp(false,true)*.85);
@@ -22,22 +23,39 @@ function advanceGridPair(dt){
   const pilot=players.filter(p=>p.hp).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
   if(!pilot)return;
   const dx=clamp(pilot.x,96,804)-x,dy=pilot.y-y;
-  const step=Math.min(1,(190+6*level)*dt/(Math.hypot(dx,dy)||1));
-  left.x+=dx*step;right.x+=dx*step;right.y=left.y+=dy*step;
+  const step=Math.min(1,g.speed*dt/(Math.hypot(dx,dy)||1));
+  left.x+=dx*step;right.x+=dx*step;left.y+=dy*step;right.y=left.y;
   for(const e of [left,right]){e.base=e.x;e.stationY=e.y;}
   if(left.y>=0)g.charge+=dt;
 }
 function energizedGrid(){
-  return gridIntact()&&gridPair.charge>=1.1;
+  return gridIntact()&&gridPair.charge>=2;
 }
 function drawGridPair(c){
   if(!gridIntact())return;
   const {left,right}=gridPair,live=energizedGrid();
-  c.save();c.strokeStyle=live?"#75ecff":"#ffcc80";c.lineWidth=live?3:2;
+  const top=left.y-gridHalfHeight,width=right.x-left.x,height=gridHalfHeight*2;
+  c.save();
+  c.strokeStyle=live?"#75ecff":"#ffcc80";
+  c.fillStyle=live?"#10aadc33":"#ffc46018";
+  c.fillRect(left.x,top,width,height);
+  c.lineWidth=2;
   if(!live)c.setLineDash([7,5]);
-  c.beginPath();c.moveTo(left.x,left.y);
-  for(let i=1;i<12;i++)c.lineTo(left.x+12*i,left.y+(live?4*Math.sin(time*31+i*2):0));
-  c.lineTo(right.x,right.y);c.stroke();c.setLineDash([]);
+  c.strokeRect(left.x,top,width,height);
+  c.setLineDash([]);
+  c.save();
+  c.beginPath();c.rect(left.x,top,width,height);c.clip();
+  c.globalAlpha=live?.65+.15*Math.sin(time*12):.26;
+  c.lineWidth=1.5;c.beginPath();
+  for(let x=left.x-height;x<right.x;x+=24){
+    c.moveTo(x,top);c.lineTo(x+height,top+height);
+    c.moveTo(x,top+height);c.lineTo(x+height,top);
+  }
+  c.stroke();c.restore();
+  if(!live){
+    c.fillStyle="#ffdf96";c.font="bold 13px sans-serif";c.textAlign="center";
+    c.fillText("电网 "+Math.ceil((2-gridPair.charge)*10)/10+"s",left.x+width/2,top+height-7);
+  }
   for(const e of [left,right]){c.beginPath();c.arc(e.x,e.y,9,0,Math.PI*2);c.stroke();}
   c.restore();
 }
@@ -140,29 +158,46 @@ const sustainedPatterns={
   spiral:{name:"旋臂星轮",windup:1.2,duration:3.6,interval:.12,rounds:30,recovery:.55},
   gate:{name:"交错闸门",windup:1.3,duration:3.6,interval:.18,rounds:20,recovery:.6}
 };
+// Endless bosses arrive every third rank. Rank 18 still uses the lighter patterns.
+function earlyBossPattern(){
+  return mission==="endless"?level<18:level<7;
+}
+const openingPatterns={
+  chevron:{...sustainedPatterns.chevron,rounds:10,interval:.3,recovery:1.1},
+  spiral:{...sustainedPatterns.spiral,rounds:15,interval:.24,recovery:1.1},
+  gate:{...sustainedPatterns.gate,rounds:10,interval:.36,recovery:1.1},
+  missileBurst:{...sustainedPatterns.missileBurst,rounds:3,interval:.65,recovery:1.2}
+};
 // Use the same muzzle positions and directions for the preview and live shots.
 function sustainedShots(e,b,round){
   const shots=[],y=e.y+e.r*.6;
-  function add(x,originY,angle,speed){shots.push({boss:e.boss,x,y:originY,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),kind:e.boss?"bossOrb":"dart"});}
+  const early=b.early;
+  function add(x,originY,angle,speed){
+    const echo=e.boss&&!early&&b.kind!=="missileBurst"&&round%3===1&&(shots.length+Math.floor(round/3))%3===0;
+    shots.push({boss:e.boss,echo,x,y:originY,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),kind:e.boss?"bossOrb":"dart"});
+  }
   if(b.kind==="missileBurst"){
     const target=b.target.hp?b.target:players.find(p=>p.hp);
     if(!target)return shots;
     const aim=Math.atan2(target.y-y,target.x-e.x);
-    for(const offset of [-.18,.18]){
-      const heading=aim+offset;
+    for(const offset of early?[-.62,-.2,.2,.62]:[-.84,-.6,-.36,-.12,.12,.36,.6,.84]){
+      const heading=aim+offset+(round%2?.055:-.055);
       add(e.x,y,heading,210);
       Object.assign(shots[shots.length-1],{kind:"missile",initial:heading,heading,target,tracking:true});
     }
   }else if(b.kind==="chevron"){
-    for(let lane=-5;lane<=5;lane++){
+    const half=early?2:5;
+    for(let lane=-half;lane<=half;lane++){
       const side=lane*24,back=Math.abs(lane)*10;
-      add(e.x-Math.sin(b.angle)*side-Math.cos(b.angle)*back,y+Math.cos(b.angle)*side-Math.sin(b.angle)*back,b.angle+lane*.105+.09*Math.sin(round*.32),152+18*(round%3));
+      add(e.x-Math.sin(b.angle)*side-Math.cos(b.angle)*back,y+Math.cos(b.angle)*side-Math.sin(b.angle)*back,b.angle+lane*(early?.18:.105)+.09*Math.sin(round*.32),152+18*(round%3));
     }
   }else if(b.kind==="spiral"){
-    for(let arm=0;arm<12;arm++)add(e.x,y,b.angle+arm*Math.PI/6+round*.075,148);
+    const arms=early?6:12;
+    for(let arm=0;arm<arms;arm++)add(e.x,y,b.angle+arm*2*Math.PI/arms+round*.075,148);
   }else if(b.kind==="gate"){
     const gap=Math.round(3*Math.sin(round*.21));
-    for(let lane=-7;lane<=7;lane++)if(Math.abs(lane-gap)>1)add(e.x+lane*28,y,Math.PI/2-lane*.065,172);
+    const half=early?6:7;
+    for(let lane=-half;lane<=half;lane++)if(Math.abs(lane-gap)>(early?2:1))add(e.x+lane*28,y,Math.PI/2-lane*.065,172);
   }else{
     const angle=sustainedAngle(b,round*b.spec.interval);
     for(const offset of b.kind==="rake"?[-.14,.14]:[0])add(e.x,y,angle+offset,b.kind==="rake"?182:235);
@@ -214,26 +249,41 @@ function advanceMineCurtain(e,dt){
     alertCrew("首领布雷 · 沿缺口移动");
     Sound.effect("lock");
   }
+  const early=earlyBossPattern();
   const gap=e.gap+e.gapStep*e.mineRound;
   for(let lane=0;lane<15;lane++){
-    if(lane===gap||lane===gap+1)continue;
+    if(Math.abs(lane-gap-.5)<(early?2:1))continue;
     const endX=30+lane*60,endY=e.mineTop+e.mineRound*48;
     hazards.push({kind:"hostileMine",boss:true,x:e.x,y:e.y+30,age:0,radius:33,
       startX:e.x,startY:e.y+30,endX,endY});
   }
-  e.mineRound=(e.mineRound+1)%4;
-  e.mineDelay=e.mineRound?.36:e.hp<=e.max/2?7:11;
+  e.mineRound=(e.mineRound+1)%(early?2:4);
+  e.mineDelay=e.mineRound?(early?.65:.36):e.hp<=e.max/2?7:11;
 }
 function layHostileMine(e,target){
   hazards.push({kind:"hostileMine",x:target.x,y:target.y,age:0,radius:e.boss?70:58,boss:e.boss});
   Sound.effect("lock");
+}
+// Keep regular enemy telegraphs independent of the boss pattern change.
+function laserTiming(boss){
+  const encounter=mission==="endless"?Math.floor(level/3):level;
+  const relief=boss?Number(earlyBossPattern()):Math.max(0,1-encounter/5);
+  return {
+    warning:1+.5*relief,
+    pulsePeriod:.5+.36*relief,
+    spinTime:2.4+.8*relief,
+    arc:1.3-.34*relief,
+    damage:boss?1-.25*relief:1
+  };
 }
 function enemyVolley(e, target) {
   const originY = e.y + e.r * .6;
   const angle = Math.atan2(target.y - originY, target.x - e.x);
   const pattern = e.pattern[e.volley++ % e.pattern.length];
   if(sustainedPatterns[pattern]){
-    e.sustained={kind:pattern,spec:sustainedPatterns[pattern],age:0,fired:0,angle,target};
+    const early=e.boss&&earlyBossPattern();
+    const spec=(early&&openingPatterns[pattern])||sustainedPatterns[pattern];
+    e.sustained={kind:pattern,spec,early,age:0,fired:0,angle,target};
     Sound.effect("lock");return;
   }
   if(pattern==="dive"||pattern==="feint"){beginCombo(e,target,pattern);return;}
@@ -242,8 +292,22 @@ function enemyVolley(e, target) {
   }
   if (["laser","pulseLaser","spinLaser"].includes(pattern)) {
     const sweep=pattern==="spinLaser"?(e.volley%2?1:-1):0;
-    const start=angle-sweep*.65;
-    e.beam = {kind:pattern,x:e.x,y:originY,start,sweep,dx:Math.cos(start),dy:Math.sin(start),age:0,active:false};
+    const early=e.boss&&earlyBossPattern();
+    const timing=laserTiming(e.boss);
+    const start=angle-sweep*timing.arc/2;
+    e.beam = {kind:pattern,x:e.x,y:originY,sweep,timing,early,rays:[],age:0,active:false};
+    const b=e.beam;
+    if(e.boss&&pattern==="pulseLaser"){
+      // Parallel rails anchored to the initial target. Alternate gaps between pulses.
+      const pitch=early?144:82;
+      for(let x=target.x%pitch-pitch;x<942;x+=pitch)b.rays.push({base:x,x,y:0,dx:0,dy:1});
+    }else{
+      const half=!e.boss?0:early?(sweep?1:2):(sweep?2:5);
+      for(let i=-half;i<=half;i++){
+        const angle=start+i*(sweep?.38:early?.32:.19);
+        b.rays.push({x:e.x,y:originY,start:angle,dx:Math.cos(angle),dy:Math.sin(angle)});
+      }
+    }
     Sound.effect("lock");
     return;
   }
@@ -269,21 +333,30 @@ function enemyVolley(e, target) {
 function advanceBeam(e, dt) {
   const b = e.beam;
   b.age+=dt;
-  const t=b.age-1;
+  const {warning,pulsePeriod,spinTime,arc,damage}=b.timing;
+  const t=b.age-warning;
   if(t<0)return;
-  const duration=b.kind==="spinLaser"?2.4:b.kind==="pulseLaser"?1.76:.35;
+  const duration=b.kind==="spinLaser"?spinTime:b.kind==="pulseLaser"?(b.early?2:3)*pulsePeriod+.26:.35;
   if(t>=duration){e.beam=null;return;}
-  const active=b.kind!=="pulseLaser"||t%.5<.26;
+  const active=b.kind!=="pulseLaser"||t%pulsePeriod<.26;
   if(active&&!b.active)Sound.effect("beam");
   b.active=active;
-  if(!active)return;
-  if(b.sweep){
-    const angle=b.start+b.sweep*1.3*t/duration;
-    b.dx=Math.cos(angle);b.dy=Math.sin(angle);
+  for(const ray of b.rays){
+    if(b.sweep){
+      const angle=ray.start+b.sweep*arc*t/duration;
+      ray.dx=Math.cos(angle);ray.dy=Math.sin(angle);
+    }else if(ray.base!==undefined){
+      const beat=Math.floor(t/pulsePeriod)+(active?0:1);
+      ray.x=ray.base+(beat%2)*41;
+    }
   }
-  for (const p of players) {
-    const dx = p.x-b.x, dy = p.y-b.y;
-    if (dx*b.dx+dy*b.dy >= 0 && Math.abs(dx*b.dy-dy*b.dx) <= 14) incomingHit(p,e.boss);
+  if(!active)return;
+  for(const p of players){
+    const hit=b.rays.some(ray=>{
+      const dx=p.x-ray.x,dy=p.y-ray.y;
+      return dx*ray.dx+dy*ray.dy>=0&&Math.abs(dx*ray.dy-dy*ray.dx)<=14;
+    });
+    if(hit)incomingHit(p,e.boss,damage);
   }
 }
 
@@ -312,7 +385,10 @@ function advanceHostile(b, dt) {
   b.x += b.vx*dt;
   b.y += b.vy*dt;
   const p = players.find(p=>p.hp && near(p,b,(b.kind==="bossOrb"?7:12)-(p.frame===0?2:0)));
-  if (p) incomingHit(p,b.boss);
+  if(p){
+    if(b.echo)hitEcho(p);
+    else incomingHit(p,b.boss);
+  }
   return !p && b.y<615 && b.y>-30 && b.x>-10 && b.x<910;
 }
 
@@ -322,12 +398,18 @@ function drawBeam(c,b) {
   c.strokeStyle = charging ? "#ff9283" : "#ff4b55";
   c.lineWidth = charging ? 2 : 13;
   if (charging) c.setLineDash([10,6]);
-  c.beginPath(); c.moveTo(b.x,b.y); c.lineTo(b.x+b.dx*1120,b.y+b.dy*1120); c.stroke();
+  c.beginPath();
+  for(const ray of b.rays){
+    c.moveTo(ray.x,ray.y);c.lineTo(ray.x+ray.dx*1120,ray.y+ray.dy*1120);
+  }
+  c.stroke();
   if (charging) {
     c.fillStyle="#32192c";c.fillRect(b.x-40,b.y-31,80,20);
     c.font="bold 13px sans-serif";c.textAlign="center";c.fillStyle="#ffb6a7";
-    const name=b.kind==="spinLaser"?(b.sweep>0?"旋扫 ↻":"旋扫 ↺"):b.kind==="pulseLaser"?"四连脉冲":"锁定";
-    c.fillText(name+(b.age<1?" "+(1-b.age).toFixed(1):""),b.x,b.y-16);
+    const name=b.kind==="spinLaser"?(b.sweep>0?"旋扫 ↻":"旋扫 ↺"):b.kind==="pulseLaser"?"脉冲阵":b.rays.length>1?"扇形阵":"锁定";
+    const {warning,pulsePeriod}=b.timing;
+    const remaining=b.age<warning?warning-b.age:pulsePeriod-(b.age-warning)%pulsePeriod;
+    c.fillText(name+" "+remaining.toFixed(1),b.x,b.y-16);
   } else {
     c.strokeStyle="#fff1d9";c.lineWidth=5;c.stroke();
   }
@@ -340,6 +422,13 @@ function drawHostile(c,b) {
     c.beginPath();c.arc(b.endX??b.x,b.endY??b.y,b.radius,0,Math.PI*2);c.stroke();c.setLineDash([]);
     c.beginPath();c.arc(b.endX??b.x,b.endY??b.y,b.radius*(1-b.age/1.5),0,Math.PI*2);c.stroke();
     c.translate(b.x,b.y);c.rotate(Math.PI/4);c.fillRect(-7,-7,14,14);c.strokeRect(-7,-7,14,14);
+    c.restore();return;
+  }
+  if(b.echo){
+    c.save();c.translate(b.x,b.y);c.rotate(Math.PI/4);
+    c.fillStyle="#311648";c.fillRect(-5,-5,10,10);
+    c.strokeStyle="#ffdd55";c.lineWidth=2;c.strokeRect(-5,-5,10,10);
+    c.fillStyle="#fff6cb";c.fillRect(-2,-2,4,4);
     c.restore();return;
   }
   if(b.kind==="bossOrb"){

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>钢铁三角洲 · IRON DELTA</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="world"></canvas>
+      <div id="lobby">
+        <header>
+          <b><i>◢</i> 钢铁三角洲 <small>IRON DELTA</small></b>
+          <div><button id="mode">3v3 · 双线推塔</button> <button id="invite">▦　同网加入</button></div>
+        </header>
+        <section id="spec">
+          <label id="serial"></label>
+          <h1 id="name"></h1>
+          <div id="variants"></div>
+          <div id="stats"></div>
+          <div id="loadout">
+            <span>小技能 · 二选一</span><button id="skillA"></button><button id="skillB"></button>
+          </div>
+          <div id="skillInfo"></div>
+          <p><strong id="ult"></strong> <span id="detail"></span></p>
+        </section>
+        <footer>
+          <div id="choices"></div>
+          <div class="launch">
+            <input maxlength="10" id="nick" aria-label="昵称" /><button id="go" disabled>连接中…</button>
+          </div>
+        </footer>
+        <div id="guide"></div>
+        <div id="share" hidden>
+          <div>
+            <b>连接同一 Wi-Fi 后扫码</b><img id="qr" />
+            <div id="addr"></div>
+            <button id="done">返回车库</button>
+          </div>
+        </div>
+      </div>
+      <div id="battle" hidden>
+        <canvas id="map" width="200" height="200"></canvas>
+        <div id="rank"></div>
+        <div id="timer"></div>
+        <button id="exit">退出</button>
+        <div id="vital">
+          <b id="hp"></b>
+          <div><div id="bar"></div></div>
+          <span id="state"></span>
+        </div>
+        <div id="reticle">＋</div>
+        <div id="leadSight" hidden>◇</div>
+        <div id="slideBar" hidden><i></i><b></b></div>
+        <div id="focus"></div>
+        <div id="stick"><div></div></div>
+        <div id="skills">
+          <button id="ability"></button><button id="repair"></button><button id="special"></button
+          ><button id="fire">开火</button><button id="lock">索敌</button>
+        </div>
+        <div id="center"></div>
+        <div id="pain"></div>
+        <div id="tip"></div>
+      </div>
+      <div id="error"></div>
+    </main>
+    <script>
+      window.onerror = (m, s, l) => (document.getElementById('error').textContent = m + ' ' + l)
+    </script>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

@@ -93,6 +93,7 @@ function useFieldItem(p,kind,pads){
   }
   return true;
 }
+const seekerCooldown=18;
 function activateBarrage(p){
   if(!p.hp||p.signatureCd>0||p.emitter)return;
   const kind=signatureKinds[p.frame];p.signatureCd=barragePods[kind].cooldown;
@@ -111,7 +112,10 @@ function activateBarrage(p){
       p.emitter={kind,left:.66,next:0,fired:0,span:wingSpan+25*sizeTier,damage:(5+bossKills)*(1+tier)};
     }
   }
-  if(skillLaunchesSeekers())fireWeapon(p,"seeker");
+  if(isLateEndless()&&p.seekerCd<=0){
+    equipMagazine(p,"seeker",3);
+    p.seekerCd=seekerCooldown;
+  }
   Sound.effect(kind==="sunbeam"?"beam":"salvo");roster();
 }
 function advanceEmitters(dt){
@@ -149,11 +153,11 @@ function advanceFronts(dt){
     const horizontal=f.kind==="sweepWall",oldX=f.x,oldY=f.y;
     if(horizontal)f.x+=f.dir*445*dt;else f.y-=410*dt;
     let intercepted=false;
-    if(horizontal&&energizedGrid()&&Math.abs(f.y-gridPair.left.y)<=f.halfHeight){
+    if(horizontal&&energizedGrid()&&Math.abs(f.y-gridPair.left.y)<=f.halfHeight+gridHalfHeight){
       const start=Math.max(Math.min(oldX,f.x),gridPair.left.x);
       const end=Math.min(Math.max(oldX,f.x),gridPair.right.x);
       if(start<=end){
-        f.x=f.dir>0?start:end;intercepted=true;spark(f.x,gridPair.left.y,"#75ecff",8);
+        f.x=f.dir>0?start:end;intercepted=true;spark(f.x,clamp(gridPair.left.y,f.y-f.halfHeight,f.y+f.halfHeight),"#75ecff",8);
       }
     }
     function touches(obj,r){
