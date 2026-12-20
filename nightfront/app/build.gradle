@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application' version '8.2.2'
+}
+
+android {
+    namespace 'com.nightfront.game'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nightfront.game'
+        minSdk 26
+        targetSdk 34
+        versionCode 6
+        versionName '1.2.2'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

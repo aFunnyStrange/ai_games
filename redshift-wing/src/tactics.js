@@ -10,7 +10,7 @@ function flyEnemy(e,dt) {
   const speed=pressure.speed;
   e.age+=dt;
   if(e.boss){
-    e.x=450+Math.sin(e.age*.72)*315;
+    e.x=e.wing?e.base+Math.sin(e.age*.85+e.wingIndex*2)*(450/e.wing.members.length-100):450+Math.sin(e.age*.72)*315;
     e.y=Math.min(bossStationY,e.y+65*dt);
   }else if(e.flight==="escort"&&e.leader.hp>0){
     const x=e.leader.x+e.offset,y=e.leader.y+e.depth;
@@ -39,7 +39,7 @@ function triggerSupportModule(p,dx,dy){
     p.dash=.18;p.guard=Math.max(p.guard,.35+.1*Math.log2(1+bossKills));Sound.effect("phase");
   }else if(p.frame===1){
     for(const ally of players)if(ally.hp&&near(p,ally,180)){
-      ally.armor=Math.min(frames[ally.frame].armor,ally.armor+1+bossKills);
+      repairArmor(ally,1+bossKills);
       spark(ally.x,ally.y,"#91f5b9",14);
     }
     rings.push({x:p.x,y:p.y,color:"#91f5b9",life:.55,radius:180});Sound.effect("heal");

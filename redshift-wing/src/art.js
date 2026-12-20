@@ -77,7 +77,7 @@ const Art = (() => {
     c.save();c.translate(e.x,e.y);const s=e.boss?3.6:e.heavy?1.35:.85;c.scale(s,s);
     poly(c,"#301f39",[-25,-10,-13,-4,-6,-14,6,-14,13,-4,25,-10,21,8,9,10,0,19,-9,10,-21,8]);
     for(const sign of [-1,1]){c.save();c.scale(sign,1);
-      poly(c,e.boss?"#ba80b5":"#c97881",[3,-10,10,-5,14,0,24,-8,19,6,7,8,3,14]);
+      poly(c,e.role?.color??(e.boss?"#ba80b5":"#c97881"),[3,-10,10,-5,14,0,24,-8,19,6,7,8,3,14]);
       poly(c,"#77465f",[8,0,18,2,22,-5,18,7,7,9]);
       c.fillStyle="#ffe0a3";c.fillRect(12,3,5,2);c.restore();}
     poly(c,"#eee0c6",[-4,-9,3,-9,5,2,0,13,-5,2]);c.fillStyle="#ff534c";c.fillRect(-2,1,4,3);c.restore();

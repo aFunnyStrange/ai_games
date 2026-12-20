@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'">
+<title>夜幕战线</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view" aria-hidden="true"></canvas>
+  <main id="home">
+    <div class="tools">
+      <button class="tool" data-action="guide" data-icon="book" aria-label="作战手册"></button>
+      <button class="tool sound" data-action="sound" aria-label="音效"></button>
+    </div>
+    <section id="brand">
+      <div class="wordmark"><i></i><i></i><i></i> NIGHTFRONT <span></span></div>
+      <h1><canvas id="title" width="1440" height="372" aria-label="夜幕战线">夜幕战线</canvas></h1>
+      <div class="modes">
+        <button class="action gold" data-action="solo"><span data-icon="battle"></span>人机对战</button>
+        <button class="action" data-action="lan"><span data-icon="wifi"></span>局域网对战</button>
+      </div>
+    </section>
+  </main>
+  <main id="match" hidden>
+    <div id="field" aria-label="左右滑动查看战场"></div>
+    <header>
+      <button class="tool" id="pause" data-action="pause" data-icon="pause" aria-label="暂停"></button>
+      <div class="base us"><div><span data-icon="fort"></span>我方基地<strong></strong></div><div class="health"><i></i></div></div>
+      <button id="clock" data-action="zoom" aria-label="切换战场缩放">00:00</button>
+      <div class="base them"><div><span data-icon="fort"></span>敌方基地<strong></strong></div><div class="health"><i></i></div></div>
+      <button class="tool" id="speed" data-action="speed">1×</button>
+    </header>
+    <div id="ready">
+      <div id="difficulties" role="group" aria-label="人机难度"></div>
+      <div class="hint"><span id="difficultyHint" aria-live="polite"></span><small>横滑移动镜头 · 拖建筑卡选址</small></div>
+    </div>
+    <div id="placement" hidden>
+      <span></span>
+      <button id="locateSite" data-action="locateSite" hidden>回到选址</button>
+      <button data-action="cancelBuild" data-icon="close" aria-label="取消建造"></button>
+    </div>
+    <button id="strike" data-action="skills" aria-label="战术技能">
+      <span data-icon="bolt"></span>技能<b>0</b><i></i>
+    </button>
+    <div id="buffs" hidden></div>
+    <div id="repairAim" hidden></div>
+    <button id="supply" data-action="supply" hidden><span data-icon="crate"></span><b></b></button>
+    <div id="squad" hidden>
+      <span></span><button data-action="go" id="go">移动</button>
+      <button data-action="advance" id="advance" class="gold">进攻</button>
+    </div>
+    <button id="tracking" data-action="track" hidden></button>
+    <div id="zoomHint" hidden>拖动查看全线 · 双击还原</div>
+    <footer>
+      <section id="economy">
+        <div id="wallet"><i class="coin"></i><strong id="gold"></strong><span id="income"></span></div>
+        <div class="production"><span>生产队列</span><span id="productionRate"></span><span id="progress"></span></div>
+        <div id="queue"></div>
+      </section>
+      <section id="shop">
+        <nav>
+          <button data-tab="build"><span></span>建筑</button>
+          <button data-tab="turret"><span></span>炮塔</button>
+          <button data-tab="special"><span></span>特防</button>
+          <button data-tab="frontier"><span></span>要塞</button>
+          <button data-tab="inf"><span></span>步兵</button>
+          <button data-tab="armor"><span></span>装甲</button>
+          <button data-tab="vehicle"><span></span>战车</button>
+          <button data-tab="elite"><span></span>精锐</button>
+          <button data-tab="air"><span></span>空军</button>
+          <button data-tab="fleet"><span></span>空舰</button>
+        </nav>
+        <div id="cards"></div>
+      </section>
+      <section id="skills" hidden>
+        <div><strong>战术支援</strong><small>共享能量 · 首次出击 +7　击毁 +4　每秒 +1</small>
+          <button data-action="skills" data-icon="close" aria-label="关闭技能面板"></button></div>
+        <div id="spells"></div>
+      </section>
+      <section id="orders">
+        <div id="reserve">守备 <b>3</b></div>
+        <button data-action="select" id="select" aria-pressed="false"><span data-icon="select"></span><span id="selectLabel">选择</span></button>
+        <button data-action="attack" id="attack" class="gold"><span data-icon="charge"></span>全军出击</button>
+      </section>
+    </footer>
+    <div id="info" hidden></div>
+    <div id="inspect" hidden>
+      <div><strong></strong><small></small></div>
+      <button id="cycleBuilding" data-action="cycleBuilding" aria-label="切换重叠建筑" hidden></button>
+      <button class="gold" data-action="sell"></button>
+      <button data-action="cancel" data-icon="close" aria-label="关闭"></button>
+    </div>
+  </main>
+  <div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" hidden></div>
+  <script src="tactics.js"></script>
+  <script src="sim.js"></script>
+  <script src="art.js"></script>
+  <script src="scenery.js"></script>
+  <script src="renderer.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

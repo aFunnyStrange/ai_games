@@ -428,12 +428,34 @@ test("sustained boss hits punish trading while shields and armor still work",()=
 test("challenge bosses respect the approach time and still arrive without kills",()=>{
   for(let rank=1;rank<=10;rank++)for(const fastClear of [false,true])game(2,0)(`
     prepareLevel(${rank}-1);spawnIn=90;sectorKills=${fastClear}?10+level*2:0;
-    elapsed=${fastClear}?8:20+1.5*level;update(.01,[]);assert(!bossSent);
+    if(level===9){
+      elapsed=8;update(.01,[]);assert.equal(bossArrival,null);
+      sectorKills=${fastClear}?100:0;
+      elapsed=35.9;update(.05,[]);assert.equal(bossArrival,null);
+      if(!${fastClear}){
+        elapsed=45.9;update(.05,[]);assert.equal(bossArrival,null);
+      }
+      elapsed=${fastClear}?36:46;
+    }else elapsed=${fastClear}?8:20+1.5*level;
+    update(.01,[]);assert(!bossSent);
     assert.equal(bossArrival,elapsed+4);spawnIn=0;
     for(let i=0;i<79;i++)update(.05,[]);
     assert(!bossSent);assert.equal(enemies.length,0);
     update(.051,[]);update(.01,[]);assert(bossSent);
-    assert.equal(enemies.filter(e=>e.boss).length,1);
+    assert.equal(enemies.filter(e=>e.boss).length,level===9?2:1);
+  `);
+});
+
+test("final challenge keeps deploying supply carriers until the warning",()=>{
+  game(0,9)(`
+    mission="campaign";prepareLevel(9);wave=2;sectorKills=59;
+    elapsed=38;spawnIn=0;update(.01,[]);
+    assert.equal(bossArrival,null);
+    const carrier=enemies.find(e=>e.heavy);
+    assert(carrier);
+    lootBag=["core"];strike(carrier,carrier.hp);
+    assert(drops.some(d=>d.kind==="core"));
+    update(.01,[]);assert.equal(bossArrival,elapsed+4);
   `);
 });
 
@@ -578,7 +600,7 @@ test("rank 54 point defense punishes staying in front and drops individual locks
 
 test("entry immunity and timed boss shields cycle independently of pilot position",()=>{
   for(const type of ["campaign","endless"])game(0,0)(`
-    mission="${type}";prepareLevel(0);deploy(true);
+    mission="${type}";prepareLevel(0);Math.random=()=>.29;deploy(true);
     const boss=enemies[0];enemies=[boss];
     strike(boss,10000);assert.equal(boss.hp,boss.max);
     for(let i=0;i<150;i++)update(1/60,[]);
@@ -607,7 +629,7 @@ test("ten challenge bosses give nine choices, finish immediately and record acti
   game(2,0)(`
     for(let i=0;i<10;i++){
       assert.equal(level,i);assert(Number.isFinite(pressure.speed));
-      deploy(true);const boss=enemies.find(e=>e.boss);boss.y=100;strike(boss,boss.hp);
+      deploy(true);for(const boss of enemies.filter(e=>e.boss)){boss.y=100;strike(boss,2*boss.hp);}
       update(.02,[]);
       if(i<9){assert.equal(mode,"reward");assert.equal(offers.length,3);selectUpgrade(0);}
     }
@@ -727,16 +749,16 @@ test("fire ticks, frost reload delay, lightning transfer and shield immunity",()
     const a=target(300,100),b=target(390,100),c=target(550,100);
     enemies=[a,b,c];
     impact(a,{damage:100,element:"flame"});
-    advanceElements(a,.5);assert.equal(a.hp,385);
-    advanceElements(a,.5);assert.equal(a.hp,370);assert(!a.burn);
+    advanceElements(a,.5);assert.equal(a.hp,362);
+    advanceElements(a,.5);assert.equal(a.hp,344);assert(!a.burn);
     impact(a,{damage:100,element:"frost"});
     update(.1,[]);assert(Math.abs(a.fire-b.fire-.045)<1e-6);
     advanceElements(a,1.5);assert.equal(a.chill,0);
     impact(a,{damage:100,element:"shock"});
-    assert.equal(b.hp,455);assert.equal(c.hp,500);
+    assert.equal(b.hp,446);assert.equal(c.hp,500);
     a.shieldTime=2;
     for(const element of Object.keys(elements))impact(a,{element,damage:100});
-    assert.equal(a.hp,170);assert.equal(b.hp,455);assert(!a.burn&&!a.chill);
+    assert.equal(a.hp,104);assert.equal(b.hp,446);assert(!a.burn&&!a.chill);
   `);
 });
 
@@ -749,7 +771,7 @@ test("boss gun and element multipliers combine only on projectiles",()=>{
         assert.equal(boss.affinity,bossAffinities[bossKills]);
         for(const [ammo,percent] of [[null,100],["overdrive",80],["spread",80],["lance",75],["seeker",40]]){
           for(const element of [null,...Object.keys(elements)]){
-            const ratio=1-(boss.affinity[element]??0)/100;
+            const ratio=element?({50:.6,15:1.02,"-10":1.32})[boss.affinity[element]]:1;
             assert(Math.abs(bulletDamage(boss,{ammo,element,damage:100})-percent*ratio)<1e-6);
           }
         }
@@ -759,11 +781,11 @@ test("boss gun and element multipliers combine only on projectiles",()=>{
   `);
 });
 
-test("rank 45 Falcon burst needs follow-up fire against the boss",()=>{
+test("isolated rank 45 Falcon benchmark against one unlinked boss",()=>{
   game(0,14)(`
     mission="endless";players=[p];prepareLevel(44);
     Object.assign(upgrades,{lanes:3,rate:330,power:39});
-    deploy(true);const boss=enemies[0];enemies=[boss];boss.y=100;p.x=boss.x;p.y=470;
+    Math.random=()=>.29;deploy(true,1);const boss=enemies[0];enemies=[boss];boss.y=100;p.x=boss.x;p.y=470;
     activateBarrage(p);
     let ticks=0;
     while(boss.hp>0&&ticks<60*20){
@@ -917,12 +939,224 @@ for(const type of ["campaign","endless"])test(type+" radar predicts fixed resist
       if(mission==="endless"&&i%3!==2)continue;
       deploy(true);const boss=enemies[0];
       assert.equal(boss.affinity,signal.affinity);
-      assert.equal(bulletDamage(boss,{damage:100,element:signal.strong}),50);
+      assert.equal(bulletDamage(boss,{damage:100,element:signal.strong}),60);
       bossKills++;
       if(mission==="endless"){
         assert.equal(bossSignal().rank,i+4);
         assert.notEqual(bossSignal().strong,signal.strong);
       }
     }
+  `);
+});
+
+test("shield cores store five seconds and protect even against echo and point defense",()=>{
+  game(2,0)(`
+    pickup("core");assert(p.shield);assert.equal(p.shieldBank,0);
+    for(let i=1;i<=7;i++){pickup("core");assert.equal(p.shieldBank,Math.min(5,i));}
+    p.guard=0;hitEcho(p);assert(!p.shield);assert.equal(p.invincible,5);
+    assert.equal(other.invincible,0);assert.equal(p.shieldBank,0);
+    movePlayer(p,1.5,[]);collectShield(p);assert.equal(p.invincible,4.5);
+    movePlayer(p,4.49,[]);hit(p,9);hitEcho(p);hit(p,2,.3,true);
+    assert.equal(p.hp,p.maxHp);assert(!p.echoHeals.length);
+    movePlayer(p,.01,[]);hitEcho(p);assert.equal(p.hp,9);
+  `);
+});
+
+test("random wings have distinct roles, staggered shields and independent firing lanes",()=>{
+  game(0,0)(`
+    for(const [type,rank,count] of [["campaign",9,1],["campaign",10,2],["endless",27,1],["endless",30,2],["endless",42,2],["endless",45,3],["endless",99,3]]){
+      enemies=[];mission=type;prepareLevel(rank-1);deploy(true);
+      const bosses=enemies.filter(e=>e.boss);
+      assert.equal(bosses.length,count);
+      if(count===1)continue;
+      assert.equal(new Set(bosses.map(e=>e.role.key)).size,count);
+      assert(bosses.every(e=>!!e.heal===(e.role.key==="repair")));
+      const timers=bosses.map(e=>e.shieldCooldown).filter(t=>t!=null);
+      assert.equal(new Set(timers).size,timers.length);
+      for(let i=0;i<300;i++){
+        for(const b of bosses)flyEnemy(b,1/30);
+        for(let j=1;j<count;j++)assert(bosses[j].x-bosses[j-1].x>=199);
+      }
+      const [a,b]=bosses;
+      assert(!supportVolley(a,p));enemyVolley(a,p);assert(supportVolley(b,p));
+      assert(hazards.some(h=>h.boss));
+    }
+  `);
+});
+
+test("final challenge can interrupt transfusion and wins only on full elimination",()=>{
+  game(1,9)(`
+    mission="campaign";prepareLevel(9);deploy(true);
+    const [a,b]=enemies;a.y=b.y=100;b.shieldTime=2;
+    strike(a,a.max*2);update(.01,[]);
+    assert.equal(mode,"play");assert(a.wing.revive);assert.equal(b.shieldTime,0);
+    b.hp=b.max*.35;update(.01,[]);assert(!a.wing.revive);
+    assert.equal(b.phaseLevel,2);assert(wingPower(b)>=1.15);
+    b.hp=b.max*.25;update(.01,[]);assert.equal(b.phaseLevel,3);
+    strike(b,b.max);update(.01,[]);assert.equal(mode,"win");
+  `);
+});
+
+test("three bosses share one revive, one score per target and one upgrade per encounter",()=>{
+  game(2,14)(`
+    mission="endless";prepareLevel(44);deploy(true);
+    const [a,b,c]=enemies;
+    for(const m of [a,b,c])m.y=100;
+    const max=b.max;
+    strike(a,2*max);update(.01,[]);
+    assert.equal(mode,"play");assert.equal(a.wing.revive.donor,b);
+    const points=score;advanceBossWing(a.wing,3);
+    const gift=Math.ceil(max*.2);
+    assert.equal(b.hp,max-gift);assert.equal(a.hp,gift);assert(enemies.includes(a));
+    strike(a,2*max);update(.01,[]);assert.equal(score,points);assert(!a.wing.revive);
+    strike(b,2*max);update(.01,[]);assert.equal(mode,"play");assert.equal(a.wing.losses,2);
+    strike(c,2*max);update(.01,[]);
+    assert.equal(mode,"reward");assert.equal(bossKills,15);assert.equal(score,points*3);
+  `);
+});
+
+test("repair casts expose the boss, count post-mitigation damage and stop after two uses",()=>{
+  game(0,0)(`
+    mission="campaign";prepareLevel(3);deploy(true);
+    const a=enemies[0];a.y=100;a.hp=500;a.max=1000;a.shieldCooldown=.2;
+    advanceRepair(a,5);assert.equal(a.heal.left,3);assert(a.shieldCooldown>3);
+    strike(a,59);assert.equal(a.heal.required,1);
+    strike(a,1);assert.equal(a.heal.left,0);assert.equal(a.hp,440);
+    advanceRepair(a,17);advanceRepair(a,3);assert.equal(a.hp,560);
+    advanceRepair(a,60);assert.equal(a.heal.left,0);assert.equal(a.heal.uses,0);
+    mission="endless";assert(canRepair(12)&&canRepair(24)&&!canRepair(9));
+  `);
+});
+
+test("wing auras end on defeat and group repairs stay capped",()=>{
+  game(0,0)(`
+    Math.random=()=>0;mission="endless";prepareLevel(44);deploy(true);
+    const [a,b,c]=enemies;for(const m of [a,b,c])m.y=100;
+    assert(wingAura(c,"guard"));assert.equal(wingPower(c),1.12);assert.equal(wingTempo(c),1.25);
+    strike(c,100);assert.equal(c.hp,c.max-85);
+    strike(a,2*a.max);strike(c,100);assert.equal(c.hp,c.max-185);
+    b.role=wingRoles[3];initRepair(b);b.hp=b.max*.5;
+    advanceRepair(b,6);advanceRepair(b,3);
+    assert.equal(c.hp,c.max);assert(a.hp<=0);
+  `);
+});
+
+for(const frame of [0,1,2])test("speed increases ranged impact for every magazine without changing cadence: "+frame,()=>{
+  game(frame,0)(`
+    upgrades.lanes=2;
+    for(const ammo of [null,...Object.keys(ammoPods)]){
+      shots=[];upgrades.speed=0;
+      const interval=fireWeapon(p,ammo),base=shots[0];
+      shots=[];upgrades.speed=20;
+      assert.equal(fireWeapon(p,ammo),interval);
+      assert.equal(shots[0].speed,base.speed*1.2);
+      for(const s of shots){
+        assert.equal(s.speedBonus,20);
+        for(const [range,ratio] of [[0,1],[150,1.06],[300,1.12],[430,1.12]]){
+          const foe=target(s.originX,s.originY-range);
+          impact(foe,s);
+          assert(Math.abs(foe.hp-(500-s.damage*ratio))<1e-7);
+        }
+      }
+    }
+    assert(upgradeText("speed",100).includes("60%"));
+  `);
+});
+
+test("fast piercing rounds gain damage per target, ordinary rounds stop at the front escort",()=>{
+  game(0,0)(`
+    const front=target(p.x,p.y-167),rear=target(p.x,p.y-367);
+    enemies=[rear,front];
+    projectile(p,"lance",0,0,2500,100,"lance",20);
+    advanceShot(shots.pop(),.16);
+    assert.equal(front.hp,394);assert.equal(rear.hp,388);
+    projectile(p,"needle",0,0,2500,100,null,20);
+    advanceShot(shots.pop(),.16);
+    assert.equal(front.hp,288);assert.equal(rear.hp,388);
+  `);
+});
+
+test("accelerated seekers keep their turn radius and fire from a fixed origin",()=>{
+  game(0,0)(`
+    enemies=[target(p.x+170,p.y-180)];
+    fireWeapon(p,"seeker");const baseline=shots[0];
+    shots=[];upgrades.speed=100;fireWeapon(p,"seeker");const fast=shots[0];
+    advanceShot(baseline,.04);advanceShot(fast,.02);
+    assert(Math.hypot(baseline.x-fast.x,baseline.y-fast.y)<1e-7);
+    p.y=100;upgrades.speed=0;
+    assert.equal(rangeMultiplier(fast,{x:fast.originX,y:fast.originY-300}),1.6);
+  `);
+});
+
+for(const frame of [0,1,2])test("reinforcement raises team armor only on selection and resets on restart: "+frame,()=>{
+  game(frame,0)(`
+    function choose(key){
+      offers=[{key,value:2,baseHp:2}];mode="reward";selectUpgrade(0);
+    }
+    const base=frames[modelIndex];
+    choose("power");assert.equal(p.maxHp,base.hull+2);
+    assert.equal(armorCapacity(p),base.armor);
+    for(let n=1;n<=4;n++){
+      choose("hull");
+      assert.equal(p.maxHp,base.hull+2+4*n);
+      assert.equal(p.armor,base.armor+n);
+      assert.equal(other.armor,frames[other.frame].armor+n);
+    }
+    const reduction=[64,68,76][modelIndex];
+    assert.equal(armorReductionPercent(p.armor),reduction);
+    p.guard=0;hit(p,10);
+    assert.equal(p.hp,p.maxHp-(100-reduction)/10);
+    assert.equal(p.armor,base.armor+3);
+    choose("hull");assert.equal(armorCapacity(p),base.armor+4);
+    assert.equal(p.armor,armorCapacity(p));
+    p.armor--;p.regen=6.99;movePlayer(p,.02,[]);assert.equal(p.armor,armorCapacity(p));
+    p.hp=p.maxHp;p.armor--;pickup("repair");assert.equal(p.armor,armorCapacity(p));
+    pickup("repair");assert.equal(p.armor,armorCapacity(p));
+    start();assert.equal(armorCapacity(players[1]),base.armor);
+  `);
+});
+
+test("reinforced capacity applies to ally repairs and does not revive downed pilots",()=>{
+  game(1,3)(`
+    other.hp=0;other.armor=0;
+    offers=[{key:"hull",value:6,baseHp:6}];mode="reward";selectUpgrade(0);
+    assert.equal(other.hp,0);assert.equal(other.armor,0);
+    assert.equal(armorCapacity(other),frames[other.frame].armor+1);
+    other.hp=1;other.x=p.x;other.armor=frames[other.frame].armor;
+    triggerSupportModule(p,0,0);
+    assert.equal(other.armor,armorCapacity(other));
+  `);
+});
+
+test("unshielded bosses retain entry immunity but never gain a shield from repairs",()=>{
+  game(0,0)(`
+    Math.random=()=>.3;
+    for(const type of ["campaign","endless"]){
+      mission=type;prepareLevel(type==="campaign"?3:11);enemies=[];deploy(true);
+      const boss=enemies[0];
+      assert(protectedBoss(boss));assert.equal(boss.shieldCooldown,null);
+      boss.y=100;boss.hp=boss.max/2;
+      advanceRepair(boss,6);assert.equal(boss.heal.left,3);
+      advanceRepair(boss,3);
+      for(let i=0;i<60;i++){
+        advanceBossShield(boss,1);assert(!protectedBoss(boss));
+        assert.equal(bossShieldLabel(boss),"");
+      }
+    }
+  `);
+});
+
+test("wing shield rolls are independent and survive transfusion without rerolling",()=>{
+  game(0,14)(`
+    mission="endless";prepareLevel(44);
+    const rolls=[.5,.5,.8,.5,.1,.5,.15];
+    Math.random=()=>rolls.shift()??.9;
+    deploy(true);
+    const [a,b,c]=enemies;
+    assert.deepEqual([a,b,c].map(e=>e.shieldCooldown),[null,8,4.5]);
+    for(const m of [a,b,c])m.y=100;
+    strike(a,a.max*2);update(.01,[]);advanceBossWing(a.wing,3);
+    assert(a.hp>0);assert.equal(a.shieldCooldown,null);
+    assert.equal(bossShieldLabel(a),"");assert(bossShieldLabel(b).includes("开盾"));
   `);
 });

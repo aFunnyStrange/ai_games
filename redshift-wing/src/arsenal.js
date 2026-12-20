@@ -24,6 +24,11 @@ const elements={
   frost:{name:"霜冻弹芯",mark:"冰",color:"#70deff"},
   shock:{name:"雷鸣弹芯",mark:"雷",color:"#d399ff"}
 };
+const coreBonus=20;
+function coreMultiplier(element,affinity){
+  if(!element)return 1;
+  return (1+coreBonus/100)*(1-(affinity?.[element]??0)/100);
+}
 const bossAmmoResist={overdrive:20,spread:20,lance:25,seeker:60};
 // Only the element assignments rotate. Resistance values stay fixed throughout a run.
 const bossAffinities=[
@@ -58,26 +63,36 @@ function drawBossRadar(c,signal,locked){
   c.fillStyle=elements[strong].color;c.beginPath();c.arc(9,-9,3,0,Math.PI*2);c.fill();
   c.restore();
   c.textAlign="left";c.font="bold 12px sans-serif";c.fillStyle=accent;
-  c.fillText((locked?"首领锁定":"首领预警")+"  /  "+(mission==="endless"?"强度 "+rank:"第 "+rank+" 关"),60,20);
+  const count=bossCount(rank);
+  const tag=count>1?" ×"+count:canRepair(rank)?" · 修复":"";
+  c.fillText((locked?"首领锁定":"首领预警")+"  /  "+(mission==="endless"?"强度 "+rank:"第 "+rank+" 关")+tag,60,20,168);
   c.font="bold 14px sans-serif";c.fillStyle=elements[strong].color;
   c.fillText(elements[strong].mark+"抗 "+affinity[strong]+"%",60,41);
   c.fillStyle=elements[weak].color;
-  c.fillText("推荐"+elements[weak].mark+" +"+(-affinity[weak])+"%",132,41);
+  const gain=Math.round(100*(coreMultiplier(weak,affinity)-1));
+  c.fillText("推荐"+elements[weak].mark+" +"+gain+"%",132,41);
   c.restore();
 }
 function bulletDamage(e,s,damage=s.damage){
-  if(!e.boss)return damage;
-  const ammo=bossAmmoResist[s.ammo]??0,element=e.affinity?.[s.element]??0;
-  return damage*(1-ammo/100)*(1-element/100);
+  const resistance=e.boss?(bossAmmoResist[s.ammo]??0):0;
+  return damage*(1-resistance/100)*coreMultiplier(s.element,e.boss?e.affinity:null);
+}
+const fullRange=300;
+function rangeBonusPercent(speedBonus){return speedBonus*.6;}
+function rangeMultiplier(s,e){
+  if(!s.speedBonus)return 1;
+  const distance=Math.hypot(e.x-s.originX,e.y-s.originY);
+  return 1+rangeBonusPercent(s.speedBonus)/100*Math.min(1,distance/fullRange);
 }
 function impact(e,s){
   if(protectedBoss(e))return;
-  const damage=bulletDamage(e,s);
+  const raw=s.damage*rangeMultiplier(s,e);
+  const damage=bulletDamage(e,s,raw);
   strike(e,damage);
   if(s.element==="shock"){
     const next=fieldTarget(e,145,new Set([e]));
     if(next){
-      strike(next,bulletDamage(next,s,s.damage*.45));
+      strike(next,bulletDamage(next,s,raw*.45));
       if(!e.arcFlash){
         devices.push({kind:"arc",segments:[{from:{x:e.x,y:e.y,depth:4},to:{x:next.x,y:next.y}}],left:.1});
         e.arcFlash=.1;
@@ -132,9 +147,9 @@ function weaponName(p,compact=false){
   if(compact&&active.length>1)return active.length+" 类弹仓齐射";
   return active.map(([kind,slot])=>ammoPods[kind].name+" "+Math.ceil(slot.time)+"s").join(" · ");
 }
-function projectile(p, kind, offset, angle, speed, damage,ammo=null){
+function projectile(p, kind, offset, angle, speed, damage,ammo=null,speedBonus=0){
   shots.push({x:p.x+offset,y:p.y-17,vx:Math.sin(angle)*speed,vy:-Math.cos(angle)*speed,
-    speed,damage,kind,ammo,element:p.element,life:2.4,hit:new Set(),
+    speed,damage,kind,ammo,speedBonus,originX:p.x+offset,originY:p.y-17,element:p.element,life:2.4,hit:new Set(),
     c:elements[p.element]?.color??(kind==="lance"?"#78ebef":kind==="seeker"?"#d4a5ff":Art.colors[p.i])});
 }
 function fireWeapon(p,ammo=null){
@@ -147,12 +162,12 @@ function fireWeapon(p,ammo=null){
   const damage=gun.damage+upgrades.power+(bonus?bonus.power+bossKills:0);
   salvo.angles.forEach((angle,i)=>{
     const offset=salvo.offsets?.[i]??(i-(salvo.angles.length-1)/2)*7;
-    projectile(p,kind,offset,angle,speed,damage,ammo);
+    projectile(p,kind,offset,angle,speed,damage,ammo,upgrades.speed);
   });
   const angleStep=special ? .04 : gun.laneAngle;
   for(let i=0;i<upgrades.lanes;i++){
     const side=i%2===0?-1:1,band=1+Math.floor(i/2);
-    projectile(p,kind,side*(15+Math.min(band,8)*2),side*Math.min(angleStep*band,.5),speed,damage,ammo);
+    projectile(p,kind,side*(15+Math.min(band,8)*2),side*Math.min(angleStep*band,.5),speed,damage,ammo,upgrades.speed);
   }
   const baseInterval=ammo ? frames[p.frame].interval : gun.mainInterval??frames[p.frame].interval;
   let interval=baseInterval/(1+(upgrades.rate+(bonus?bonus.rate+5*bossKills:0))/100);
@@ -177,22 +192,35 @@ function advanceShot(s,dt){
     for(const e of enemies){const d=Math.hypot(e.x-s.x,e.y-s.y);if(e.hp>0&&d<distance){distance=d;nearest=e;}}
     if(nearest){const heading=Math.atan2(s.vy,s.vx),desired=Math.atan2(nearest.y-s.y,nearest.x-s.x);
       const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
-      const angle=heading+clamp(delta,-4.6*dt,4.6*dt);s.vx=Math.cos(angle)*s.speed;s.vy=Math.sin(angle)*s.speed;}
+      const turn=4.6*(1+(s.speedBonus||0)/100)*dt;
+      const angle=heading+clamp(delta,-turn,turn);s.vx=Math.cos(angle)*s.speed;s.vy=Math.sin(angle)*s.speed;}
   }
   const x=s.x,y=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
-  const dx=s.x-x,dy=s.y-y;
+  const dx=s.x-x,dy=s.y-y,lengthSq=dx*dx+dy*dy;
+  let first=null,firstContact=Infinity;
   for(const e of enemies){
     if(e.hp<=0||s.hit.has(e))continue;
-    const along=clamp(((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
-    if(Math.hypot(e.x-x-along*dx,e.y-y-along*dy)>e.r+2)continue;
-    impact(e,s);
-    if(s.kind==="fragment"){
-      for(const neighbor of enemies){
-        if(neighbor!==e&&neighbor.hp>0&&near(e,neighbor,72+neighbor.r))strike(neighbor,bulletDamage(neighbor,s,Math.ceil(s.damage/2)));
-      }
-      spark(e.x,e.y,"#ffce85",3);
+    const ex=e.x-x,ey=e.y-y,r=e.r+2;
+    const center=(ex*dx+ey*dy)/(lengthSq||1),along=clamp(center,0,1);
+    if((ex-along*dx)**2+(ey-along*dy)**2>r*r)continue;
+    if(s.kind==="lance"){
+      impact(e,s);s.hit.add(e);continue;
     }
-    if(s.kind!=="lance")return false;s.hit.add(e);
+    // A fast shot can cross several hitboxes in one frame. Resolve the front one first.
+    const closestSq=(ex-center*dx)**2+(ey-center*dy)**2;
+    const contact=Math.max(0,center-Math.sqrt(Math.max(0,r*r-closestSq)/(lengthSq||1)));
+    if(contact<firstContact){first=e;firstContact=contact;}
+  }
+  if(first){
+    impact(first,s);
+    if(s.kind==="fragment"){
+      const splash=Math.ceil(s.damage/2)*rangeMultiplier(s,first);
+      for(const neighbor of enemies){
+        if(neighbor!==first&&neighbor.hp>0&&near(first,neighbor,72+neighbor.r))strike(neighbor,bulletDamage(neighbor,s,splash));
+      }
+      spark(first.x,first.y,"#ffce85",3);
+    }
+    return false;
   }
   return s.life>0&&s.y>-36&&s.y<635&&s.x>-24&&s.x<924;
 }

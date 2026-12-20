@@ -89,11 +89,11 @@ function roster(){
     const signature=barragePods[signatureKinds[p.frame]];
     const seekerStatus=!menu&&isLateEndless()?'<br>追踪联动'+(p.seekerCd>0?' 冷却 '+Math.ceil(p.seekerCd)+' 秒':' 就绪'):'';
     const element=elements[p.element];
-    const chip=element?'<span style="color:'+element.color+'">'+element.name+' · </span>':'';
+    const chip=element?'<span style="color:'+element.color+'">'+element.name+' +'+coreBonus+'% · </span>':'';
     const heading='<b><span>P'+(i+1)+'</span>'+f.name+' · '+f.role+'</b>';
     const choices=frames.map((airframe,j)=>'<option value="'+j+'" '+(p.frame===j?'selected':'')+'>'+airframe.name+' · '+airframe.role+'</option>').join("");
     const info=menu?'<canvas class="preview" width="100" height="78" aria-hidden="true"></canvas><select aria-label="P'+(i+1)+' 战机" data-seat="'+i+'">'+choices+'</select><p>生命 '+f.hull+'　装甲 '+f.armor+'（减伤 '+armorReductionPercent(f.armor)+'%）　航速 '+f.speed+'　'+f.gun+([' · 小判定穿弹',' · 命中溅射邻机',''][p.frame])+'<br>超频：'+guns[p.frame].boost.name+' · '+guns[p.frame].offsets.length+' → '+guns[p.frame].boost.offsets.length+' 发<br>'+skillKey+'　'+signature.name+' · 冷却 '+signature.cooldown+' 秒</p>':
-      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+f.armor+'（减伤 '+armorReductionPercent(p.armor)+'%）'+(p.shield?'　护盾 ×1':'')+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?chip+weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪')+seekerStatus:'失联 · 等待队友救援')+'</p>';
+      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+armorCapacity(p)+'（减伤 '+armorReductionPercent(p.armor)+'%）'+shieldLabel(p)+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?chip+weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪')+seekerStatus:'失联 · 等待队友救援')+'</p>';
     return '<div class="pilot" style="--tint:'+tint+'">'+heading+info+'</div>';
   }).join("");
   if(menu)document.querySelectorAll(".preview").forEach((el,i)=>Art.craft(el.getContext("2d"),50,38,1.05,.48,Art.colors[i],0,selectedFrames[i]));
@@ -119,7 +119,7 @@ function start(){
   enemies=[];shots=[];hazards=[];drops=[];sparks=[];rings=[];
   resetUpgrades();resetBarrages();prepareLevel(0);$("mission").disabled=true;ammoBag=[];lootBag=[];supplyIn=50+Math.random()*10;
   const count=keyboardCount+padSlots.length;
-  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,echoHeals:[],pendingWeapons:[],element:null,ammo:{},signatureCd:0,seekerCd:0,emitter:null,barrageHeld:false}));
+  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,shieldBank:0,invincible:0,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,echoHeals:[],pendingWeapons:[],element:null,ammo:{},signatureCd:0,seekerCd:0,emitter:null,barrageHeld:false}));
   $("cover").hidden=true;$("result").hidden=true;$("launch").textContent="Ⅱ　暂停飞行";$("launch").disabled=false;
   document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=true);
   $("channel").textContent="LIVE";showStage();roster();alertCrew("进入落日峡谷");
@@ -150,10 +150,20 @@ function spark(x,y,color,n){for(let i=0;i<n;i++){const angle=Math.random()*Math.
   sparks.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,color,life:.16+Math.random()*.45});}}
 function strike(e,damage){
   if(e.hp<=0||protectedBoss(e))return;
-  e.hp-=damage;
+  const dealt=e.wing&&wingAura(e,"guard")?damage*.85:damage;
+  e.hp-=dealt;
+  if(e.heal?.left>0){
+    e.heal.required-=dealt;
+    if(e.heal.required<=1e-8||e.hp<=0){
+      e.heal.left=0;
+      if(e.hp>0)alertCrew("修复中断");
+    }
+  }
   spark(e.x,e.y,"#ffd79a",2);
   if(e.hp>0)return;
   spark(e.x,e.y,"#ff9862",e.boss?65:18);Sound.effect("burst");
+  if(e.wing&&e.defeated)return;
+  if(e.wing)e.defeated=true;
   sectorKills++;
   const killValue=(e.boss?2000:e.heavy?300:100)*(1+level);
   score+=mission==="campaign"&&e.combo?.dive?killValue/4:killValue;recordScore();
@@ -222,9 +232,10 @@ function controls(p,pads){
 }
 function movePlayer(p,dt,pads){
   if(!p.hp)return;
+  p.invincible=p.invincible>dt+1e-8?p.invincible-dt:0;
   advanceEchoHeals(p,dt);
   let [dx,dy,skill]=controls(p,pads);const len=Math.max(1,Math.hypot(dx,dy));
-  if(p.armor<frames[p.frame].armor){
+  if(p.armor<armorCapacity(p)){
     p.regen+=dt;
     if(p.regen>=7){p.armor++;p.regen=0;spark(p.x,p.y,"#96e7b9",8);roster();}
   }else p.regen=0;
@@ -246,11 +257,27 @@ function movePlayer(p,dt,pads){
   }
   if(!Object.keys(p.ammo).length&&p.fire<=0)p.fire=fireWeapon(p);
 }
-function armorReductionPercent(armor){return Math.min(60,armor*10);}
+function armorReductionPercent(armor){return Math.min(6,armor)*10+Math.max(0,armor-6)*4;}
+function shieldLabel(p){
+  if(p.invincible>0)return "　无敌 "+(Math.ceil(p.invincible*10)/10)+"s";
+  return p.shield?"　盾"+(p.shieldBank?" +"+p.shieldBank+"s":" ×1"):"";
+}
+function collectShield(p){
+  if(p.invincible>0)p.invincible=Math.min(5,p.invincible+1);
+  else if(p.shield)p.shieldBank=Math.min(5,p.shieldBank+1);
+  else p.shield=true;
+  p.signatureCd=0;
+  spark(p.x,p.y,"#80e4ff",18);
+  alertCrew("P"+(p.i+1)+shieldLabel(p)+" · 技能就绪");
+}
 function hit(p,damage=1,guardTime=1.6,trueDamage=false){
-  if(!p.hp||(p.guard>0&&!trueDamage))return;
+  if(!p.hp||p.invincible>0||(p.guard>0&&!trueDamage))return;
   p.regen=0;
-  if(p.shield){p.shield=false;p.guard=.7+.25*Math.log2(1+bossKills);spark(p.x,p.y,"#89e4ff",24);alertCrew("P"+(p.i+1)+" 护盾抵消命中");roster();return;}
+  if(p.shield){
+    p.shield=false;p.invincible=p.shieldBank;p.shieldBank=0;
+    p.guard=Math.max(p.guard,.7+.25*Math.log2(1+bossKills));
+    spark(p.x,p.y,"#89e4ff",24);alertCrew("P"+(p.i+1)+" 护盾抵消命中"+shieldLabel(p));roster();return;
+  }
   const damageTenths=Math.round(damage*(trueDamage?10:(100-armorReductionPercent(p.armor))/10));
   p.hp=Math.max(0,Math.round(p.hp*100)-damageTenths*10)/100;
   if(!p.hp)p.echoHeals.length=0;
@@ -286,7 +313,7 @@ function enemyMaxHp(boss,heavy){
   const base=heavy?14+difficulty*3:3+difficulty*1.6;
   return Math.ceil(base*(1+veteran*(heavy?.8:.42))*(1+.75*latePressure()));
 }
-function deploy(boss=false){
+function deploy(boss=false,wingSize=boss?bossCount():0){
   const count=boss?1:Math.min(pressure.cap-enemies.length,3+Math.min(Math.floor(difficulty),6)+(wave%3===0?1:0)),center=150+Math.random()*600;
   for(let i=0;i<count;i++){const heavy=!boss&&wave%3===2&&i===Math.floor(count/2);
     const x=boss?450:clamp(center+(i-(count-1)/2)*72,45,855);
@@ -305,12 +332,17 @@ function deploy(boss=false){
     const leader=enemies[enemies.length-1];
     if(mission==="endless"?level>=20:level>=7)leader.pointDefense=new Map();
     leader.affinity=bossSignal().affinity;
-    leader.shieldTime=0;leader.shieldCooldown=bossOpenTime;
+
     leader.mineDelay=4;leader.mineRound=0;
     leader.escortCapacity=level<3?4:level<7?6:10;
     leader.reserves=level<3?2:level<7?3:5;
     leader.callDelay=4;
-    deployBossEscorts(leader);
+    if(wingSize>1)formBossWing(leader,wingSize);
+    else {
+      rollBossShield(leader);
+      if(canRepair())initRepair(leader);
+      deployBossEscorts(leader);
+    }
   }
 }
 function deployBossEscorts(leader,batch=leader.escortCapacity){
@@ -330,10 +362,21 @@ function deployBossEscorts(leader,batch=leader.escortCapacity){
   return launched;
 }
 const bossStationY=100,bossOpenTime=8,bossShieldTime=3;
+const bossShieldChance=.3;
+function rollBossShield(boss,offset=0){
+  // Null means this boss never learned the skill, including after a revival.
+  boss.shieldTime=0;
+  boss.shieldCooldown=Math.random()<bossShieldChance?bossOpenTime-offset:null;
+}
+function bossShieldLabel(boss){
+  if(enteringBoss(boss))return "入场免伤";
+  if(boss.shieldCooldown==null)return "";
+  return boss.shieldTime>0?"无敌盾 "+boss.shieldTime.toFixed(1)+"s":"开盾 "+Math.ceil(boss.shieldCooldown)+"s";
+}
 function enteringBoss(e){return e.boss&&e.y<bossStationY;}
 function protectedBoss(e){return enteringBoss(e)||e.shieldTime>0;}
 function advanceBossShield(boss,dt){
-  if(enteringBoss(boss))return;
+  if(boss.shieldCooldown==null||enteringBoss(boss))return;
   if(boss.shieldTime>0){
     boss.shieldTime-=dt;
     if(boss.shieldTime<=1e-8){
@@ -360,22 +403,30 @@ function advanceEscortCall(leader,dt){
   spark(leader.x,leader.y+18,"#9de6ff",18);
   alertCrew("首领召唤 · 护航机 ×"+launched);
 }
+function challengeBossReady(){
+  // Leave time to collect drops before the final pair, even on fast clears.
+  if(level===challengeStages-1)return elapsed>=46||(elapsed>=36&&sectorKills>=60);
+  return elapsed>=20+level*1.5||sectorKills>=10+level*2;
+}
 function update(dt,pads){
   battleSeconds+=dt;elapsed+=dt;noticeTime-=dt;beatIn-=dt;if(beatIn<=0){Sound.music(stage);beatIn=.24;}
   spawnIn-=dt;
   if(mission==="endless"&&elapsed>=25&&!enemies.some(e=>e.boss&&e.hp>0)){
     prepareLevel(level+1);
     alertCrew("无尽强度 "+(level+1));
-    if((level+1)%3===0&&!enemies.some(e=>e.boss))deploy(true);
+    if((level+1)%3===0&&!enemies.some(e=>e.boss)){
+      deploy(true);
+      if(bossCount()>1)alertCrew("编队接近 · "+bossCount()+" 架首领");
+    }
   }
-  if(mission==="campaign"&&!bossSent&&bossArrival===null&&(elapsed>=20+level*1.5||sectorKills>=10+level*2)){
+  if(mission==="campaign"&&!bossSent&&bossArrival===null&&challengeBossReady()){
     bossArrival=elapsed+4;
-    alertCrew("敌方首领接近 · 4 秒后抵达");
+    alertCrew(level===challengeStages-1?"双首领接近 · 4 秒后抵达":"敌方首领接近 · 4 秒后抵达");
   }
   if(bossArrival!==null&&elapsed>=bossArrival){
     bossArrival=null;
     bossSent=true;escorts=1+level;deploy(true);spawnIn=3;
-    alertCrew("警报 · "+commanders[stage]);
+    alertCrew(bossCount()>1?"最终决战 · 双首领":"警报 · "+commanders[stage]);
   }else if(bossArrival===null&&spawnIn<=0&&(!bossSent||escorts>0)){
     const first=enemies.length;
     deploy();
@@ -399,15 +450,16 @@ function update(dt,pads){
     if(e.hp<=0)continue;
     if(enteringBoss(e)){
       flyEnemy(e,dt);
-      e.fire=.25;
+      e.fire=.25+(e.wingIndex||0)*1.25;
       continue;
     }
     if(e.boss)advanceBossShield(e,dt);
     advanceElements(e,dt);
     if(e.hp<=0)continue;
     if(e.boss&&e.y>10){
+      advanceRepair(e,dt);
       advanceEscortCall(e,dt);
-      advanceMineCurtain(e,dt);
+      if(!e.wing)advanceMineCurtain(e,dt);
     }
     if(!e.boss&&e.y>=0){
       e.onScreen+=dt;
@@ -421,10 +473,11 @@ function update(dt,pads){
     else if(e.beam)advanceBeam(e,dt);
     else {
       if(e.flight!=="relay"||!gridIntact())flyEnemy(e,dt);
-      e.fire-=dt*(e.chill?(e.boss?.85:.55):1);if(e.fire<=0)e.cooling=false;
+      e.fire-=dt*wingTempo(e)*(e.chill?(e.boss?.85:.55):1);if(e.fire<=0)e.cooling=false;
       if(e.fire<=0 && e.y>10 && e.y<410){
         const target=players.filter(p=>p.hp).sort((a,b)=>Math.abs(a.x-e.x)-Math.abs(b.x-e.x))[0];
         if(target&&clearToFire(e,target)){
+          if(e.wing&&supportVolley(e,target))continue;
           enemyVolley(e,target);
           if(e.sustained)volleyDelay=pressure.volley;
           else volleyDelay=e.combo?e.combo.delay+.2:pressure.volley;
@@ -433,7 +486,7 @@ function update(dt,pads){
       }
     }
     if(e.pointDefense&&e.y>10)advancePointDefense(e,dt);
-    for(const p of players)if(e.hp>0&&!e.combo?.dive&&near(e,p,e.r+7))incomingHit(p,e.boss);
+    for(const p of players)if(e.hp>0&&!e.combo?.dive&&near(e,p,e.r+7))incomingHit(p,e.boss,wingPower(e));
   }
   shots=shots.filter(s=>advanceShot(s,dt));
   for(const p of players){
@@ -459,9 +512,9 @@ function update(dt,pads){
       }
       else if(cargo){equipMagazine(p,d.kind);alertCrew("P"+(p.i+1)+" 已装备 · "+weaponName(p));}
       else if(d.kind==="core"){
-        p.shield=true;p.signatureCd=0;spark(p.x,p.y,"#80e4ff",18);alertCrew("P"+(p.i+1)+" 护盾上线 · 技能就绪");
+        collectShield(p);
       }else if(p.hp<p.maxHp)p.hp=Math.min(p.maxHp,(Math.round(p.hp*100)+(2+bossKills)*100)/100);
-      else p.armor=Math.min(frames[p.frame].armor,p.armor+1+bossKills);
+      else repairArmor(p,1+bossKills);
       Sound.effect("heal");roster();}
     if(!p&&d.y<625)drops.push(d);
   }
@@ -469,7 +522,10 @@ function update(dt,pads){
     if(p.rescue>=1){p.hp=Math.ceil(p.maxHp/2);p.armor=1;p.regen=0;p.guard=2;p.rescue=0;Sound.effect("heal");roster();}}
   for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;}sparks=sparks.filter(s=>s.life>0);
   rings.forEach(r=>r.life-=dt);rings=rings.filter(r=>r.life>0);
-  const won=enemies.some(e=>e.boss&&e.hp<=0);enemies=enemies.filter(e=>e.hp>0&&e.y<640&&e.x>-60&&e.x<960);
+  const leader=enemies.find(e=>e.boss);
+  if(leader?.wing)advanceBossWing(leader.wing,dt);
+  const won=leader&&!enemies.some(e=>e.boss&&e.hp>0);
+  enemies=enemies.filter(e=>e.hp>0&&e.y<640&&e.x>-60&&e.x<960);
   $("score").textContent="SCORE　"+scoreText()+(mission==="campaign"?"　"+clockText(battleSeconds):"");
   if(players.every(p=>!p.hp))finish(false);
   else if(won&&mission==="campaign"&&level===challengeStages-1)finish(true);
@@ -480,7 +536,6 @@ function draw(){
   for(let i=0;i<44;i++){ctx.fillStyle="#ffdfb848";ctx.fillRect((i*197)%900,(i*79+time*64)%600,2,5);}
 
   const boss=enemies.find(e=>e.boss),signal=bossSignal();
-  drawBossRadar(ctx,signal,Boolean(boss));
   for(const e of enemies){Art.enemy(ctx,e,time);
     if(e.chill||e.burn){
       ctx.fillStyle=e.chill?elements.frost.color:elements.flame.color;
@@ -490,6 +545,7 @@ function draw(){
     ctx.strokeStyle="#ffc68b";ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(e.x,e.y,e.r+6,Math.PI,Math.PI+Math.PI*Math.max(0,30-e.onScreen)/5);ctx.stroke();ctx.lineWidth=1;
   }if(e.beam)drawBeam(ctx,e.beam);}
+  for(const e of enemies)if(e.heal?.left>0)drawRepair(ctx,e);
   drawGridPair(ctx);
   for(const s of shots)drawShot(ctx,s);
   for(const b of hazards)drawHostile(ctx,b);
@@ -498,14 +554,21 @@ function draw(){
   ctx.textAlign="center";ctx.font="bold 13px Consolas,monospace";
   for(const p of players){const tint=Art.colors[p.i];ctx.fillStyle=tint;
     if(!p.hp){ctx.strokeStyle=tint;ctx.beginPath();ctx.arc(p.x,p.y,20,0,7);ctx.stroke();ctx.fillText("✚",p.x,p.y+4);ctx.fillText("P"+(p.i+1)+" 救援 "+Math.floor(p.rescue*100)+"%",p.x,p.y+38);continue;}
-    if(p.shield){ctx.strokeStyle="#81eaff";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,27,32,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}
+    if(p.shield||p.invincible>0){ctx.strokeStyle=p.invincible>0?"#fff092":"#81eaff";ctx.lineWidth=p.invincible>0?4:2;ctx.beginPath();ctx.ellipse(p.x,p.y,27,32,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}
     ctx.globalAlpha=p.guard>0&&Math.sin(time*30)>0?.55:1;Art.craft(ctx,p.x,p.y,.79,0,tint,time,p.frame);
     if(p.phase>0){ctx.strokeStyle="#93ffed";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,24,33,0,0,7);ctx.stroke();ctx.lineWidth=1;}ctx.globalAlpha=1;
     ctx.fillStyle=tint;ctx.fillText("P"+(p.i+1),p.x,p.y+31);
-    for(let i=0;i<frames[p.frame].armor;i++){ctx.fillStyle=i<p.armor?tint:"#484451";ctx.fillRect(p.x-frames[p.frame].armor*4.5+i*9,p.y+35,7,3);}}
+    const capacity=armorCapacity(p),step=Math.min(9,60/capacity);
+    for(let i=0;i<capacity;i++){
+      ctx.fillStyle=i<p.armor?tint:"#484451";
+      ctx.fillRect(p.x+(i-capacity/2)*step,p.y+35,step-2,3);
+    }
+  }
   for(const r of rings){ctx.globalAlpha=r.life/.55;ctx.strokeStyle=r.color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,Math.max(1,(1-r.life/.55)*(r.radius||235)),0,7);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1;}
   for(const s of sparks){ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,4,4);}
-  if(boss){ctx.fillStyle="#231e30";ctx.fillRect(260,20,380,8);ctx.fillStyle="#ff9186";ctx.fillRect(260,20,380*boss.hp/boss.max,8);ctx.font="bold 14px Consolas,monospace";ctx.textAlign="center";ctx.fillStyle="#fff2dd";ctx.fillText("首领　"+Math.ceil(boss.hp)+" / "+boss.max+(enteringBoss(boss)?"　入场免伤":boss.shieldTime>0?"　无敌盾 "+boss.shieldTime.toFixed(1)+"s":"　开盾倒计时 "+Math.ceil(boss.shieldCooldown)+"s"),450,45);
+  drawBossRadar(ctx,signal,Boolean(boss));
+  if(boss?.wing)drawBossWing(ctx,boss.wing);
+  else if(boss){ctx.fillStyle="#231e30";ctx.fillRect(260,20,380,8);ctx.fillStyle="#ff9186";ctx.fillRect(260,20,380*boss.hp/boss.max,8);ctx.font="bold 14px Consolas,monospace";ctx.textAlign="center";ctx.fillStyle="#fff2dd";ctx.fillText("首领　"+Math.ceil(boss.hp)+" / "+boss.max+(boss.heal?.left>0?"　"+healLabel(boss):"")+"　"+bossShieldLabel(boss),450,45);
     ctx.font="bold 12px sans-serif";
     ctx.fillStyle="#191a28ed";ctx.fillRect(260,48,380,16);
     ctx.fillStyle="#ffe6b1";
@@ -523,12 +586,13 @@ function draw(){
     }
     ctx.fillStyle="#191a28ed";ctx.fillRect(x,y,width,53);
     ctx.fillStyle=Art.colors[i];ctx.textAlign="left";ctx.font="bold 15px sans-serif";
-    ctx.font="bold 12px sans-serif";ctx.fillText("P"+(i+1)+" "+f.name+"　生命 "+p.hp+"/"+p.maxHp+"　甲 "+p.armor+"/"+f.armor+(p.shield?"　盾":""),x+8,y+17,width-12);
-    for(let h=0;h<f.armor;h++){ctx.fillStyle=h<p.armor?Art.colors[i]:"#55515c";ctx.fillRect(x+8+h*14,y+26,12,8);}
+    const capacity=armorCapacity(p),step=Math.min(14,84/capacity);
+    ctx.font="bold 12px sans-serif";ctx.fillText("P"+(i+1)+" "+f.name+"　生命 "+p.hp+"/"+p.maxHp+"　甲 "+p.armor+"/"+capacity+shieldLabel(p),x+8,y+17,width-12);
+    for(let h=0;h<capacity;h++){ctx.fillStyle=h<p.armor?Art.colors[i]:"#55515c";ctx.fillRect(x+8+h*step,y+26,step-2,8);}
     const element=elements[p.element];
     ctx.font="12px sans-serif";
-    if(element){ctx.fillStyle=element.color;ctx.fillText(element.mark,x+10+f.armor*14,y+35);}
-    ctx.fillStyle="#fff2d4";ctx.fillText(weaponName(p,true),x+26+f.armor*14,y+35,width-30-f.armor*14);
+    if(element){ctx.fillStyle=element.color;ctx.fillText(element.mark,x+10+capacity*step,y+35);}
+    ctx.fillStyle="#fff2d4";ctx.fillText(weaponName(p,true),x+26+capacity*step,y+35,width-30-capacity*step);
     ctx.font="11px sans-serif";ctx.fillStyle="#d3cbbf";
     const trigger=soloCrew()?"H / , / Y":i<keyboardCount?["H",","][i]:"Y";
     const signature=barragePods[signatureKinds[p.frame]];

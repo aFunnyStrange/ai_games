@@ -174,7 +174,7 @@ function sustainedShots(e,b,round){
   const early=b.early;
   function add(x,originY,angle,speed){
     const echo=e.boss&&!early&&b.kind!=="missileBurst"&&round%3===1&&(shots.length+Math.floor(round/3))%3===0;
-    shots.push({boss:e.boss,echo,x,y:originY,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),kind:e.boss?"bossOrb":"dart"});
+    shots.push({boss:e.boss,power:wingPower(e),echo,x,y:originY,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),kind:e.boss?"bossOrb":"dart"});
   }
   if(b.kind==="missileBurst"){
     const target=b.target.hp?b.target:players.find(p=>p.hp);
@@ -254,7 +254,7 @@ function advanceMineCurtain(e,dt){
   for(let lane=0;lane<15;lane++){
     if(Math.abs(lane-gap-.5)<(early?2:1))continue;
     const endX=30+lane*60,endY=e.mineTop+e.mineRound*48;
-    hazards.push({kind:"hostileMine",boss:true,x:e.x,y:e.y+30,age:0,radius:33,
+    hazards.push({kind:"hostileMine",boss:true,power:wingPower(e),x:e.x,y:e.y+30,age:0,radius:33,
       startX:e.x,startY:e.y+30,endX,endY});
   }
   e.mineRound=(e.mineRound+1)%(early?2:4);
@@ -356,7 +356,7 @@ function advanceBeam(e, dt) {
       const dx=p.x-ray.x,dy=p.y-ray.y;
       return dx*ray.dx+dy*ray.dy>=0&&Math.abs(dx*ray.dy-dy*ray.dx)<=14;
     });
-    if(hit)incomingHit(p,e.boss,damage);
+    if(hit)incomingHit(p,e.boss,damage*wingPower(e));
   }
 }
 
@@ -368,7 +368,7 @@ function advanceHostile(b, dt) {
       b.x=b.startX+(b.endX-b.startX)*travel;b.y=b.startY+(b.endY-b.startY)*travel;
     }
     if(b.age<1.5)return true;
-    for(const p of players)if(p.hp&&near(p,b,b.radius))incomingHit(p,b.boss);
+    for(const p of players)if(p.hp&&near(p,b,b.radius))incomingHit(p,b.boss,b.power);
     rings.push({x:b.x,y:b.y,radius:b.radius,color:"#baff35",life:.55});
     if(b.endX===undefined)Sound.effect("burst");return false;
   }
@@ -387,7 +387,7 @@ function advanceHostile(b, dt) {
   const p = players.find(p=>p.hp && near(p,b,(b.kind==="bossOrb"?7:12)-(p.frame===0?2:0)));
   if(p){
     if(b.echo)hitEcho(p);
-    else incomingHit(p,b.boss);
+    else incomingHit(p,b.boss,b.power);
   }
   return !p && b.y<615 && b.y>-30 && b.x>-10 && b.x<910;
 }
