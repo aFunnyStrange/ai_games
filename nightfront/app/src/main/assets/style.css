@@ -447,6 +447,22 @@ html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
 #lobby strong.confirmed:before{box-shadow:0 0 1.5vh #52f5d099}
 #dialog #lobbyHint{font-size:min(3.5vh,1.85vw);margin:3.7vh 0 0}
 #dialog #lobbyHint+.options{margin-top:3.7vh}
+#dialog:has(#mcpPanel){width:min(78vw,148vh);padding:3.6vh 4vw}
+#dialog:has(#mcpPanel) h2{margin-bottom:2.4vh}
+#dialog:has(#mcpPanel) .options{margin-top:2.9vh}
+#dialog:has(#mcpPanel) .option:disabled{opacity:.45;cursor:default}
+#mcpPanel{margin-top:3vh;display:flex;align-items:center;justify-content:space-between;text-align:left;
+  border-top:1px solid #385c7e;padding-top:2.5vh;gap:1vw}
+#mcpPanel b,#mcpPanel small{display:block}
+#mcpPanel b{font:bold min(3.3vh,1.8vw) monospace;color:var(--cyan);user-select:text;-webkit-user-select:text}
+#mcpPanel small{font-size:min(2.8vh,1.4vw);color:#b4cae3;line-height:1.6}
+#mcpPanel button{border:1px solid #507193;border-radius:1vh;padding:2.2vh 2vw;white-space:nowrap;
+  font-size:min(3.1vh,1.58vw);font-weight:bold;color:#e3f1ff;background:#18324c}
+#mcpPanel button[aria-checked=true]{background:#0c3739;color:var(--cyan);border-color:#59cdbd}
+#match.observing #modBadge{background:#0c3739;color:var(--cyan);border-color:#59cdbd}
+#match.observing #modBadge:before{background:var(--cyan)}
+#match.observing :is(#shop,#orders,#strike,#skills){pointer-events:none}
+#match.observing #orders{opacity:.62}
 #dialog [data-action=ready]:disabled{opacity:.68}
 #dial{display:flex;gap:4vw;align-items:center}
 #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1vh;width:50%}

@@ -1,4 +1,4 @@
-# 夜幕战线 · Nightfront 1.6.0
+# 夜幕战线 · Nightfront 1.7.0
 
 支持 Android 和 PC 的横屏即时策略游戏。双方各有三道固定防线，在 15 个战区内争夺补给、修筑前哨防线，最终摧毁对方基地。提供 **63 张生产卡、6 项共享能量技能、5 档人机难度**和双人局域网对战。
 
@@ -23,7 +23,7 @@
 - **新手教程**从主界面进入。每一步都会循环示范，点「上一步」回看，点「下一步」继续。可以随时退出，观看教程不会开始比赛。
 - **人机对战**可离线游玩。新安装默认中等，会记住上次选择。开战前可切换难度，首次成功下单或下令后开始计时。左上角可暂停，右上角可在 1 倍与 2 倍速间切换。下文均按游戏内时间计算。
 - **局域网对战**双方使用同一版本，连入同一 Wi-Fi 或热点。两端都直接打开 HTML 时，房主发送邀请码，来宾粘贴后生成回执发回，房主粘贴回执确认连接。手机应用和 PC 扩展包的 IP 房间通过房主显示的局域网 IPv4 地址加入。双方都点「准备」后开战。等待时可取消准备或离开，战斗计时和生产均未启动。房主负责计算战斗，无需公网服务器。双方都从左向右进攻，联机菜单不会暂停比赛。保持游戏在前台，断线后重新开房。
-- **MCP 对战**在手机或 PC 上创建局域网房间，让外部 Agent 按 [MCP 接入说明](mcp/README.md) 作为普通访客加入并准备。它占用一个 PvP 席位，按玩家视野和正常对战规则下令。MCP 不接入单机人机模式。
+- **MCP 对战**手机和 PC 扩展包都可在「局域网对战」开启本方 MCP，把界面显示的本机地址交给自己的 Agent。房主和来宾都能开启，两部手机也能让两个 Agent 对战。双方使用各自的侦察视野。开启后可自由移动镜头，手动指令会被拦截。需要接管时，在对局菜单关闭 MCP。仅限 PvP。详见 [配置、实战提示词与工具说明](mcp/README.md)。
 - **PC 鼠标**左键拖框选择，按住 Ctrl 点选可增减编队。右键点地面移动，点敌人集火。滚轮或右键拖动平移镜头，空格跳到交火处。
 - **纯键盘**按 F3 开关键盘鼠标。方向键移动光标，按住 Shift 加速、Ctrl 微调。Enter 代替左键，反斜杠键代替右键，按住对应键再移动光标即可拖动。按 Ctrl 和 Enter 增减选择。用左右方括号平移镜头，Page Up 和 Page Down 滚动列表。移动真实鼠标退出。关闭时左右方向键直接平移镜头。在 F1 的「键盘鼠标」页可自定义。
 - **PC 快捷键**按 F、K、D、C 分别执行主力出击、掠袭出击、全军撤退、自爆冲锋。先按 G 再按 1～6 选技能。按 Q、W、E、R、T、Y、U、I、O、L 依次切换十个生产分栏，再按 1～8 选卡。按 F1 可为操作、技能和单张生产卡改键，支持搭配 Ctrl、Alt、Shift。改键时按退格清除，按 Esc 取消。
@@ -335,6 +335,8 @@ node tests/export-balance.cjs
 ```powershell
 node --test tests/*.test.cjs
 javac --release 8 -encoding UTF-8 -d build/lan-tests app/src/main/java/com/nightfront/game/LanLink.java tests/LanLinkTest.java
+javac --release 8 -encoding UTF-8 -d build/lan-tests app/src/main/java/com/nightfront/game/LocalMcp.java tests/LocalMcpTest.java
+java -cp build/lan-tests LocalMcpTest
 java -cp build/lan-tests LanLinkTest
 node tests/ai-benchmark.cjs --help
 node tests/ai-ladder.cjs --output build/ladder.json --jobs 8

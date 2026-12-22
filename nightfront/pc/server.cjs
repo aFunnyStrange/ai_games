@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
+const {randomUUID} = require("node:crypto");
 const {spawn} = require("node:child_process");
 const {LanLink, MAX_FRAME} = require("./link.cjs");
 
@@ -12,6 +13,7 @@ const root = path.resolve(__dirname, "..");
 const assets = path.join(root, "app/src/main/assets");
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 38260;
+const MAX_REQUEST = 65536;
 const mime = {".js":"application/javascript", ".css":"text/css", ".html":"text/html"};
 
 function loadAssets() {
@@ -26,6 +28,124 @@ function loadAssets() {
   files.set("/index.html", Buffer.from(html));
   files.set("/room.js", fs.readFileSync(path.join(__dirname, "room.js")));
   return files;
+}
+
+// One loopback-only listener per opt-in tab. JSON-RPC and all game logic stay
+// in that tab. The transport id is unrelated to any id in the JSON body.
+function mcpListener(notify) {
+  let port = 38262, closed = false;
+  const pending = new Map();
+  const api = http.createServer({headersTimeout:5000,requestTimeout:10000},(req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    res.setHeader("X-Content-Type-Options","nosniff");
+    const reject = status => {
+      res.writeHead(status,{"Connection":"close"});
+      res.end();
+    };
+    if (closed) return reject(503);
+    if (req.headersDistinct.host?.length !== 1 || req.headers.host !== HOST+":"+port ||
+        req.headers.origin !== undefined) return reject(403);
+    if (req.url !== "/mcp") return reject(404);
+    if (req.method !== "POST") {
+      res.setHeader("Allow","POST");
+      return reject(405);
+    }
+    if (req.headersDistinct["content-type"]?.length !== 1 ||
+        !/^application\/json(?:\s*;\s*charset\s*=\s*(?:"utf-?8"|utf-?8))?$/i.test(req.headers["content-type"]))
+      return reject(415);
+    if (Number(req.headers["content-length"]) > MAX_REQUEST) return reject(413);
+    if (pending.size >= 32) return reject(503);
+
+    const id = randomUUID();
+    const deadline = setTimeout(()=>finish(504),10000);
+    function finish(status,body) {
+      if (!pending.delete(id)) return;
+      clearTimeout(deadline);
+      if (res.destroyed) return;
+      if (status >= 400) return reject(status);
+      if (body?.length) res.setHeader("Content-Type","application/json; charset=utf-8");
+      res.writeHead(status);
+      res.end(body);
+    }
+    pending.set(id,finish);
+    res.once("close",()=>finish(503));
+    // Count bytes also for clients using chunked transfer encoding.
+    const data = Buffer.allocUnsafe(MAX_REQUEST);
+    let size = 0;
+    req.on("data",part=>{
+      if (!pending.has(id)) return;
+      if (size + part.length > MAX_REQUEST) return finish(413);
+      size += part.copy(data,size);
+    });
+    req.on("end",()=>{
+      if (!pending.has(id)) return;
+      if (!size) return finish(400);
+      let text;
+      try { text = new TextDecoder("utf-8",{fatal:true}).decode(data.subarray(0,size)); }
+      catch { return finish(400); }
+      notify("request",id,text);
+    });
+  });
+  api.maxConnections = 64;
+  api.setTimeout(12000);
+  function close() {
+    closed = true;
+    for (const finish of pending.values()) finish(503);
+    if (api.listening) api.close();
+    api.closeAllConnections();
+  }
+  api.on("error",err=>{
+    if (closed) return;
+    if (!api.listening && port < 38271 && ["EADDRINUSE","EACCES"].includes(err.code))
+      return api.listen(++port,HOST);
+    close();
+    notify("error","");
+  });
+  api.on("listening",()=>{
+    if (closed) return close();
+    notify("port",String(port));
+  });
+  api.listen(port,HOST);
+  return {close,reply(id,body) { pending.get(id)?.(body.length ? 200 : 202,body); }};
+}
+
+// Multiplex the two independent channels on one browser connection per tab.
+// Replacing a channel never changes the other one or reuses its event id.
+function openTab(res,options,onEnd) {
+  let game, mcp, ended = false;
+  function end() {
+    if (ended) return;
+    ended = true;
+    onEnd();
+    game?.close();
+    mcp?.close();
+    res.end();
+  }
+  function emit(id,...event) {
+    if (ended) return;
+    if (res.writableLength > 8 * MAX_FRAME) return end();
+    res.write(JSON.stringify([id,...event])+"\n");
+  }
+  res.once("close",end);
+  res.writeHead(200,{"Content-Type":"application/x-ndjson; charset=utf-8"});
+  res.write("\n");
+  return {end,dispatch(action,id,body,request) {
+    if (action === "/host" || action === "/join") {
+      game?.close();
+      game = new LanLink((...args)=>emit(id,...args),options);
+      game.id = id;
+      if (action === "/host") game.host();
+      else game.join(body.toString("utf8"));
+    } else if (action === "/mcp-open") {
+      mcp?.close();
+      mcp = mcpListener((...args)=>emit(id,...args));
+      mcp.id = id;
+    } else if (action === "/close") {
+      if (game?.id === id) { game.close(); game = null; }
+      if (mcp?.id === id) { mcp.close(); mcp = null; }
+    } else if (action === "/send" && game?.id === id) game.send(body);
+    else if (action === "/mcp-reply" && mcp?.id === id) mcp.reply(request,body);
+  }};
 }
 
 function createGameServer(options) {
@@ -50,11 +170,13 @@ function createGameServer(options) {
     // A private origin and non-simple request header keep unrelated pages
     // from starting a listener, probing an address or joining another tab.
     if (req.method !== "POST" || req.headers.origin !== "http://"+host) return end(403);
-    const id = req.headers["x-nightfront-room"];
-    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return end(403);
-    if (!["/host", "/join", "/send", "/close"].includes(req.url)) return end(404);
+    const id = req.headers["x-nightfront-room"], channel = req.headers["x-nightfront-channel"];
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    if (!uuid.test(id) || (req.url !== "/events" && req.url !== "/end" && !uuid.test(channel))) return end(403);
+    if (!["/events","/end","/host","/join","/send","/close","/mcp-open","/mcp-reply"].includes(req.url))
+      return end(404);
     const size = Number(req.headers["content-length"]);
-    if (!Number.isInteger(size) || size < 0 || size > (req.url === "/send" ? MAX_FRAME : 32))
+    if (!Number.isInteger(size) || size < 0 || size > (["/send","/mcp-reply"].includes(req.url) ? MAX_FRAME : 32))
       return end(413);
     const chunks = [];
     req.on("data", part => chunks.push(part));
@@ -62,36 +184,18 @@ function createGameServer(options) {
       if (res.destroyed) return;
       const body = Buffer.concat(chunks);
       const existing = sessions.get(id);
-      if (req.url === "/close") {
+      if (req.url === "/end") {
         existing?.end();
         return end(204);
       }
-      if (req.url === "/send") {
+      if (req.url !== "/events") {
         if (!existing) return end(410);
-        existing.link.send(body);
+        existing.dispatch(req.url,channel,body,req.headers["x-nightfront-request"]);
         return end(204);
       }
-      if (existing || sessions.size >= 8) return end(409);
-      // One streaming response carries all inbound events in transport order.
-      res.writeHead(200, {"Content-Type":"application/x-ndjson; charset=utf-8"});
-      res.flushHeaders();
-      const link = new LanLink((type,data) => {
-        if (res.writableLength > 8 * MAX_FRAME) return session.end();
-        res.write(JSON.stringify([type,data])+"\n");
-        if (type === "error" || type === "closed") session.end();
-      }, options);
-      const session = {
-        link,
-        end() {
-          if (!sessions.delete(id)) return;
-          link.close();
-          res.end();
-        }
-      };
-      sessions.set(id,session);
-      res.once("close", () => session.end());
-      if (req.url === "/host") link.host();
-      else link.join(body.toString("utf8"));
+      // Leave a socket for replies under the six-connection HTTP/1.1 limit.
+      if (existing || sessions.size >= 5) return end(409);
+      sessions.set(id,openTab(res,options,()=>sessions.delete(id)));
     });
   });
   return server;

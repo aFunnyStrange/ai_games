@@ -4,12 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const scripts = ["tactics.js", "sim.js", "review.js", "tutorial.js", "game.js"].map(file =>
+const scripts = ["tactics.js", "sim.js", "mcp.js", "review.js", "tutorial.js", "game.js"].map(file =>
   new vm.Script(fs.readFileSync(path.join(__dirname, "../app/src/main/assets", file), "utf8"), { filename: file }));
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
 // here, but card generation, purchase checks, selection and game state belong to the game.
-function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank", lobbyOnly = false } = {}) {
+function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank", lobbyOnly = false, mcpAt } = {}) {
   const nodes = new Map(), drag = [], zoom = [], logs = [];
   let now = 1000, hit, state, pointerId = 0, frame, view, offset = 50;
   const $ = key => {
@@ -32,7 +32,8 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       contains(node) { return node === this; },
       querySelector: $, getBoundingClientRect: () => ({ left: 0, width: 100, height: 50 }),
       setPointerCapture() {}, setAttribute: (k, v) => attributes.set(k, v),
-      getAttribute: k => attributes.get(k), insertAdjacentHTML() {},
+      getAttribute: k => attributes.get(k),
+      insertAdjacentHTML(where,html) { if(where==="beforeend")this.innerHTML+=html; },
       addEventListener(type, handler) { (handlers[type] ??= []).push(handler); },
       fire(e) {
         this["on" + e.type]?.(e);
@@ -78,6 +79,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
     },
   });
   game.window = game;
+  const mcp=mcpAt && mockMcp(game);
   for (const script of scripts) script.runInContext(game);
   // Small fixtures keep isolated building and gesture tests on an empty field.
   // Opening-screen and navigation tests use the complete, fortified battlefield.
@@ -119,6 +121,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
     const create=game.Sim.create;
     game.Sim.create=options=>{created++;return create(options);};
     game.Room = {
+      ...game.Room,
       host(){ active=true; },
       join(ip){ assert.equal(ip,address);active=true; },
       close(){ if(active)closed++;active=false; },
@@ -134,11 +137,13 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       }
       game.lanEvent("connected",address);
     }
-    room={sent,open,receive(order){game.lanEvent("message",JSON.stringify(order));},
+    room={sent,open,event:game.lanEvent,receive(order){game.lanEvent("message",JSON.stringify(order));},
       drop(){game.lanEvent("closed","对方已离开或网络中断");},
       get closed(){return closed;},get created(){return created;}};
-    open();
-    if(lobbyOnly)return {$,action,room,back:game.goBack,sim:game.Sim,
+    if(mcpAt==="lan")action("lan");
+    else open();
+    if(lobbyOnly)return {$,action,room,back:game.goBack,sim:game.Sim,mcp,touch,control,field,drag,worldAt,
+      get view(){return view;},
       wait(ms){frame(now+=ms);},get state(){return state;}};
     action("ready");
     room.receive({type:"ready",ready:true});
@@ -405,6 +410,175 @@ test("each open sector is directly accessible from the battlefield menu",()=>{
 const enterRoom=role=>battlefield(role,{fresh:true,lobbyOnly:true});
 const transfer=(from,to)=>from.room.sent.splice(0).forEach(m=>to.room.receive(m));
 const readyButton='[data-action="ready"]';
+
+// Simulate the local HTTP bridge. JSON-RPC parsing, seat ownership, UI
+// dispatch and the two LAN endpoints are the actual production handlers.
+function mockMcp(game) {
+  let opened=0,closed=0,id=0;
+  const replies=new Map();
+  game.Room={
+    mcpOpen(){opened++;game.mcpEvent("port","38262");},
+    mcpClose(){closed++;},
+    mcpReply(requestId,json){replies.set(requestId,JSON.parse(json));}
+  };
+  return {
+    get opened(){return opened;},get closed(){return closed;},
+    async call(name,args={}) {
+      const requestId="http-"+(++id);
+      const msg={jsonrpc:"2.0",method:"tools/call",id,params:{name,arguments:args}};
+      await game.mcpEvent("request",requestId,JSON.stringify(msg));
+      const reply=replies.get(requestId);
+      if(!reply)return;
+      assert.equal(reply.id,msg.id);
+      const result=reply.result;
+      if(result.isError)throw Error(result.content[0].text);
+      return JSON.parse(result.content[0].text);
+    }
+  };
+}
+const delegateButton='[data-action="delegate"]';
+const localSeat=(role,mcpAt)=>battlefield(role,{fresh:true,lobbyOnly:true,mcpAt});
+function delegate(b) {
+  assert.match(b.$("#dialog").innerHTML,/data-action="delegate"/);
+  b.action("delegate");
+  assert.equal(b.$(delegateButton).getAttribute("aria-checked"),"true");
+  assert.equal(b.$("#mcpAddress").textContent,"http://127.0.0.1:38262/mcp");
+  assert.equal(b.$("#match").classList.contains("observing"),true);
+}
+
+test("two game MCP endpoints can host and join from LAN, ready independently and play on separate sides",async()=>{
+  const h=localSeat("host","lan"),g=localSeat(true,"lan");
+  for(const b of [h,g]) {
+    delegate(b);
+    assert.equal((await b.mcp.call("observe")).phase,"disconnected");
+    await assert.rejects(b.mcp.call("act",{op:"main"}),/No active PvP/);
+    b.action("host"); // disabled locally while delegated
+    assert.equal((await b.mcp.call("observe")).phase,"disconnected");
+  }
+  const address="192.168.4.1";
+  assert.equal((await h.mcp.call("host")).phase,"hosting");
+  h.room.event("hosting",address);
+  assert.deepEqual((await h.mcp.call("observe")).addresses,[address]);
+  assert.equal((await g.mcp.call("join",{address})).phase,"connecting");
+  h.room.event("connected",address);
+  g.room.event("connected",address);
+  transfer(h,g);transfer(g,h);
+  for(const b of [h,g]) {
+    assert.equal(b.$("#hostRole").textContent,"MCP 代理");
+    assert.equal(b.$("#guestRole").textContent,"MCP 代理");
+    assert.equal(b.$(readyButton).disabled,true);
+    b.action("ready");
+    assert.equal((await b.mcp.call("observe")).youReady,false);
+  }
+  assert.equal((await h.mcp.call("ready",{ready:true})).youReady,true);
+  transfer(h,g);
+  const lobby=await g.mcp.call("observe");
+  assert.ok(lobby.hostReady && !lobby.youReady);
+  assert.equal(h.room.created,0);
+  await g.mcp.call("ready",{ready:true});
+  transfer(g,h);transfer(h,g);
+  assert.equal(h.room.created,1);
+  for(const b of [h,g]) {
+    b.wait(50);
+    assert.equal((await b.mcp.call("observe")).phase,"battle");
+    assert.deepEqual((await b.mcp.call("observe",{center:b.sim.WIDTH})).units,[]);
+    assert.equal(b.$("#modBadge").textContent,"MCP 观战");
+    b.action("attack");
+    b.action("select");
+    b.control({spell:"drop"});
+    b.touch(b.$("#cards").children.find(c=>c.dataset.id==="mine"),[[100,420]]);
+    b.touch(b.field,[[40,120],[240,270]]);
+    b.wait(50);
+    assert.deepEqual(b.drag,[200]);
+    assert.ok(!b.view.squad && !b.view.plan && !b.view.preview);
+    const x=b.worldAt(500);
+    const obs=await b.mcp.call("observe");
+    assert.equal(b.worldAt(500),x);
+    assert.equal(obs.energy,0);
+    assert.deepEqual(obs.queue,[]);
+  }
+  assert.deepEqual(g.room.sent,[]);
+  assert.ok((await h.mcp.call("act",{op:"buy",id:"mine"})).sent);
+  assert.ok((await g.mcp.call("act",{op:"buy",id:"rifle"})).sent);
+  transfer(g,h);
+  h.wait(100);transfer(h,g);
+  assert.deepEqual((await h.mcp.call("observe")).queue.map(o=>o.id),["mine"]);
+  assert.deepEqual((await g.mcp.call("observe")).queue.map(o=>o.id),["rifle"]);
+  for(const b of [h,g])await assert.rejects(b.mcp.call("act",{op:"main",side:1}),/Invalid arguments/);
+
+  h.action("pause");
+  h.action("delegate");
+  assert.equal(h.mcp.closed,1);
+  assert.equal(h.$("#match").classList.contains("observing"),false);
+  assert.equal(await h.mcp.call("act",{op:"main"}),undefined);
+  h.back();
+  h.action("attack");
+  assert.ok(h.state.teams[0].energy>0);
+  assert.equal(g.mcp.closed,0);
+  assert.ok((await g.mcp.call("act",{op:"main"})).sent);
+  transfer(g,h);
+  assert.ok(h.state.teams[1].energy>0);
+});
+
+test("delegation in a joined lobby only replaces its own player and can be revoked before ready",async()=>{
+  const h=enterRoom("host"),g=localSeat(true,"lobby");
+  transfer(h,g);
+  delegate(g);
+  transfer(g,h);
+  assert.equal(h.$("#guestRole").textContent,"MCP 代理");
+  assert.equal(h.$(readyButton).disabled,false);
+  assert.equal(g.$(readyButton).disabled,true);
+  await g.mcp.call("ready",{ready:true});
+  transfer(g,h);transfer(h,g);
+  assert.equal(h.$("#hostReady").textContent,"未准备");
+  assert.equal((await g.mcp.call("observe")).youReady,true);
+  g.action("delegate");
+  transfer(g,h);
+  assert.equal(h.$("#guestRole").textContent,"来宾");
+  assert.equal(g.$(readyButton).disabled,false);
+  g.action("ready");
+  transfer(g,h);transfer(h,g);
+  assert.equal(h.$("#guestReady").textContent,"未准备");
+  assert.equal(g.room.closed,0);
+});
+
+test("the live PvP menu delegates the current army and leaving clears it before a new room",async()=>{
+  const h=localSeat("host","lobby");
+  h.action("ready");
+  h.room.receive({type:"ready",ready:true});
+  h.action("pause");
+  delegate(h);
+  const before=await h.mcp.call("observe");
+  assert.equal(before.phase,"battle");
+  const tank=before.units.find(u=>u.own && u.id==="tank");
+  assert.ok((await h.mcp.call("act",{op:"move",units:[tank.ref],x:5100})).sent);
+  assert.equal(h.state.units.find(u=>u.side===0 && u.id==="tank").destination,5100);
+  assert.equal((await h.mcp.call("leave")).phase,"disconnected");
+  assert.equal(h.room.closed,1);
+  assert.equal(h.mcp.closed,0);
+  await h.mcp.call("host");
+  h.room.event("connected","192.168.4.1");
+  await h.mcp.call("ready",{ready:true});
+  h.room.receive({type:"ready",ready:true});
+  const next=await h.mcp.call("observe");
+  assert.equal(next.phase,"battle");
+  assert.ok(next.units.every(u=>u.ref!==tank.ref));
+  await assert.rejects(h.mcp.call("act",{op:"advance",units:[tank.ref]}),/vision/);
+});
+
+test("leaving the MCP LAN menu closes the endpoint and solo never accepts delegated orders",async()=>{
+  const b=localSeat("host","lan");
+  delegate(b);
+  b.back();
+  assert.equal(b.mcp.closed,1);
+  b.action("solo");b.action("pause");
+  assert.doesNotMatch(b.$("#dialog").innerHTML,/data-action="delegate"/);
+  b.action("delegate");
+  assert.equal(b.mcp.opened,1);
+  b.back();
+  assert.equal(await b.mcp.call("act",{op:"buy",id:"mine"}),undefined);
+  assert.equal(b.state.teams[0].queue.length,0);
+});
 
 test("LAN waits without starting either simulation, supports cancellation and starts on host frame zero",()=>{
   const h=enterRoom("host"), g=enterRoom(true);

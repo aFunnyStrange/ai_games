@@ -1,4 +1,9 @@
 Object.assign(NightfrontEN,{
+ "本方 MCP":"MCP for this seat","开启 MCP":"Enable MCP","关闭 MCP":"Disable MCP","MCP 观战":"MCP active",
+ "正在开启本机端口…":"Opening local port…","等待本方 Agent 准备。":"Waiting for your agent to ready up.",
+ "仅供本机连接 · 可移动镜头，不能下令":"Local only · You can pan but cannot give orders",
+ "开启后由 Agent 指挥，你可以观看战况。":"Let your agent play while you watch.",
+ "无法开启本机 MCP，请检查端口":"MCP unavailable. Check local ports.",
  "设置":"Settings","人机设置":"Solo settings","畅玩":"Free play","无限金币":"Unlimited gold","无冷却":"No cooldown",
  "仅人机对战生效，设置保存在本机。":"Solo only. Settings are saved on this device.",
  "无限兵力":"Unlimited army","取消兵力上限。部队过多可能导致设备卡死或游戏崩溃，请量力开启。":"No army limit. Too many units may freeze your device or crash the game. Use with care.",
@@ -46,7 +51,7 @@ Object.assign(NightfrontEN,{
  "联机对战仍在进行，离开将断开连接。":"The match is live. Leaving disconnects you.","主界面":"Home","手册":"Guide","音效开":"Sound on","音效关":"Sound off","继续战斗":"Resume",
  "双方基地同时被摧毁":"Both bases destroyed","战斗胜利":"Victory","基地陷落":"Defeat","作战时间":"Duration","击毁敌军":"Kills","再来一局":"Rematch",
  "全军撤向我方":"Retreat to ","掠袭机回基地待命":"Jets recalled","返回":"Back",
- "电脑和手机均可创建或加入房间。两台设备请使用同一版本，连入同一局域网或热点。":"Host or join on PC or Android. Use the same game version and connect to the same LAN or hotspot.",
+ "使用同一版本，连接同一 Wi-Fi 或热点。":"Use the same version and the same Wi-Fi or hotspot.",
  "一人创建房间，另一人输入房主显示的地址加入。":"One player hosts. The other enters the address shown by the host.",
  "请打开独立 HTML 或 PC 扩展包开始联机。":"Open the standalone HTML or PC bundle for LAN play.",
  "浏览器直连":"Browser to browser",

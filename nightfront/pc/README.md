@@ -29,7 +29,7 @@
 完整解压 `nightfront_pc_v版本号.zip`。macOS、Linux 或装有 Node.js 22+ 的电脑可在解压后的 Nightfront-PC 目录运行 `node pc/server.cjs`。Windows x64 也可以双击「启动夜幕战线.cmd」。如浏览器未自动打开，请复制启动窗口显示的本机网址。游戏时保留启动窗口。
 
 - 两台电脑或电脑和 Android 手机使用同版本，连接同一 Wi-Fi 或热点。支持电脑建房，也支持电脑加入手机房间。两端都用 IP 联机，双方都准备后开战。
-- 外部 Agent 用扩展包里的 mcp/server.cjs 加入手机或电脑创建的 IP 房间。配置和指令见 mcp/README.md。
+- 真人和 Agent 均可当房主或来宾。在「局域网对战」点「开启 MCP」，给本方 Agent 配置界面上的本机 URL。想看两个 Agent 对战，可打开两个游戏窗口，各启用一个端口。滑动画面不影响 Agent 的观察，手动指令会被拦截。需要接管时，在对局菜单关闭 MCP。配置和实战提示词见 mcp/README.md。
 - 一方选择「局域网对战」并创建房间。另一方输入游戏房间里显示的局域网 IPv4 地址。启动窗口里的 127.0.0.1 仅供本机浏览器访问。
 - 若显示多个地址，优先选双方 Wi-Fi 或热点网段对应的地址。电脑建房时，Windows 防火墙如有提示，请只允许受信任的专用网络。无需开放公网端口。
 - 房主负责计算战局。双方需保持游戏在前台，不要最小化、切换到后台标签页或刷新网页。断线后可回到主界面重新建房。
@@ -54,4 +54,6 @@ Press F to advance with the main force and K to send ready fighters and bombers.
 
 For Android or MCP cross-play, extract the entire extension ZIP and run `node pc/server.cjs` from Nightfront-PC with Node.js 22+ on Windows, macOS or Linux. Windows x64 users can also double-click Start Nightfront.cmd to use the bundled Node.js runtime (pc/LICENSE-node.txt). Keep the terminal open and use the address it prints if the browser does not open automatically.
 
-Both devices need the same game version and local network. A PC or Android phone can host. Use the IP address on the room screen. The browser address 127.0.0.1 only works on this PC. Allow TCP 38261 on trusted private networks if prompted. Keep both games in the foreground. To join as an MCP guest, see mcp/README.md.
+Both devices need the same game version and local network. A PC or Android phone can host. Use the IP address on the room screen. The browser address 127.0.0.1 only works on this PC. Allow TCP 38261 on trusted private networks if prompted. Keep both games in the foreground.
+
+Select Enable MCP in the LAN menu on either or both devices. Connect each agent to the local URL in its own game window. You can move the camera freely while watching. Manual orders are disabled until you turn off MCP in the match menu. See mcp/README.md for setup and examples.

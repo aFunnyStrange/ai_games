@@ -113,6 +113,10 @@
     $("#overlay").hidden=false;
     $("#dialog").innerHTML=(close?'<button class="close" data-action="back" aria-label="关闭">'+icon("close")+'</button>':"")+
       "<h2>"+heading+"</h2>"+body;
+    if(canDelegate && (["lan","hosting","joining","lobby"].includes(id) || (id==="pause" && !solo()))) {
+      $("#dialog").insertAdjacentHTML("beforeend",mcpPanel());
+      mcpHud();
+    }
     $("#info").hidden=true;
     $("#toast").hidden=true;
   }
@@ -602,7 +606,8 @@
     $(".us i").style.transform="scaleX("+me.hp/me.maxHp+")";
     $(".them i").style.transform="scaleX("+s.teams[1-side].hp/s.teams[1-side].maxHp+")";
     $("#gold").textContent=Sim.freeGold(s,side)?"∞":me.gold;
-    $("#modBadge").hidden=!solo() || !enabledMods(s.modifiers);
+    $("#modBadge").hidden=!agent && (!solo() || !enabledMods(s.modifiers));
+    $("#modBadge").textContent=agent?"MCP 观战":"畅玩";
     $("#wallet").classList.toggle("compact",me.gold>=10000 || me.income>=100);
     $("#wallet").classList.toggle("large",me.gold>=100000);
     $("#income").textContent="+"+me.income+"/秒";
@@ -699,7 +704,8 @@
     if(!solo())toast("联机成功 · 左侧为我方",2200);
   }
 
-  function home() {
+  function home(keepAgent=false) {
+    if(!keepAgent)stopMcp();
     window.Diagnostics?.end("menu");
     gesture=lastTap=null;
     cancelBuild();
@@ -764,7 +770,7 @@
     if(mode==="guest")Renderer.frame(s,side,animation);
   }
   function issue(action) {
-    if(!live() || showing())return;
+    if(agent || !live() || showing())return;
     if(action.wave==="raid" && (raidPending || !Sim.raidReady(s,side).length))return;
     if(action.type==="charge" && (chargePending || !Sim.chargeCount(s,side)))return;
     if(action.type==="retreat" && (retreatPending || $("#retreat").disabled))return;
@@ -811,7 +817,121 @@
     hud();
   }
 
+  // MCP is owned by this one local game window. It never supplies a player
+  // number, moves the renderer, changes a selection or opens solo play.
+  const canDelegate=!!window.NightfrontMcp && typeof window.Room?.mcpOpen==="function";
+  let agent=null,roomAddresses=[];
+  function mcpPanel() {
+    if(!canDelegate)return "";
+    return '<div id="mcpPanel"><div><b id="mcpAddress"></b><small id="mcpNote"></small></div>'+
+      '<button data-action="delegate" role="switch"></button></div>';
+  }
+  function mcpHud() {
+    if(!canDelegate)return;
+    $("#match").classList.toggle("observing",!!agent);
+    const button=$('[data-action="delegate"]');
+    if(!button)return;
+    button.setAttribute("aria-checked",String(!!agent));
+    button.textContent=agent?"关闭 MCP":"开启 MCP";
+    $("#mcpAddress").textContent=agent?(agent.port?"http://127.0.0.1:"+agent.port+"/mcp":"正在开启本机端口…"):"本方 MCP";
+    $("#mcpNote").textContent=agent?"仅供本机连接 · 可移动镜头，不能下令":"开启后由 Agent 指挥，你可以观看战况。";
+    for(const key of ["host","join","leaveLobby","home","back"]){
+      const control=$('#dialog [data-action="'+key+'"]');
+      if(control && (key!=="back" || page==="hosting" || page==="joining"))control.disabled=!!agent;
+    }
+    if(page==="lobby" && lobby)lobbyHud();
+  }
+  function announceSeat(){
+    if(lobby)Room.send(JSON.stringify({type:"player",kind:agent?"mcp":"human"}));
+  }
+  function stopMcp() {
+    if(!agent)return;
+    agent=null;
+    Room.mcpClose();
+    announceSeat();
+    mcpHud();
+  }
+  function toggleMcp() {
+    if(agent)return stopMcp();
+    if(!canDelegate || solo() || !["lan","hosting","joining","lobby","pause"].includes(page))return;
+    const seat=new NightfrontMcp.Seat();
+    agent=seat;
+    seat.rpc=NightfrontMcp.endpoint(seat,true);
+    seat.host=()=>{
+      if(page!=="lan" || mode!=="home")throw Error("Leave the current room first");
+      host();
+      return seat.observe();
+    };
+    seat.join=address=>{
+      if(page!=="lan" || mode!=="home")throw Error("Leave the current room first");
+      if(typeof address!=="string" || !/^(?:10\.|127\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(address) ||
+        !/^\d{1,3}(\.\d{1,3}){3}$/.test(address) || address.split(".").some(v=>+v>255))
+        throw Error("Use the room's private IPv4 address");
+      ip=address;
+      connect();
+      return seat.observe();
+    };
+    seat.ready=value=>{
+      if(!lobby || page!=="lobby" || typeof value!=="boolean")throw Error("Wait for both seats to enter the lobby");
+      if(lobby.pending===null && value!==lobby.ready[lobby.mine])toggleReady();
+      return seat.observe();
+    };
+    seat.leave=()=>{
+      if(s)home(true);
+      lan();
+      return seat.observe();
+    };
+    seat.observe=center=>{
+      if(s && (mode==="host" || mode==="guest")){
+        seat.side=side;
+        seat.setView(s);
+        return NightfrontMcp.Seat.prototype.observe.call(seat,center);
+      }
+      if(lobby)return {phase:"lobby",role:lobby.mine?"guest":"host",hostReady:lobby.ready[0],
+        guestReady:lobby.ready[1],youReady:lobby.ready[lobby.mine],pending:lobby.pending!==null};
+      if(mode==="hosting")return {phase:"hosting",addresses:roomAddresses};
+      return {phase:mode==="joining"?"connecting":"disconnected"};
+    };
+    seat.act=args=>{
+      if(!s || s.winner!==null || (mode!=="host" && mode!=="guest"))throw Error("No active PvP frame");
+      seat.side=side;
+      seat.setView(s);
+      const packet=seat.order(args);
+      if(side===1)Room.send(JSON.stringify(packet));
+      else {
+        const reason=Sim.command(s,0,packet);
+        if(reason)throw Error(reason);
+      }
+      window.Diagnostics?.order(packet);
+      return {sent:true,op:args.op,position:packet.position};
+    };
+    mcpHud();
+    Room.mcpOpen();
+    announceSeat();
+  }
+  window.mcpEvent=async(type,id,body)=>{
+    const seat=agent;
+    if(!seat)return;
+    if(type==="port"){
+      seat.port=id;
+      mcpHud();
+    }else if(type==="error"){
+      stopMcp();
+      toast("无法开启本机 MCP，请检查端口");
+    }else if(type==="request" && seat.port){
+      const response=await seat.rpc(body);
+      if(agent===seat)Room.mcpReply(id,response||"");
+    }
+  };
+  // Only camera and read-only HUD controls remain available during delegation.
+  const watcherKeys=new Set(["pause","speed","sound","zoom","navigate","supply","track","scouting",
+    "compareEconomy","panLeft","panRight","bindings","delegate","back","guide","keyMouse"]);
+  function watcherAction(key) {
+    return watcherKeys.has(key) || key?.startsWith("jump.");
+  }
   function lan() {
+    agent?.reset();
+    roomAddresses=[];
     window.Room?.close();
     lobby=null;
     mode="home";
@@ -821,7 +941,7 @@
       '<p>双方在同一 Wi-Fi 或热点下打开同版本 HTML。房主发送邀请码，来宾发回回执。</p>'+
       '<p class="peerNote">要通过 IP 连接手机应用或接入 MCP，请使用 PC 扩展包。</p>'+
       row(option("join","加入房间"),option("host","创建房间",true)));
-    modal("lan","局域网对战","<p>电脑和手机均可创建或加入房间。两台设备请使用同一版本，连入同一局域网或热点。</p><p>一人创建房间，另一人输入房主显示的地址加入。</p>"+
+    modal("lan","局域网对战","<p>使用同一版本，连接同一 Wi-Fi 或热点。</p><p>一人创建房间，另一人输入房主显示的地址加入。</p>"+
       row(option("join","加入房间"),option("host","创建房间",true)));
   }
   // In the standalone browser build the two players exchange codes by hand.
@@ -925,6 +1045,7 @@
   // or battle timer exists until both players agree to start.
   function openLobby(mine,ready) {
     mode=mine?"guestLobby":"hostLobby";
+    if(agent)agent.side=mine;
     lobby={mine,ready,pending:null,mcpGuest:false};
     const seat=(role,index)=>'<div class="seat '+(mine===index?"local":"remote")+'">'+
       '<div><b id="'+role+'Role">'+(index?"来宾":"房主")+'</b><small>'+(mine===index?"我方":"对手")+'</small></div>'+
@@ -938,18 +1059,19 @@
   function lobbyHud() {
     const {mine,ready,pending}=lobby;
     const starting=ready.every(Boolean);
-    $("#guestRole").textContent=lobby.mcpGuest?"MCP 代理":"来宾";
+    $("#guestRole").textContent=(mine===1?!!agent:lobby.mcpGuest)?"MCP 代理":"来宾";
+    $("#hostRole").textContent=(mine===0?!!agent:lobby.mcpHost)?"MCP 代理":"房主";
     ["#hostReady","#guestReady"].forEach((key,i)=>{
       const status=$(key);
       status.textContent=ready[i]?"已准备":"未准备";
       status.classList.toggle("confirmed",ready[i]);
     });
     const button=$('[data-action="ready"]');
-    button.disabled=starting || pending!==null;
+    button.disabled=!!agent || starting || pending!==null;
     button.setAttribute("aria-pressed",String(ready[mine]));
     button.textContent=starting?"即将开战":pending!==null?"确认中…":ready[mine]?"取消准备":"准备";
     $("#lobbyHint").textContent=starting?"双方已准备，正在进入战场…":
-      pending!==null?"正在同步准备状态…":ready[mine]?"等待对方准备。":
+      pending!==null?"正在同步准备状态…":ready[mine]?"等待对方准备。":agent?"等待本方 Agent 准备。":
       ready[1-mine]?"对方已准备，点击准备立即开战。":"双方准备后开战，等待期间不计时。";
   }
   function broadcastLobby() {
@@ -1026,19 +1148,22 @@
       }
     }
     if(type==="hosting" && page==="hosting") {
+      roomAddresses=data?data.split(","):[];
       $("#address").textContent=data?data.split(",").join("　"):"未检测到地址，请检查 Wi-Fi 或热点";
     }
     if(type==="error"||type==="closed")return disconnect(data);
     if(type==="connected" && mode==="hosting") {
       openLobby(0,[false,false]);
-      return broadcastLobby();
+      broadcastLobby();
+      if(agent)announceSeat();
+      return;
     }
     if(type!=="message")return;
     try {
       const m=JSON.parse(data);
       if(mode==="hostLobby") {
-        if(m.type==="player" && m.kind==="mcp") {
-          lobby.mcpGuest=true;
+        if(m.type==="player" && ["mcp","human"].includes(m.kind)) {
+          lobby.mcpGuest=m.kind==="mcp";
           lobbyHud();
         }
         if(m.type!=="ready" || typeof m.ready!=="boolean" || Object.keys(m).length!==2)return;
@@ -1046,7 +1171,15 @@
         lobby.ready[1]=m.ready;
         broadcastLobby();
       } else if(mode==="joining" || mode==="guestLobby") {
-        if(m.type==="lobby")return receiveLobby(m.ready);
+        if(m.type==="player" && lobby && ["mcp","human"].includes(m.kind)){
+          lobby.mcpHost=m.kind==="mcp";return lobbyHud();
+        }
+        if(m.type==="lobby"){
+          const first=!lobby;
+          receiveLobby(m.ready);
+          if(first && agent && lobby)announceSeat();
+          return;
+        }
         if(!lobby?.ready.every(Boolean) || m.type!=="state" || !validState(m.s) ||
            m.s.time!==0 || m.s.tick!==0 || m.s.winner!==null)return disconnect("对方游戏版本不兼容");
         start("guest",m.s);
@@ -1057,11 +1190,13 @@
       } else if(mode==="guest") {
         if(m.type==="lobby" || m.type==="ready")return;
         if(m.type==="error"){
+          if(agent)agent.lastError=String(m.error).slice(0,80);
           if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
           return toast(String(m.error).slice(0,38));
         }
         if(m.type!=="state" || !validState(m.s))return disconnect("对方游戏版本不兼容");
         s=m.s;
+        agent?.setView(s);
         window.Diagnostics?.update(s);
         if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
         lastReceive=performance.now();
@@ -1070,6 +1205,8 @@
     }catch (err){console.error("Room data: "+err.message);disconnect("无法读取对战数据，请重新连接");}
   };
   window.goBack=()=>{
+    if(agent && page==="lan")stopMcp();
+    if(agent && ["hosting","joining","lobby"].includes(page))return;
     if(!$("#sectors").hidden)return showSectors(false);
     if(plan)return cancelBuild();
     if(squad || !$("#skills").hidden)return cancelSelection();
@@ -1105,6 +1242,7 @@
     $(".logPath").textContent=path || "请检查可用空间和存储权限后重试";
   };
   const actions={
+    delegate:toggleMcp,
     settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
     ready:toggleReady,leaveLobby:lan,copyCode,submitCode,
     language:()=>Locale.toggle(),
@@ -1265,6 +1403,7 @@
       if(ev.target!==$("#field"))lastTap=null;
       buttonPress=ev.target.closest("button");
       if(buttonPress?.disabled)buttonPress=null;
+      if(agent && buttonPress?.dataset.spell)buttonPress=null;
       if(!$("#sectors").hidden && buttonPress?.dataset.action!=="navigate" && !buttonPress?.dataset.sector)showSectors(false);
       if(targeted(buttonPress?.dataset.spell)) {
         beginTarget(buttonPress.dataset.spell);
@@ -1308,6 +1447,7 @@
   function activate(b) {
     if(!b || b.disabled || b.dataset.id)return;
     const {action,tab,diff,key,group,spell,sector,manual,choose}=b.dataset;
+    if(agent && !finished && (spell || tab || key || (action && !watcherAction(action))))return;
     if(page==="bindings" && !action)return desktop.button(b);
     if(!["attack","charge","raid","retreat"].includes(action))Sfx.play("tap");
     if(b.dataset.mod)return toggleModifier(b,b.dataset.mod);
@@ -1440,6 +1580,7 @@
     $("#info").hidden=true;
   }
   $("#cards").addEventListener("pointerdown",ev=>{
+    if(agent)return;
     if(desktop && ev.pointerType==="mouse" && ev.button!==0)return;
     const b=ev.target.closest("[data-id]");
     if(!b||hold||!ev.isPrimary)return;
@@ -1643,7 +1784,7 @@
     if(!$("#skills").hidden)showSkills(false);
     const x=ev.clientX,y=ev.clientY;
     const ghost=plan && plan.position!==null && Renderer.hitSite(plan.id,plan.position,x,y);
-    const mode=ghost?"site":mouse && !plan?(ev.button===0?"mouseBox":"pan"):squad && !squad.ids.length?"box":"pan";
+    const mode=agent?"pan":ghost?"site":mouse && !plan?(ev.button===0?"mouseBox":"pan"):squad && !squad.ids.length?"box":"pan";
     gesture={id:ev.pointerId,mode,x,y,last:x,moved:false,mouse,button:ev.button,add:ev.ctrlKey};
     if(ghost)plan.offset=plan.position-Renderer.worldAt(x);
   };
@@ -1683,6 +1824,7 @@
     moveGesture(ev);
     const {moved,mode,mouse,button,add}=gesture;
     gesture=null;
+    if(agent)return;
     if(moved && mode==="pan")return;
     const x=ev.clientX,y=ev.clientY;
     if(plan)return place(ev);
@@ -1702,6 +1844,7 @@
     if(plan)placementHint();
   }
   function shortcut(key) {
+    if(agent && !watcherAction(key))return;
     if(lesson && (key==="lessonPrev" || key==="lessonNext"))return actions[key]();
     if(key==="bindings")return actions.bindings();
     if(key==="settings")return settings();
@@ -1798,6 +1941,7 @@
     if(s && started) {
       if(side===0) {
         Sim.step(s,dt*speed);
+        if(agent && agent.handles.size)agent.setView(s);
         window.Diagnostics?.update(s);
         logMatch();
       }

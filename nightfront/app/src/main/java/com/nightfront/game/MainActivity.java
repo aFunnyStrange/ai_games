@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,7 +26,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 
-/** Fullscreen, bundled game. Only the LAN transport leaves this WebView. */
+/** Fullscreen, bundled game with native LAN and opt-in loopback transports. */
 public final class MainActivity extends Activity {
     private static final String GAME_URL = "file:///android_asset/index.html";
     private static final int WRITE_LOG_PERMISSION = 20;
@@ -33,18 +34,47 @@ public final class MainActivity extends Activity {
     private static DiagnosticLog journal;
     private boolean exporting;
     private WebView game;
+    private Room room;
     private final LanLink link = new LanLink((type, data) -> runOnUiThread(() ->
         script("window.lanEvent && lanEvent(" + JSONObject.quote(type) + "," +
             JSONObject.quote(data) + ")")));
 
     private final class Room {
+        private final LocalMcp mcp = new LocalMcp(this::mcpEvent);
+        private volatile int generation;
+        private boolean disposed;
+
         @JavascriptInterface public void host() { link.host(); }
         @JavascriptInterface public void join(String address) { link.join(address); }
         @JavascriptInterface public void send(String json) { link.send(json); }
         @JavascriptInterface public void close() { link.close(); }
+        @JavascriptInterface public synchronized void mcpOpen() { if (!disposed) mcp.open(); }
+        @JavascriptInterface public void mcpReply(String id, String json) { mcp.reply(id, json); }
+        @JavascriptInterface public synchronized void mcpClose() {
+            mcp.close();
+            generation++;
+        }
         @JavascriptInterface public void diagnose(String text) { journal.record("game", text); }
         @JavascriptInterface public void exportLogs() { runOnUiThread(MainActivity.this::exportLogs); }
-        @JavascriptInterface public void exitGame() { runOnUiThread(MainActivity.this::finish); }
+        @JavascriptInterface public void exitGame() {
+            dispose();
+            runOnUiThread(MainActivity.this::finish);
+        }
+
+        private synchronized void dispose() {
+            disposed = true;
+            mcpClose();
+        }
+
+        private void mcpEvent(String type, String data, String body) {
+            int opened = generation;
+            String code = "window.mcpEvent && window.mcpEvent(" + JSONObject.quote(type)
+                    + "," + JSONObject.quote(data) + (body == null ? "" : "," + JSONObject.quote(body)) + ")";
+            runOnUiThread(() -> {
+                // A queued request must never reach a replacement room or WebView.
+                if (generation == opened && room == this) script(code);
+            });
+        }
     }
 
     @Override protected void onCreate(Bundle saved) {
@@ -80,6 +110,10 @@ public final class MainActivity extends Activity {
         settings.setTextZoom(100);
         settings.setMediaPlaybackRequiresUserGesture(false);
         game.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (view == game) room.mcpClose();
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // The language button reloads the bundled page. Keep the
                 // JavaScript interface confined to this exact document.
@@ -90,6 +124,7 @@ public final class MainActivity extends Activity {
                 if (view != game) return true;
                 journal.record("webview-gone", "crash=" + detail.didCrash()
                         + " priority=" + detail.rendererPriorityAtExit() + " " + heapUsage());
+                room.dispose();
                 link.close();
                 // A dead WebView cannot be reused. Keep diagnostics available
                 // in native UI rather than automatically restarting a failing page.
@@ -115,7 +150,8 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        game.addJavascriptInterface(new Room(), "Room");
+        room = new Room();
+        game.addJavascriptInterface(room, "Room");
         setContentView(game);
         immersive();
         game.loadUrl(GAME_URL);
@@ -216,6 +252,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        room.dispose();
         link.close();
         journal.record("activity", "destroy");
         if (game != null) {

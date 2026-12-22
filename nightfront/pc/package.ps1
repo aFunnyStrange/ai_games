@@ -35,6 +35,7 @@ $files = @{
     'pc/room.js' = "$PSScriptRoot/room.js"
     'mcp/server.cjs' = "$root/mcp/server.cjs"
     'mcp/player.cjs' = "$root/mcp/player.cjs"
+    'mcp/proxy.cjs' = "$root/mcp/proxy.cjs"
     'mcp/README.md' = "$root/mcp/README.md"
     '启动夜幕战线.cmd' = "$PSScriptRoot/start.cmd"
     'Start Nightfront.cmd' = "$PSScriptRoot/start.cmd"
