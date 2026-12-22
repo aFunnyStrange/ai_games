@@ -6,7 +6,7 @@ require("../app/src/main/assets/sim.js");
 const sim = globalThis.Sim;
 
 function battle() {
-  const s = sim.create({ ai: false, seed: 123 });
+  const s = sim.create({ sandbox: true, ai: false, seed: 123 });
   // Place an actual spawn and sale before the burst to catch simple tail truncation.
   assert.equal(sim.command(s, 1, { type: "buy", id: "mine", position: sim.BUILD_MIN }), "");
   sim.step(s, sim.catalog.mine.time);
@@ -15,19 +15,19 @@ function battle() {
   s.units = [];
   for (const team of s.teams) {
     const side = team.side;
-    team.buildEdge = 1305;
+    team.buildEdge = sim.WIDTH/2 - 45;
     const place = (id, pos, extra) => {
       const hp = sim.catalog[id].hp;
       s.units.push({ uid: s.nextUid++, side, id, x: side ? sim.WIDTH - pos : pos, y: 0,
         hp, maxHp: hp, holding: false, moving: false, cooldown: 0, ...extra });
     };
-    for (let slot = sim.BUILD_MIN; slot <= team.buildEdge; slot += sim.spacing("tower", "tower")) {
+    for (let slot = team.buildEdge - 1040; slot <= team.buildEdge; slot += sim.spacing("tower", "tower")) {
       place("tower", slot, { slot });
     }
     // Compress each side's squads into three ranks. Every beam hits many soldiers.
     for (let i = 0; i < sim.MAX_ARMY; i++) {
       const squadId = s.nextUid;
-      for (const pos of [1290, 1333, 1376]) place("pyro", pos, { squadId, guard: true });
+      for (const pos of [-60, -17, 26].map(dx=>sim.WIDTH/2+dx)) place("pyro", pos, { squadId, guard: true });
     }
   }
   s.supply = { kind: "gold", x: sim.WIDTH / 2, y: 0, landAt: 0, expiresAt: 28,

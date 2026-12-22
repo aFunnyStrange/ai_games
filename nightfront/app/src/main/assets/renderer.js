@@ -56,9 +56,9 @@
     c.strokeStyle=ink; c.lineWidth=size; c.stroke();
   }
 
-  function drawAt(x,y,id,side,w,t,move=false,flash=0,aim) {
+  function drawAt(x,y,id,side,w,t,move=false,flash=0,aim,barrel) {
     c.save(); c.translate(x,y);
-    Art.draw(c,id,side,w,t,move,flash,false,"#03060d",aim);
+    Art.draw(c,id,side,w,t,move,flash,false,"#03060d",aim,barrel);
     c.restore();
   }
 
@@ -348,7 +348,10 @@
   }
 
   function effects(s,side) {
+    const center=local(pan,side), radius=viewport()/2+145;
     for (const e of s.events) {
+      if (Math.abs(e.x-center)>radius && (e.tx==null ||
+          (e.tx-center)*(e.x-center)>0 && Math.abs(e.tx-center)>radius)) continue;
       const age=s.time-e.time;
       const x=e.x, y=-elevation(e.y);
       if(age<0 || !Sim.eventVisible(s,side,e)) continue;
@@ -361,6 +364,17 @@
         c.fillStyle="#ffdc74";c.strokeStyle="#1a202e";
         c.font="bold 17px Arial";c.textAlign="center";c.lineWidth=3;
         c.strokeText("+"+e.amount,0,0);c.fillText("+"+e.amount,0,0);
+        c.restore();
+      }
+      if(e.type==="merge" && age<1.1) {
+        c.save();
+        c.translate(x,y-96-age*28);
+        if(side)c.scale(-1,1);
+        c.globalAlpha=Math.min(1,(1.1-age)*3);
+        c.fillStyle="#ffe08c";c.strokeStyle="#0b1b31";c.lineWidth=3;
+        c.font="bold 17px Arial";c.textAlign="center";
+        const label="合并 ↑ "+e.level+" 级";
+        c.strokeText(label,0,0);c.fillText(label,0,0);
         c.restore();
       }
       if(e.type==="spawn" && age<.8) {
@@ -515,7 +529,7 @@
 
   function construction(s,side,plan) {
     for(const q of s.teams[side].queue) {
-      if(!Number.isFinite(q.position)) continue;
+      if(!Number.isFinite(q.position) || Math.abs(q.position-pan)>viewport()/2+90) continue;
       const d=Sim.catalog[q.id], x=q.position;
       c.save();
       c.globalAlpha=.45;
@@ -540,7 +554,7 @@
     c.beginPath();c.moveTo(hi,-95);c.lineTo(hi+20,-88);c.lineTo(hi,-81);c.fill();
     const stops=[];
     for(const p of spots){
-      if(!Number.isFinite(p.position)) continue;
+      if(!Number.isFinite(p.position) || Math.abs(p.position-pan)>viewport()/2+100) continue;
       const margin=Sim.spacing(id,p.id);
       const min=Math.max(lo,p.position-margin), max=Math.min(hi,p.position+margin);
       c.fillStyle="#ff482740";
@@ -708,6 +722,7 @@
     c.beginPath();c.rect(left,-590,width,598);c.clip();
     for(let i=0;i<width/38;i++){
       const x=left+((i*161+t*6)%width),y=-5-(i*73)%223;
+      if(Math.abs(x-pan)>viewport()/2+34)continue;
       stroke(x,y,x+8+(i%4)*7,y-1,"#a7cafa1f",1.6);
     }
     c.restore();
@@ -728,17 +743,33 @@
     c.restore();
   }
 
-  const repairGreen="#79ffaf";
+  const aimColor={repair:"#79ffaf",shield:"#ffdb78",emp:"#d8acff"};
+
+  function symbol(id,x,y,ink,r) {
+    c.save();c.translate(x,y);c.scale(r/12,r/12);
+    c.fillStyle=ink;
+    if(id==="shield"){
+      c.beginPath();c.moveTo(0,-8);c.lineTo(7,-5);c.quadraticCurveTo(7,4,0,8);
+      c.quadraticCurveTo(-7,4,-7,-5);c.closePath();c.fill();
+    }else if(id==="emp"){
+      c.beginPath();c.moveTo(2,-9);c.lineTo(-7,2);c.lineTo(-1,2);
+      c.lineTo(-3,9);c.lineTo(7,-2);c.lineTo(1,-2);c.closePath();c.fill();
+    }else{
+      stroke(-7,0,7,0,ink,4);stroke(0,-7,0,7,ink,4);
+    }
+    c.restore();
+  }
 
   // The area is only used for targeting. Once cast, badges follow the
   // captured IDs even when the troops move out of the original area.
-  function repairField(s,side,preview,scale) {
-    if(preview?.id!=="repair" || !Number.isFinite(preview.position))return null;
-    const area=Tactics.zone(s,side,"repair",preview.position);
+  function aimField(s,side,preview,scale) {
+    if(!aimColor[preview?.id] || !Number.isFinite(preview.position))return null;
+    const {id, position}=preview;
+    const area=Tactics.zone(s,side,id,position);
     const left=local(side?area.right:area.left,side), width=area.right-area.left;
     const right=left+width, top=-Math.min(234,(scene.h-202)/scale);
     const valid=preview.valid;
-    const ink=valid?repairGreen:"#ff7867";
+    const ink=valid?aimColor[id]:"#ff7867";
     c.save();
     // A light wash behind the silhouettes leaves both ground and air readable.
     const wash=c.createLinearGradient(0,top,0,0);
@@ -750,21 +781,23 @@
     stroke(left,top,right,top,ink+"9c",1.5);
     for(const x of [left,right])stroke(x,top,x,0,ink+"ee",2);
     c.restore();
-    return {left,right,top,ink,valid};
+    const ids=new Set(Tactics.aimTargets(s,side,id,position).map(u=>u.uid));
+    return {id,left,right,top,ink,valid,ids};
   }
 
-  function repairBounds(s,side,r) {
+  function aimBounds(s,side,r) {
     const {left,right,top,ink}=r;
     c.save();
     // The front line is wider than the draggable selection area.
     const front=Sim.strikeZone(s,side);
     const a=local(side?front.right:front.left,side), b=a+front.right-front.left;
     stroke(a,-4,b,-4,"#05221e",5);
-    stroke(a,-4,b,-4,repairGreen,2);
-    for(let x=a;x<b;x+=26)stroke(x,-4,x,-10,repairGreen,1.6);
+    const base=aimColor[r.id];
+    stroke(a,-4,b,-4,base,2);
+    for(let x=a;x<b;x+=26)stroke(x,-4,x,-10,base,1.6);
     for(const edge of [a,b]) {
-      stroke(edge,top,edge,-3,repairGreen+"a6",2);
-      stroke(edge,-29,edge,-3,repairGreen,4);
+      stroke(edge,top,edge,-3,base+"a6",2);
+      stroke(edge,-29,edge,-3,base,4);
     }
     for(const [x,dir] of [[left,1],[right,-1]]) {
       for(const [y,dy] of [[top,1],[0,-1]]){
@@ -778,20 +811,20 @@
     c.beginPath();c.arc(x,y,12,0,2*PI);
     c.lineWidth=2.5;c.strokeStyle=ink;c.stroke();
     if(r.valid){
-      stroke(x-7,y,x+7,y,ink,4);stroke(x,y-7,x,y+7,ink,4);
+      symbol(r.id,x,y,ink,12);
     } else {
       stroke(x-5,y-5,x+5,y+5,ink,3);stroke(x-5,y+5,x+5,y-5,ink,3);
     }
     c.restore();
   }
 
-  function repairMarker(s,u,x,y,height,preview,locked) {
-    if((locked || (preview && x>=preview.left && x<=preview.right)) && Tactics.repairable(u)) {
+  function aimMarker(s,u,x,y,height,preview,locked,enemy) {
+    const marked=preview?.ids.has(u.uid);
+    if(locked || marked) {
       const cx=x+17, cy=y-height-21;
-      const ink=locked?repairGreen:preview.ink;
+      const ink=marked?preview.ink:aimColor.repair;
       disk(c,cx,cy,8.5,"#051922ed");
-      stroke(cx-4.6,cy,cx+4.6,cy,ink,2.8);
-      stroke(cx,cy-4.6,cx,cy+4.6,ink,2.8);
+      symbol(marked?preview.id:"repair",cx,cy,ink,8);
       if(locked){
         const remaining=limit((locked.end-s.time)/(locked.end-locked.start),0,1);
         c.beginPath();c.arc(cx,cy,7.7,-PI/2,2*PI*remaining-PI/2);
@@ -799,7 +832,7 @@
       }
     }
     // Use the actual restored HP, including the last tick after the field ends.
-    if(!(u.repairUntil>s.time && u.repairAmount>0))return;
+    if(enemy || !(u.repairUntil>s.time && u.repairAmount>0))return;
     const k=limit((u.repairUntil-s.time)/.85,0,1);
     const cy=u.y>=110?y+15+k*12:y-height-53+k*20;
     c.save();
@@ -825,12 +858,18 @@
         if(teamIndex && !Sim.visible(s,side,u))continue;
         canopy(x,y-24,color[teamIndex],t,28);
         drawAt(x,y,u.id,teamIndex,Art.widths[u.id],t);
+        if(u.hp<u.maxHp) {
+          c.fillStyle="#020a16";c.fillRect(x-16,y+2,32,5);
+          c.fillStyle=color[teamIndex];c.fillRect(x-15,y+3,30*u.hp/u.maxHp,3);
+        }
       }
     }
     const box=s.supply;
     if(!box)return;
     const x=map(box.x), y=-elevation(box.y), r=Tactics.SUPPLY_RADIUS;
-    const ink=box.contested?"#ff796f":box.blockedSide===side?"#a2adca":"#ffd36c";
+    if(Math.abs(x-pan)>viewport()/2+r+12)return;
+    const ink=box.contested?"#ff796f":box.blockedSide===side?"#a2adca":
+      box.kind==="guard"?"#80f2e6":box.kind==="assault"?"#ffa468":"#ffd36c";
     const carrier=box.side===null?ink:color[side^box.side];
     c.save();
     c.translate(x,0);
@@ -850,7 +889,14 @@
     c.fillStyle="#101a25";c.fillRect(-19,-26,38,26);
     c.strokeStyle=ink;c.lineWidth=1.8;c.strokeRect(-19,-26,38,26);
     for(const j of [-14,14])stroke(j,-25,j,-1,ink,2.5);
-    stroke(-7,-13,7,-13,ink,4);stroke(0,-20,0,-6,ink,4);
+    if(box.kind==="guard"){
+      c.beginPath();c.moveTo(0,-22);c.lineTo(8,-19);c.quadraticCurveTo(8,-8,0,-4);
+      c.quadraticCurveTo(-8,-8,-8,-19);c.closePath();c.fillStyle=ink;c.fill();
+    }else if(box.kind==="assault"){
+      for(const y of [-15,-7]){stroke(-7,y,0,y-5,ink,3);stroke(0,y-5,7,y,ink,3);}
+    }else{
+      stroke(-7,-13,7,-13,ink,4);stroke(0,-20,0,-6,ink,4);
+    }
     if(box.y<=0){
       c.fillStyle="#080f1b";c.fillRect(-37,-39,74,7);
       c.fillStyle=carrier;c.fillRect(-36,-38,72*Math.min(1,box.progress),5);
@@ -859,6 +905,41 @@
   }
 
   function markers(u,x,y,height,team,s,t,picked) {
+    if(u.shieldHp>0 && u.shieldUntil>s.time) {
+      const r=Art.widths[u.id]*.58+2, h=height+7;
+      c.save();c.translate(x,y-2);
+      c.beginPath();c.moveTo(-r,0);c.lineTo(-r*.98,-h*.64);
+      c.lineTo(-r*.62,-h);c.lineTo(0,-h-5);c.lineTo(r*.62,-h);
+      c.lineTo(r*.98,-h*.64);c.lineTo(r,0);
+      c.fillStyle="#ffcf5a1c";c.fill();
+      c.strokeStyle="#ffda77";c.lineWidth=1.8;
+      c.globalAlpha=.63+.22*sin(8*t+u.uid);c.stroke();
+      c.globalAlpha=1;
+      c.fillStyle="#111a27";c.fillRect(-16,-h-10,32,4);
+      c.fillStyle=aimColor.shield;c.fillRect(-15,-h-9,30*u.shieldHp/Tactics.shieldPower(u),2);
+      c.restore();
+    }
+    if(!team && Sim.coverActive(s,u) && s.units.some(v=>v.side===u.side && Sim.catalog[v.id]?.suicide)){
+      c.save();c.translate(x,y-height-32);
+      c.fillStyle="#04222bf2";c.fillRect(-19,-10,38,20);
+      c.fillStyle="#88ffe0";c.font="bold 13px system-ui";c.textAlign="center";
+      c.fillText("掩护",0,4);
+      c.fillRect(-19,8,38*(u.coverUntil-s.time)/Sim.ESCORT.seconds,2);
+      c.restore();
+    }
+    if(u.line || u.level>0) {
+      const sealed=u.line>s.teams[u.side].line;
+      const ink=u.line?(sealed?"#a4c7f0":color[team]):"#ffdd82";
+      const label=u.line?["","Ⅰ","Ⅱ","Ⅲ"][u.line]:"Lv."+u.level;
+      const w=u.line?20:34, cy=y-height-21;
+      c.save();c.translate(x,cy);
+      c.fillStyle="#051122dd";c.fillRect(-w/2,-8,w,16);
+      c.strokeStyle=ink;c.lineWidth=.9;c.strokeRect(-w/2,-8,w,16);
+      c.fillStyle=ink;c.font="bold 12px Arial";c.textAlign="center";
+      c.fillText(label,0,4);
+      if(sealed)symbol("shield",w/2+7,0,ink,8);
+      c.restore();
+    }
     if(picked || (!team && u.guard)) {
       const r=Art.widths[u.id]/2+5;
       c.save();c.strokeStyle=picked?"#8dffdc":"#9ed3ff";c.lineWidth=picked?2.6:1.8;
@@ -870,7 +951,22 @@
       }
       c.restore();
     }
-    if(u.disabledUntil>s.time) {
+    if(u.empUntil>s.time) {
+      const width=Art.widths[u.id]*.48;
+      c.save();
+      c.translate(x,y-height*.53);
+      c.strokeStyle="#be94ff";c.lineWidth=1.65;
+      c.beginPath();c.ellipse(0,0,width,height*.62,0,0,2*PI);c.stroke();
+      const r=Math.floor(14*t)+u.uid;
+      for(let i=0;i<2;i++) {
+        const start=i?width:-width;
+        c.beginPath();c.moveTo(start,0);
+        for(let n=1;n<=6;n++)c.lineTo(start*(1-n/6),sin(r*31+i*9+n*5)*height*.5);
+        c.stroke();
+      }
+      disk(c,0,0,10,"#29124b");symbol("emp",0,0,"#f6e8ff",10);
+      c.restore();
+    } else if(u.disabledUntil>s.time) {
       c.save();c.strokeStyle="#ea88ff";c.lineWidth=2;
       for(const k of [-1,1]){
         c.beginPath();c.ellipse(x,y-height*.8,15,5,t*k*2,0,PI*2);c.stroke();
@@ -889,6 +985,78 @@
     }
   }
 
+  // Project fixed sector signs into the world. Destroyed lines keep their
+  // location in the landscape, so a retreating column can orient itself.
+  function sectors(s,side,t,half) {
+    const width=Sim.SCREEN;
+    if(s.sandbox || !width)return;
+    const first=Math.max(0,Math.floor((pan-half-80)/width));
+    const last=Math.min(12,Math.floor((pan+half+80)/width));
+    for(let i=first;i<=last;i++) {
+      const rank=Math.min(i,12-i), team=i>6?1:0;
+      const line=rank<=4 && !(rank%2) ? 3-rank/2 : 0;
+      const lost=line && line<s.teams[side^team].line;
+      const ink=line&&!lost?color[team]:"#b3c7db";
+      const center=(i+.5)*width;
+      const x=line?center+(team?1:-1)*297:center;
+      const h=line?110:69;
+      const sign=line?(team?"敌方":"我方")+["","一线","二线","三线"][line]+(lost?" · 失守":""):
+        rank===6?"中立区":rank===5?(team?"东部":"西部")+"旷野":"缓冲区 "+String(i+1).padStart(2,"0");
+      c.save();c.translate(x,0);
+      c.globalAlpha=lost?.5:.8;
+      stroke(-8,0,-2,-h,"#122338",3);stroke(8,0,2,-h,"#122338",3);
+      for(let j=0;j<4;j++) {
+        const a=j*h/4,b=a+h/4;
+        stroke(-8+j*1.5,-a,6.5-j*1.5,-b,"#122338",1.5);
+        stroke(8-j*1.5,-a,-6.5+j*1.5,-b,"#122338",1.5);
+      }
+      const w=lost?104:74;
+      c.fillStyle="#0a1b30";c.fillRect(-w/2,-h-21,w,22);
+      stroke(-w/2,-h-21,w/2,-h-21,ink,1.5);
+      c.fillStyle=ink;c.font="bold 13px sans-serif";c.textAlign="center";
+      c.fillText(sign,0,-h-5);
+      if(line && !lost) {
+        stroke(0,-h-22,0,-h-34,"#0a1b30",2);
+        glow(c,0,-h-34,8+3*cos(t*4),ink+"ba");disk(c,0,-h-34,2,ink);
+      }
+      c.restore();
+    }
+  }
+
+  function scoutingMarks(s,side,half) {
+    if (s.sandbox || !s.teams[side].scouting) return;
+    for(const [i,gap] of Sim.GAPS.entries()) {
+      if (s.teams[1-side].line<=i+1 || gap.left>pan+half || gap.right<pan-half) continue;
+      const me=s.teams[side], progress=me.scouting[i]/gap.ticks;
+      const done=Sim.routeClear(me,i), reached=me.scoutReach[i]>=gap.required;
+      const ink=reached?color[0]:"#ffd180";
+      const x=gap.mark;
+      c.save();
+      if(!done) {
+        const wash=c.createLinearGradient(0,0,0,-105);
+        wash.addColorStop(0,"#ffc85c30");
+        wash.addColorStop(1,"#ffc85c00");
+        c.fillStyle=wash;c.fillRect(gap.left,-105,gap.right-gap.left,105);
+        c.setLineDash([7,5]);
+        stroke(gap.left,-103,gap.left,-2,"#faca79cc",2);
+        stroke(x,-127,x,-2,ink,2);c.setLineDash([]);
+        c.fillStyle="#071b2bec";c.fillRect(gap.left-2,-126,116,25);
+        c.textAlign="left";c.font="bold 14px sans-serif";
+        c.fillStyle=progress>=1?color[0]:"#ffd180";
+        c.fillText(progress>=1?"驻留已完成":"驻留计时起点",gap.left+6,-109);
+        stroke(gap.left-2,-100,gap.left+114,-100,"#49607b",2);
+        if(progress)stroke(gap.left-2,-100,gap.left-2+116*progress,-100,c.fillStyle,3);
+      }
+      c.fillStyle="#071b2bec";
+      c.fillRect(x-2,-146,116,25);
+      c.textAlign="left"; c.font="bold 14px sans-serif";c.fillStyle=ink;
+      c.fillText(done?"路线已探明":gap.required+"% · "+(reached?"已到达":"推进目标"),x+6,-129);
+      stroke(x-2,-121,x+114,-121,"#49607b",2);
+      if(me.scoutReach[i])stroke(x-2,-121,x-2+116*me.scoutReach[i]/gap.required,-121,ink,3);
+      c.restore();
+    }
+  }
+
   function battlefield(s,side,t,selected,plan,squad,preview) {
     const {w,h}=scene;
     c.save();
@@ -897,8 +1065,11 @@
     c.scale(scale,scale);
     c.translate(-pan,0);
     const map=x=>local(x,side);
+    const half=viewport()/2;
+    sectors(s,side,t,half);
     for(const b of fogBands(s,side))fog(b.left,b.right,t);
-    const repair=repairField(s,side,preview,scale);
+    scoutingMarks(s,side,half);
+    const aim=aimField(s,side,preview,scale);
     const active=s.teams[side].repair;
     const repairing=active?.end>s.time?new Set(active.ids):null;
     const picked=squad?.box?Sim.groupIds(s,side,inBox(s,side,squad.box)):squad?.ids;
@@ -907,6 +1078,7 @@
     const buildings=[], troops=[];
     let inspected;
     for(const u of s.units){
+      if(u.returning || Math.abs(map(u.x)-pan)>half+90 || !Sim.visible(s,side,u))continue;
       if(u.uid===selected)inspected=u;
       else if(Sim.catalog[u.id].speed)troops.push(u);
       else buildings.push(u);
@@ -917,7 +1089,7 @@
     if(inspected)units.push(inspected);
     const firing=new Map();
     for(const e of s.events){
-      if(e.type==="shot" && s.time-e.time<.52 && Sim.eventVisible(s,side,e) &&
+      if(e.type==="shot" && s.time-e.time<.52 && Math.abs(map(e.x)-pan)<half+185 && Sim.eventVisible(s,side,e) &&
           !["tesla","prism"].includes(Sim.catalog[e.id]?.effect)){
         firing.set(e.uid,e);
       }
@@ -941,8 +1113,15 @@
     if(selected!=null){
       const tower=s.units.find(u=>u.uid===selected);
       if(tower) {
-        const range=Sim.catalog[tower.id].range||32;
+        const range=tower.groundRange||tower.range||Sim.catalog[tower.id].range||32;
         const x=map(tower.x);
+        if(tower.groundRange){
+          const reach=tower.range;
+          c.setLineDash([7,5]);
+          stroke(x-reach,-110,x+reach,-110,"#91ceff",1.5);
+          for(const edge of [x-reach,x+reach])stroke(edge,-121,edge,-99,"#91ceff",2);
+          c.setLineDash([]);
+        }
         c.fillStyle="#4effd729";
         c.fillRect(x-range,-82,2*range,82);
         c.setLineDash([7,5]);
@@ -954,10 +1133,9 @@
       }
     }
     for(const u of units) {
-      if(u.returning || !Sim.visible(s,side,u))continue;
       const x=map(u.x);
       const b=u.id==="base";
-      if(Math.abs(x-pan)>viewport()/2+(b?450:90))continue;
+      if(b && (Math.abs(x-pan)>half+450 || !Sim.visible(s,side,u)))continue;
       const team=u.side^side;
       const height=heightOf(u);
       const bob=u.y?sin(t*2.1+u.uid)*3:0;
@@ -976,26 +1154,27 @@
       const age=burst?s.time-burst.time:1;
       const flash=burst?Math.max(0,1-age*17):
         u.cooldown>0&&!d?.automatic?Math.max(0,1-((d?.reload||.8)-u.cooldown)*7):0;
-      const aim=burst && turrets[u.id]?firingAngle(burst):undefined;
-      if(d?.flyby && !u.holding)engineTrail(x,y,team,u.id,t);
-      if(!team && u.destination!==undefined){
+      const barrelAngle=burst && turrets[u.id]?firingAngle(burst):undefined;
+      const pullingBack=u.retreating && (team || (u.destination!==undefined && map(u.destination)<x));
+      if(d?.flyby && !u.holding)engineTrail(x,y,pullingBack?1-team:team,u.id,t);
+      if(!team && u.destination!==undefined && !u.retreating){
         const dest=map(u.destination);
         c.setLineDash([6,6]);stroke(x,y-5,dest,y-5,"#93ffe8b0",1.9);c.setLineDash([]);
         stroke(dest,y-3,dest,y-26,color[0],2);
         c.fillStyle=color[0];c.beginPath();c.moveTo(dest,y-26);c.lineTo(dest+13,y-21);c.lineTo(dest,y-16);c.fill();
       }
       const goal=Sim.travelGoal(u);
-      const reverse=!u.y && !b && !turrets[u.id] && (burst ?
+      const reverse=pullingBack || !u.y && !b && !turrets[u.id] && (burst ?
         (burst.tx-u.x)*(u.side?-1:1)<0 : !team && goal!==undefined && map(goal)<x);
       if(reverse){c.save();c.translate(x*2,0);c.scale(-1,1);}
       if(!b && !d.speed){
         c.save();
         c.translate(x,y);
         const active=u.uid===selected;
-        Art.draw(c,u.id,team,d.width+(active?4:1.6),t+u.uid*.52,false,0,true,active?color[0]:"#325268",aim);
+        Art.draw(c,u.id,team,d.width+(active?4:1.6),t+u.uid*.52,false,0,true,active?color[0]:"#325268",barrelAngle);
         c.restore();
       }
-      drawAt(x,y,u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),aim);
+      drawAt(x,y,u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),barrelAngle,burst?.barrel);
       if(reverse)c.restore();
       if(!b)markers(u,x,y,height,team,s,t,u.uid===selected || picked?.includes(u.uid));
       if(u.burnUntil>s.time) {
@@ -1016,10 +1195,16 @@
         c.fillStyle=color[team];
         c.fillRect(x-15,cy+1,30*u.hp/u.maxHp,3);
       }
-      if(!b && !team && (repair || repairing || u.repairUntil>s.time)) {
-        repairMarker(s,u,x,y,height,repair,repairing?.has(u.uid)?active:null);
+      if(!b && (aim || !team && (repairing || u.repairUntil>s.time))) {
+        aimMarker(s,u,x,y,height,aim,!team && repairing?.has(u.uid)?active:null,team);
       }
-      if(!team && (u.holding || u.counterUid)) {
+      if(!team && u.retreating) {
+        const cy=y-height-16-(u.hp<u.maxHp?6:0);
+        for(const j of [-5,2]) {
+          stroke(x+j+4,cy-4,x+j,cy,"#9ddaff",2);
+          stroke(x+j+4,cy+4,x+j,cy,"#9ddaff",2);
+        }
+      } else if(!team && (u.holding || u.counterUid)) {
         const cy=y-height-17-(u.hp<u.maxHp?6:0)+2*sin(t*3);
         if(u.counterUid){
           disk(c,x,cy,7.5,"#301905");
@@ -1042,7 +1227,7 @@
     }
     construction(s,side,plan);
     reinforcements(s,side,t,preview);
-    if(repair)repairBounds(s,side,repair);
+    if(aim)aimBounds(s,side,aim);
     for(const team of s.teams) {
       if(team.strike)strikePass(team.strike,s.time-team.strike.start,team.side^side);
     }

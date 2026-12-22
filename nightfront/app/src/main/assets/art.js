@@ -1410,6 +1410,38 @@
     shape(c, 'M-4 11Q-3.5 8 .7 7L1.3 4H5L4.5 8 6 10 6 15 4.5 16.5 5.2 19.7 3.6 21 3 22H-3.5L-4 20 -5.6 20 -5.5 17 -4 17Z');
   }
 
+  function sapper(c, color, time, move) {
+    operator(c, 14, 36, time, move, 15);
+    // A low visor, a pair of charges on the pack, and a live hand switch.
+    shape(c, 'M-3 5Q-3 .1 2 .1Q6 0 7 3L9 5H6L5 8H1L-1 6H-4Z');
+    shape(c, 'M-12 7L-6 5 -4 8 -5 19 -12 19Z M-7 4H-4V17H-7Z');
+    stroke(c, 1, -11, 7, -9, 3, -7, 4);
+    const swing = move ? sin(time * 15) * 3.5 : 0;
+    stroke(c, 2.9, 0, 10, -6 - swing, 14, -7 - swing, 17);
+    stroke(c, 2.8, 4, 10, 7 + swing, 14, 11 + swing, 10);
+    c.fillRect(9 + swing, 6, 3, 5);
+    stripe(c, color, 2, 3.1, 4, 1.5);
+    stripe(c, color, -11, 9, 5, 1.6);
+    light(c, color && '#ffae4f', 10.5 + swing, 6, 1.25, .7 + .28 * sin(time * 19));
+  }
+
+  function ram(c, color, time, move) {
+    // Sloped impact nose and arched armoured payload over a short chassis.
+    tracks(c, 3, 24, 48, 5, move ? time * 14 : 0);
+    shape(c, 'M2 23L7 17H40L50 21 57 26 47 29H1Z M9 17V11Q12 4 22 4H28Q36 5 41 17Z');
+    shape(c, 'M40 12L57 19 60 31H54L47 21H38Z M1 11H5V23H1Z M23 1H27V6H23Z');
+    stroke(c, 1.6, 4, 15, 0, 4);
+    stripe(c, color, 7, 21, 9, 2.5);
+    stripe(c, color, 36, 21, 7, 2.5);
+    if (color) {
+      c.save();
+      c.fillStyle = '#ffac4a';
+      shape(c, 'M15 17L19 10H23L19 17ZM23 17L27 10H31L27 17ZM31 17L34 12L37 17Z');
+      c.restore();
+    }
+    light(c, color && '#ffc05d', 25, 2, 1.9, .7 + .28 * sin(time * 18));
+  }
+
   function mortarCrew(c, color, time, move, flash) {
     const tube = 'M0 -2.6H6V-2H17V-2.8H20V-2H28V-2.7H31V2.7H28V2H20V2.8H17V2H6V2.6H0Z';
     const helmet = 'M-4 4Q-4 -.6 .5 0Q4 .1 4.6 3L6 4H4L4.4 5.5 3.5 5.7 3.2 7.4H0L-2 5Z';
@@ -1597,7 +1629,7 @@
     prismLens(c, color, time, flash);
   }
 
-  function apocalypse(c, color, time, move, flash) {
+  function apocalypse(c, color, time, move, flash, detailed, aim, barrel = 0) {
     // Tandem glacis plates, three track bogies and twin recoiling breeches.
     for (const x of [2, 28, 54]) tracks(c, x, 44, 24, 2, move ? time * 8 : 0);
     shape(c, 'M0 28H15V24H55V28H66L73 31 82 32 85 39 79 45H3Z M5 25H12V29H5Z M7 20L14 13H23V10H43L56 16 60 23 54 32H11Z');
@@ -1608,9 +1640,10 @@
     machineGun(c, 35, 6);
     for (const side of [-1, 1]) {
       c.save();
-      c.translate(53 - flash * (side === 1 ? 4 : 6), 24 + side * 3);
+      const recoil = side === (barrel ? 1 : -1) ? flash : 0;
+      c.translate(53 - recoil * 6, 24 + side * 3);
       shape(c, 'M0 -4H14V-2.1H22V-1.5H34V-2.4H44V2.4H34V1.5H22V2.1H14V4H0Z M36 -1H38V1H36Z M40 -1H42V1H40Z', 'evenodd');
-      muzzle(c, flash, 44, 0, 22);
+      muzzle(c, recoil, 44, 0, 22);
       c.restore();
     }
     shape(c, 'M76 41L87 31H91L87 44 90 51 78 48Z');
@@ -1802,7 +1835,7 @@
     hunter: [46, 37, hunter], prismTank: [79, 51, prismTank], apocalypse: [100, 56, apocalypse],
     prism: [64, 78, prism], antitank: [68, 38, antitank], acid: [64, 61, acid],
     jammer: [64, 75, jammer], harpoon: [64, 62, harpoon], battery: [68, 63, battery],
-    mortarCrew: [46, 36, mortarCrew],
+    mortarCrew: [46, 36, mortarCrew], sapper: [30, 36, sapper], ram: [60, 36, ram],
     base: [172, 152, base],
     strike: [112, 32, strike],
   };
@@ -1814,7 +1847,7 @@
   }
 
   function draw(c, id, side, size = widths[id], phase = 0, move = false, flash = 0,
-                silhouette = false, ink = '#03060d', aim = undefined) {
+                silhouette = false, ink = '#03060d', aim = undefined, barrel = 0) {
     const [w, h, render] = models[id];
     // A plain silhouette can also be an animated rim behind another model.
     const color = silhouette ? null : side === 0 ? '#52f5d0' : '#ff6a58';
@@ -1826,7 +1859,7 @@
     c.lineJoin = 'miter';
     if (render === soldier) soldier(c, id, color, phase, move, flash, size >= 112);
     else render(c, color, phase, move, flash, size >= 112,
-      Number.isFinite(aim) ? aim : undefined);
+      Number.isFinite(aim) ? aim : undefined, barrel);
     c.restore();
   }
 

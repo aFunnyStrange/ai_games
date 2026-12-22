@@ -7,11 +7,42 @@ const { create, step, catalog, visible, playerView, WIDTH } = globalThis.Sim;
 const tick = 1 / 30;
 
 function battlefield() {
-  const s = create({ ai: false, seed: 83 });
+  const s = create({ sandbox: true, ai: false, seed: 83 });
   s.units = [];
   for (const hq of s.teams) hq.cooldown = 999;
   return s;
 }
+
+test("combat charges the attacker twice as fast as the defender for actual HP lost, in either direction",()=>{
+  for (const side of [0,1]) for (const rounds of [1,40]) {
+    const s=battlefield(), own=s.teams[side], other=s.teams[1-side];
+    const victim=place(s,"wall",1-side,5600);
+    victim.hp=victim.maxHp=5000;
+    const hit=(power,n=1)=>{
+      for(let i=0;i<n;i++) s.shots.push({id:"rifle",side,uid:victim.uid,x:victim.x,y:20,power,air:false,due:(s.tick+1)/30});
+      step(s,tick);
+    };
+    victim.shieldHp=300;victim.shieldUntil=10;
+    hit(300);
+    assert.deepEqual([own.energy,other.energy],[0,0]);
+    hit(200/rounds,rounds);
+    assert.deepEqual([own.energy,other.energy],[2,1]);
+    hit(1100);
+    assert.deepEqual([own.energy,other.energy],[4,2]);
+    step(s,1);
+    hit(99);
+    assert.deepEqual([own.energy,other.energy],[5,3]);
+    hit(1);
+    assert.deepEqual([own.energy,other.energy],[6,3]);
+    victim.hp=99;
+    hit(900);
+    assert.equal(own.energy,10); // only the elimination bonus
+    assert.equal(other.energy,3);
+    const report=Sim.report(s);
+    assert.equal(report.teams[side].dealtEnergy,5);
+    assert.equal(report.teams[1-side].hurtEnergy,2);
+  }
+});
 
 // Set up stationary targets, then use the simulator's own aiming, flight and impact logic.
 function place(s, id, side, x) {
@@ -45,6 +76,64 @@ function impacts(s, shot) {
   }
   assert.fail("No impact for " + shot.id);
 }
+
+test("mobile flak tracks fast aircraft at full power within the usual pass", () => {
+  for (const id of ["fighter","bomber"]) for (const side of [0,1]) {
+    const s=battlefield();
+    const car=place(s,"flak",side,5700);
+    const jet=place(s,id,1-side,5700+(side?-170:170));
+    jet.holding=false;
+    const shot=fire(s,car);
+    assert.ok(jet.passEnd);
+    impacts(s,shot);
+    assert.equal(jet.maxHp-jet.hp,8);
+  }
+});
+
+test("only the preset tower overtime bonus fades, with original firepower intact", () => {
+  function damage(second,preset) {
+    const s=battlefield();
+    s.time=second;
+    s.tick=second*30;
+    const gun=place(s,"tower",0,5700);
+    const airplane=place(s,"fortress",1,5850);
+    if(preset) gun.line=3;
+    gun.power=1.96;
+    const shot=fire(s,gun);
+    assert.equal(!!s.shots[0].fixedTower,preset);
+    impacts(s,shot);
+    return airplane.maxHp-airplane.hp;
+  }
+  assert.equal(damage(959,true),damage(959,false));
+  assert.equal(damage(1080,false),damage(959,false));
+  assert.ok(damage(1020,true)<damage(959,true));
+  assert.ok(damage(1020,true)>damage(1080,true));
+  assert.equal(damage(1080,true),damage(0,true));
+});
+
+test("review credits lethal damage, individual squad losses, stacked industry and burning to their source",()=>{
+  const s=battlefield();
+  const a=place(s,"rifle",1,5700);
+  a.hp=1;
+  a.burnSource="pyro";
+  a.burnUntil=1;
+  const b=place(s,"mine",1,6500);
+  Object.assign(b,{slot:WIDTH-b.x,stacks:4,level:2,hp:2,maxHp:catalog.mine.hp*4});
+  s.shots.push({id:"tank",side:0,uid:b.uid,x:b.x,y:10,air:false,power:100,due:tick});
+  step(s,.5);
+  const data=Sim.report(s);
+  const [us,enemy]=data.teams;
+  assert.deepEqual(us.killsByUnit,{tank:1,pyro:1});
+  assert.deepEqual(us.byUnit,{tank:2,pyro:1});
+  assert.equal(us.dealtValueByUnit.pyro,catalog.rifle.cost/catalog.rifle.squad);
+  assert.equal(us.dealtValueByUnit.tank,catalog.mine.cost*4);
+  assert.equal(enemy.lostValueByUnit.mine,us.dealtValueByUnit.tank);
+  assert.deepEqual(enemy.lossesByUnit,{mine:1,rifle:1});
+  assert.deepEqual(us.kills,2);
+  assert.equal(Sim.playerView(s,1).report,undefined);
+  s.teams[0].stats.killsByUnit.tank++;
+  assert.equal(us.killsByUnit.tank,1);
+});
 
 test("automatic rounds label the actual target class, including elite units, aircraft and HQ", () => {
   for (const [id, surface] of [["prismTank", "armor"], ["pyro", "inf"], ["drone", "air"],
@@ -97,16 +186,76 @@ test("projectiles reaching a removed target or returning aircraft omit surface",
   }
 });
 
-test("a penetrating round labels each original contact without adding a second explosion", () => {
-  const s = battlefield();
-  const gun = place(s, "rail", 0, 1000);
-  const targets = ["tank", "heavy", "wall"].map((id, i) => place(s, id, 1, 1070 + i * 70));
-  const aircraft = place(s, "heli", 1, 1140);
-  const hits = impacts(s, fire(s, gun));
-  assert.deepEqual(hits.map(e => e.uid), targets.map(u => u.uid));
-  assert.deepEqual(hits.map(e => e.surface), ["armor", "inf", "build"]);
-  assert.ok(targets.every(u => u.hp < u.maxHp));
-  assert.equal(aircraft.hp, aircraft.maxHp);
+test("rail penetration follows distance on either side, labels each contact and ends after three points", () => {
+  for (const id of ["rail", "breaker"]) for (const side of [0, 1]) {
+    const s = battlefield(), d = catalog[id];
+    const x = distance => WIDTH / 2 + (side ? -distance : distance);
+    const gun = place(s, id, side, x(0));
+    // Deliberately scramble both creation order and distance from the muzzle.
+    const third = place(s, "wall", 1 - side, x(190));
+    const fourth = place(s, "scout", 1 - side, x(240));
+    const first = place(s, "cryo", 1 - side, x(70));
+    const aircraft = place(s, "heli", 1 - side, x(90));
+    const ally = place(s, "wall", side, x(110));
+    const second = place(s, "heavy", 1 - side, x(130));
+    const shot = fire(s, gun);
+    assert.equal(shot.tx, third.x, "the first frame terminates at the predicted last contact");
+    const hits = impacts(s, shot);
+    const targets = [first, second, third];
+    assert.deepEqual(hits.map(e => e.uid), targets.map(u => u.uid));
+    assert.deepEqual(hits.map(e => e.surface), ["armor", "inf", "build"]);
+    assert.deepEqual(targets.map(u => u.maxHp - u.hp), [
+      Math.round(d.damage * d.armor), Math.round(d.damage * .65 * d.inf), Math.round(d.damage * .35 * (d.build || 1))
+    ]);
+    assert.equal(shot.tx, third.x);
+    for (const u of [fourth, aircraft, ally]) assert.equal(u.hp, u.maxHp);
+  }
+});
+
+test("rail rounds spend their remaining points on the last tank, leaving the next target untouched", () => {
+  for (const id of ["rail", "breaker"]) for (const [lead, factor] of [["scout", .65], ["tank", .35]]) {
+    const s = battlefield(), d = catalog[id];
+    const gun = place(s, id, 0, 1000);
+    const rear = place(s, "wall", 1, 1240);
+    const tank = place(s, "apocalypse", 1, 1160);
+    const front = place(s, lead, 1, 1080);
+    const shot = fire(s, gun);
+    assert.deepEqual(impacts(s, shot).map(e => e.uid), [front.uid, tank.uid]);
+    assert.equal(tank.maxHp - tank.hp, Math.round(d.damage * factor * d.armor));
+    assert.equal(rear.hp, rear.maxHp);
+    assert.equal(shot.tx, tank.x);
+  }
+});
+
+test("rail rounds cannot initiate fire on aircraft, and unused penetration leaves the full tracer", () => {
+  for (const id of ["rail", "breaker"]) {
+    const s = battlefield();
+    const gun = place(s, id, 0, 1000);
+    const air = place(s, "heli", 1, 1080);
+    gun.cooldown = 0;
+    gun.guard = false;
+    step(s, tick);
+    assert.ok(!s.events.some(e => e.type === "shot" && e.uid === gun.uid));
+    const tank = place(s, "tank", 1, 1150);
+    const shot = fire(s, gun);
+    assert.deepEqual(impacts(s, shot).map(e => e.uid), [tank.uid]);
+    assert.equal(air.hp, air.maxHp);
+    assert.equal(shot.tx, gun.x + catalog[id].range);
+  }
+});
+
+test("flame cones keep full damage past the rail penetration limit and still spare aircraft", () => {
+  for (const id of ["flame", "inferno", "pyro"]) {
+    const s = battlefield(), d = catalog[id];
+    const gun = place(s, id, 0, 1000);
+    const walls = [60, 80, 100, 120, 135].map(distance => place(s, "wall", 1, 1000 + distance));
+    const aircraft = place(s, "heli", 1, 1090);
+    const shot = fire(s, gun);
+    assert.equal(impacts(s, shot).length, walls.length);
+    for (const wall of walls) assert.equal(wall.maxHp - wall.hp, Math.round(d.damage * (d.build || 1)));
+    assert.equal(shot.tx, gun.x + d.range);
+    assert.equal(aircraft.hp, aircraft.maxHp);
+  }
 });
 
 test("the nearest hull under the blast center wins, even when the original target moved", () => {

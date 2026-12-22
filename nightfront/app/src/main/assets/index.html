@@ -11,7 +11,6 @@
   <canvas id="view" aria-hidden="true"></canvas>
   <main id="home">
     <div class="tools">
-      <button class="tool" data-action="guide" data-icon="book" aria-label="作战手册"></button>
       <button class="tool sound" data-action="sound" aria-label="音效"></button>
     </div>
     <section id="brand">
@@ -20,6 +19,11 @@
       <div class="modes">
         <button class="action gold" data-action="solo"><span data-icon="battle"></span>人机对战</button>
         <button class="action" data-action="lan"><span data-icon="wifi"></span>局域网对战</button>
+      </div>
+      <div class="library">
+        <button data-action="guide"><span data-icon="book"></span>作战手册</button>
+        <button data-action="compare"><span data-icon="compare"></span>兵种对比</button>
+        <button data-action="review"><span data-icon="report"></span>战后复盘</button>
       </div>
     </section>
   </main>
@@ -34,7 +38,7 @@
     </header>
     <div id="ready">
       <div id="difficulties" role="group" aria-label="人机难度"></div>
-      <div class="hint"><span id="difficultyHint" aria-live="polite"></span><small>横滑移动镜头 · 拖建筑卡选址</small></div>
+      <div class="hint"><span id="difficultyHint" aria-live="polite"></span><small>横滑移动镜头 · 矿场工厂点建 · 防御工事拖放</small></div>
     </div>
     <div id="placement" hidden>
       <span></span>
@@ -44,9 +48,26 @@
     <button id="strike" data-action="skills" aria-label="战术技能">
       <span data-icon="bolt"></span>技能<b>0</b><i></i>
     </button>
+    <button id="compareEconomy" data-action="compareEconomy" aria-pressed="false" aria-label="经济对比"><span data-icon="report"></span>经济</button>
+    <aside id="balances" hidden>
+      <small></small><small>库存</small><small>每秒</small><small>产速</small><small>累计</small>
+      <b>我</b><span id="ownGold"></span><span id="ownIncome"></span><span id="ownRate"></span><span id="ownEarned"></span>
+      <b>敌</b><span id="foeGold"></span><span id="foeIncome"></span><span id="foeRate"></span><span id="foeEarned"></span>
+    </aside>
+    <button id="navigate" data-action="navigate" aria-expanded="false"><span data-icon="locate"></span>战区</button>
+    <div id="sectors" hidden>
+      <button data-sector="home">我方基地</button><button data-sector="3">三线</button>
+      <button data-sector="2">二线</button><button data-sector="1">一线</button>
+      <button data-sector="front">交火区</button><button data-sector="middle">中部</button>
+      <button data-sector="-1">敌一线</button><button data-sector="-2">敌二线</button>
+      <button data-sector="-3">敌三线</button><button data-sector="enemy">敌方基地</button>
+    </div>
     <div id="buffs" hidden></div>
     <div id="repairAim" hidden></div>
     <button id="supply" data-action="supply" hidden><span data-icon="crate"></span><b></b></button>
+    <button id="scouting" data-action="scouting" hidden><span data-icon="locate"></span><b></b>
+      <span id="routeDepth" class="meter"></span><span id="routeStay" class="meter"></span>
+    </button>
     <div id="squad" hidden>
       <span></span><button data-action="go" id="go">移动</button>
       <button data-action="advance" id="advance" class="gold">进攻</button>
@@ -75,14 +96,27 @@
         <div id="cards"></div>
       </section>
       <section id="skills" hidden>
-        <div><strong>战术支援</strong><small>共享能量 · 首次出击 +7　击毁 +4　每秒 +1</small>
+        <div><strong>战术支援</strong><small>造成 100 伤害 +1　承受 200 伤害 +1　每秒 +1</small>
           <button data-action="skills" data-icon="close" aria-label="关闭技能面板"></button></div>
         <div id="spells"></div>
       </section>
       <section id="orders">
-        <div id="reserve">守备 <b>3</b></div>
-        <button data-action="select" id="select" aria-pressed="false"><span data-icon="select"></span><span id="selectLabel">选择</span></button>
-        <button data-action="attack" id="attack" class="gold"><span data-icon="charge"></span>全军出击</button>
+        <button data-action="retreat" id="retreat">
+          <span class="orderLabel"><span data-icon="retreat"></span>全军撤退</span>
+          <span class="orderCount" id="retreatLine">回到一线</span>
+        </button>
+        <button data-action="charge" id="charge" disabled>
+          <span class="orderLabel"><span data-icon="blast"></span>自爆冲锋</span>
+          <span class="orderCount"><span id="chargeState">待命</span><b id="chargeCount">0</b></span>
+        </button>
+        <button data-action="select" id="select" aria-pressed="false">
+          <span class="orderLabel"><span data-icon="select"></span><span id="selectLabel">选择</span></span>
+          <span class="orderCount">兵力<strong id="armyCount"></strong></span>
+        </button>
+        <button data-action="attack" id="attack" class="gold">
+          <span class="orderLabel"><span data-icon="charge"></span>全军出击</span>
+          <span class="orderCount" id="reserve">守备<b>0</b></span>
+        </button>
       </section>
     </footer>
     <div id="info" hidden></div>
@@ -101,6 +135,7 @@
   <script src="scenery.js"></script>
   <script src="renderer.js"></script>
   <script src="audio.js"></script>
+  <script src="review.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

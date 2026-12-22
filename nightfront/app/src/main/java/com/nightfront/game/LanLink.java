@@ -30,10 +30,10 @@ public final class LanLink implements AutoCloseable {
     }
 
     private static final int PORT = 38261;
-    private static final int HELLO = 0x4E460003; // NF, wire version 3 includes captured ground
+    private static final int HELLO = 0x4E460007; // NF, independent scouting time and advance
     private static final int CONNECT_MS = 4500;
     private static final int READ_MS = 9000;
-    private static final int MAX_FRAME = 512 * 1024;
+    private static final int MAX_FRAME = 1024 * 1024;
     private final Listener listener;
     private Session current;
 

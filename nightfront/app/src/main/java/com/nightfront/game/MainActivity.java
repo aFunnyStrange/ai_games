@@ -65,6 +65,9 @@ public final class MainActivity extends Activity {
             @Override public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                     Log.e("Nightfront", msg.sourceId() + ":" + msg.lineNumber() + " " + msg.message());
+                } else if (msg.message().startsWith("[NF] ") &&
+                        (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    Log.i("Nightfront", msg.message());
                 }
                 return true;
             }

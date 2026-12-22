@@ -3,8 +3,10 @@ const assert = require("node:assert/strict");
 
 require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
-const { create, step, catalog, command, reason, buyCooldown, targetClass, spacing, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
+const { create, step, catalog, command, reason, buyCooldown, targetClass, spacing, strikeZone, strikeReason, WIDTH, BUILD_MIN,
   armyCount, unitKey, sight, updateVision, visible, productionRate, MAX_QUEUE, MAX_ARMY, OVERTIME } = globalThis.Sim;
+// The isolated firing range has a single 890-wide strip without a garrison.
+const BUILD_MAX = 890;
 
 const buy = (s, id, side = 0) => command(s, side, { type: "buy", id });
 const place = (s, id, position, side = 0) => command(s, side, { type: "buy", id, position });
@@ -22,19 +24,19 @@ function keepOnePerOrder(s) {
   });
 }
 
-test("all 60 cards have distinct ids, real counters and produce the advertised units", () => {
+test("all 62 cards have distinct ids, real counters and produce the advertised units", () => {
   const cards = Object.values(catalog);
-  assert.equal(cards.length, 60);
+  assert.equal(cards.length, 62);
   assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar"]);
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
   for (const group of ["inf", "armor", "air", "build", "turret", "special", "vehicle", "fleet", "elite", "frontier"]) {
-    const expected = group === "inf" ? 7 : group === "build" ? 5 : 6;
+    const expected = group === "inf" ? 8 : group === "armor" ? 7 : group === "build" ? 5 : 6;
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {
-    const s = create({ ai: false });
+    const s = create({ sandbox: true, ai: false });
     s.teams[0].gold = 1000;
     assert.ok(card.name && card.desc && card.cost > 0 && card.hp > 0 && card.cooldown > 0);
     for (const name of card.counter.split("、")) assert.ok(cards.some(c => c.name === name));
@@ -55,7 +57,7 @@ test("all 60 cards have distinct ids, real counters and produce the advertised u
 });
 
 test("invalid requests and insufficient funds leave authoritative state untouched", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.equal(buy(s, "airship"), "");
   const before = JSON.stringify(s);
   assert.ok(buy(s, "tank"));
@@ -69,7 +71,7 @@ test("invalid requests and insufficient funds leave authoritative state untouche
 });
 
 test("order cooldowns are per card and per side, start on payment, and survive snapshots", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.ok(buy(s, "apocalypse"));
   assert.equal(buyCooldown(s, 0, "apocalypse"), 0);
   assert.equal(catalog.apocalypse.cooldown, 30);
@@ -101,7 +103,7 @@ test("order cooldowns are per card and per side, start on payment, and survive s
 });
 
 test("selling does not erase construction cooldown and invalid placement does not start it", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.ok(place(s, "prism", 0));
   assert.equal(buyCooldown(s, 0, "prism"), 0);
   assert.equal(place(s, "prism", BUILD_MAX), "");
@@ -113,7 +115,7 @@ test("selling does not erase construction cooldown and invalid placement does no
 });
 
 test("a fifth defense can be built once queue space opens, without affecting the army cap", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   s.teams[0].gold = 10000;
   for (const id of ["mine", "factory", "tower", "sam", "wall", "laser"]) assert.equal(buy(s, id), "");
   assert.equal(s.teams[0].queue.length, MAX_QUEUE);
@@ -138,7 +140,7 @@ test("a fifth defense can be built once queue space opens, without affecting the
 });
 
 test("identical towers can fill the whole build strip until no legal footprint remains", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const side = 1;
   s.teams[side].gold = 5000;
   const gap = spacing("tower", "tower");
@@ -164,9 +166,9 @@ test("identical towers can fill the whole build strip until no legal footprint r
 });
 
 test("local building limits include both edges and reject malformed positions without charging", () => {
-  const s = create({ ai: false });
-  assert.deepEqual([WIDTH, BUILD_MIN, BUILD_MAX], [2700, 230, 890]);
-  assert.deepEqual(s.teams.map(t => t.x), [95, 2605]);
+  const s = create({ sandbox: true, ai: false });
+  assert.deepEqual([WIDTH, BUILD_MIN, BUILD_MAX], [13520, 230, 890]);
+  assert.deepEqual(s.teams.map(t => t.x), [95, WIDTH - 95]);
   for (const side of [0, 1]) {
     const before = JSON.stringify(s);
     for (const pos of [229.9, 890.01, -100, NaN, Infinity, "400", null, {}, [450]]) {
@@ -180,13 +182,13 @@ test("local building limits include both edges and reject malformed positions wi
     assert.deepEqual(s.teams[side].queue.map(q => q.position), [BUILD_MIN, BUILD_MAX]);
   }
   step(s, 8);
-  assert.deepEqual(s.units.filter(u => u.id === "mine").map(u => u.x), [230, 2470]);
-  assert.deepEqual(s.units.filter(u => u.id === "factory").map(u => u.x), [890, 1810]);
+  assert.deepEqual(s.units.filter(u => u.id === "mine").map(u => u.x), [230, WIDTH-230]);
+  assert.deepEqual(s.units.filter(u => u.id === "factory").map(u => u.x), [890, WIDTH-890]);
   assert.ok(s.teams.every(t => t.income === 26));
 });
 
 test("completed structures and queued orders reserve identical width-based spacing", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const x = 635.75;
   const gap = spacing("tower", "rail");
   assert.equal(gap, spacing("rail", "tower"));
@@ -212,7 +214,7 @@ test("completed structures and queued orders reserve identical width-based spaci
 });
 
 test("placement survives a snapshot, later construction, a sale and replacement", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   s.teams[1].gold = 5000;
   const plan = [["wall", 352], ["mine", 791], ["radar", 638.5], ["factory", 890],
     ["frost", 521], ["flame", 230]];
@@ -233,7 +235,7 @@ test("placement survives a snapshot, later construction, a sale and replacement"
 });
 
 test("reserves walk clear of nearby construction but stay put for a distant site", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   for (const side of [0, 1]) assert.equal(place(s, "wall", BUILD_MAX, side), "");
   const army = s.units.slice();
   const starts = army.map(u => u.x);
@@ -258,7 +260,7 @@ test("reserves walk clear of nearby construction but stay put for a distant site
 });
 
 test("mine income and factory speed track the presence of the buildings", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const team = s.teams[0];
   assert.equal(buy(s, "mine"), "");
   assert.equal(buy(s, "factory"), "");
@@ -279,7 +281,7 @@ test("mine income and factory speed track the presence of the buildings", () => 
 });
 
 test("repeated economic orders reserve sites but add income only on completion, one building at a time", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const team = s.teams[1];
   team.gold = 5000;
   // Keep both initial buildings in the queue beyond their purchase cooldowns.
@@ -323,7 +325,7 @@ test("repeated economic orders reserve sites but add income only on completion, 
 });
 
 test("a second factory still requires its full price after cooldown", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.equal(place(s, "factory", 230), "");
   assert.equal(place(s, "tower", 650), "");
   assert.equal(buy(s, "smg"), "");
@@ -341,13 +343,13 @@ test("a second factory still requires its full price after cooldown", () => {
 });
 
 test("each finished factory adds production speed and a sale or loss slows work already in progress", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const team = s.teams[0];
   team.gold = 5000;
   const checkSpeed = count => {
     const order = team.queue[0];
     const left = order.left;
-    const rate = 1 + count * .35 / .65;
+    const rate = 1 + Math.min(count,2)*.35/.65 + Math.max(0,count-2)*.26;
     assert.ok(Math.abs(productionRate(s, 0) - rate) < 1e-8);
     assert.equal(productionRate(s, 1), 1);
     step(s, .5);
@@ -357,7 +359,7 @@ test("each finished factory adds production speed and a sale or loss slows work 
     assert.equal(place(s, "factory", 230 + n * 100), "");
     checkSpeed(n);
     step(s, catalog.factory.cooldown - .5);
-    assert.equal(team.income, 12 + 4 * (n + 1));
+    assert.equal(team.income, 12 + 4 * (n + 1) - (n === 2 ? 1 : 0));
   }
   const factories = s.units.filter(u => u.id === "factory");
   assert.equal(factories.length, 3);
@@ -378,7 +380,7 @@ test("each finished factory adds production speed and a sale or loss slows work 
 });
 
 test("only mustered troops attack, later reinforcements take defensive posts until ordered out", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const initial = s.units[0];
   const starts = s.units.map(u => u.x);
   step(s, 2);
@@ -402,7 +404,7 @@ test("only mustered troops attack, later reinforcements take defensive posts unt
 });
 
 test("medic restores injured infantry and destroyed APC deploys two active rifles", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.equal(buy(s, "medic"), "");
   assert.equal(buy(s, "apc"), "");
   step(s, 6);
@@ -424,7 +426,7 @@ test("medic restores injured infantry and destroyed APC deploys two active rifle
 });
 
 test("SAM only engages air, ground armor cannot fire back and projectiles take time", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   s.units = [];
   assert.equal(buy(s, "sam"), "");
   assert.equal(buy(s, "tank", 1), "");
@@ -461,7 +463,7 @@ test("a mid-battle snapshot replays identically with different client frame rate
 });
 
 test("two player orders use independent budgets and both fronts advance toward the center", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   assert.equal(buy(s, "mine", 1), "");
   assert.equal(s.teams[0].gold, 500);
   assert.equal(s.teams[1].gold, 500 - catalog.mine.cost);
@@ -481,7 +483,7 @@ test("two player orders use independent budgets and both fronts advance toward t
 
 // Use the real queue, then position the two formations inside the firing range.
 function skirmish(friendly, hostile) {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   s.units = [];
   for (const side of [0, 1]) {
     s.teams[side].gold = 10000;
@@ -513,7 +515,7 @@ function skirmish(friendly, hostile) {
 }
 
 test("sales refund owned defenses and economic buildings once and free their exact sites", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   for (const side of [0, 1]) {
     s.teams[side].gold = 2000;
     for (const id of ["mine", "factory", "wall", "flame", "radar", "rail"]) assert.equal(buy(s, id, side), "");
@@ -566,7 +568,7 @@ test("two completed radars grant a single damage bonus against special armor", (
 
 test("radars contribute sight from their own sites and losing one leaves the other's coverage", () => {
   for (const side of [0, 1]) {
-    const s = create({ ai: false });
+    const s = create({ sandbox: true, ai: false });
     s.units = [];
     const team = s.teams[side];
     const edge = () => team.sightBands.at(-1).right;
@@ -621,15 +623,19 @@ test("mental interference suspends fire without blocking a move, while pulse tow
 
 test("prism beams fork simultaneously from the impact and cannot recursively split", () => {
   for (const id of ["prism", "prismTank"]) {
-    const { s, foes } = skirmish([id], ["heavy", "heavy", "heavy", "heavy"]);
+    const { s, foes } = skirmish([id], Array(6).fill("heavy"));
     step(s, .8);
     const shots = s.events.filter(e => e.type === "shot" && e.id === id);
-    assert.equal(shots.length, 3);
-    assert.equal(shots[1].time, shots[2].time);
-    assert.equal(shots[1].x, shots[0].tx);
+    assert.equal(shots.length, 5);
+    assert.ok(shots.slice(1).every(shot => shot.time === shots[1].time && shot.x === shots[0].tx));
     assert.ok(foes[0].hp < foes[1].hp && foes[1].hp < foes[1].maxHp);
     assert.equal(foes[1].hp, foes[2].hp);
-    assert.equal(foes[3].hp, foes[3].maxHp);
+    assert.ok(foes[3].hp > foes[2].hp && foes[3].hp < foes[3].maxHp);
+    assert.equal(foes[3].hp, foes[4].hp);
+    assert.equal(foes[5].hp, foes[5].maxHp);
+    const armor = skirmish([id], Array(5).fill("tank"));
+    step(armor.s, .8);
+    assert.equal(armor.foes.filter(u => u.hp < u.maxHp).length, 3);
   }
 });
 
@@ -686,12 +692,14 @@ test("electric arcs jump to at most three distinct enemies with falloff", () => 
   }
 });
 
-test("rail weapons pierce armored columns but spare airborne targets", () => {
-  for (const id of ["rail", "breaker"]) {
-    const { s, foes } = skirmish([id], ["tank", "cryo", "drone"]);
+test("rail weapons spend two penetration points on each main, heavy or Apocalypse tank", () => {
+  for (const id of ["rail", "breaker"]) for (const tank of ["tank", "behemoth", "apocalypse"]) {
+    const { s, foes } = skirmish([id], [tank, "drone", "cryo", "flak"]);
     step(s, .25);
-    for (const u of foes.slice(0, 2)) assert.equal(u.maxHp - u.hp, Math.round(catalog[id].damage * catalog[id].armor));
-    assert.equal(foes[2].hp, foes[2].maxHp);
+    const d = catalog[id];
+    assert.deepEqual(foes.map(u => u.maxHp - u.hp), [
+      Math.round(d.damage * d.armor), 0, Math.round(d.damage * .35 * d.armor), 0
+    ], id + " vs " + tank);
   }
 });
 
@@ -752,7 +760,7 @@ test("artillery and rockets bombard arrays of buildings, flak is restricted to a
 
 test("a mortar acquires distant targets only after its radar finishes and loses them on sale", () => {
   for (const side of [0, 1]) {
-    const s = create({ ai: false });
+    const s = create({ sandbox: true, ai: false });
     s.units = [];
     assert.equal(place(s, "mortar", 800, side), "");
     assert.equal(buy(s, "tank", 1 - side), "");
@@ -806,7 +814,7 @@ test("automatic weapons produce separate high-rate projectiles instead of single
 
 test("both bomber directions release six inertial bombs per pass, then leave and re-enter", () => {
   for (const side of [0, 1]) {
-    const s = create({ ai: false });
+    const s = create({ sandbox: true, ai: false });
     s.units = [];
     assert.equal(buy(s, "bomber", side), "");
     step(s, 6);
@@ -815,7 +823,7 @@ test("both bomber directions release six inertial bombs per pass, then leave and
     assert.ok(jet.holding && !jet.moving);
     assert.equal(attack(s, side), "");
     const bombs = [];
-    for (let i = 0; i < 240 && !jet.returning; i++) {
+    for (let i = 0; i < Math.ceil(WIDTH / catalog.bomber.speed * 30) && !jet.returning; i++) {
       const start = jet.x;
       step(s, 1 / 30);
       if (!jet.returning) {
@@ -842,7 +850,7 @@ test("both bomber directions release six inertial bombs per pass, then leave and
     step(s, .7);
     assert.ok(!jet.returning && jet.moving);
     assert.ok((side ? WIDTH - jet.x : jet.x) < 110);
-    step(s, 7.5);
+    step(s, WIDTH / catalog.bomber.speed - .2);
     assert.equal(s.events.filter(e => e.type === "shot" && e.id === "bomber").length, 6);
   }
 });
@@ -866,7 +874,9 @@ test("passing fighters strafe aircraft while moving and do not attract missiles 
   const hp = own[0].hp;
   step(s, .5);
   assert.equal(own[0].hp, hp);
-  step(s, 3);
+  step(s, own[0].returnAt - s.time - 1/30);
+  assert.ok(own[0].returning);
+  step(s, 2/30);
   assert.ok(!own[0].returning && own[0].x < 300);
   assert.ok(Math.abs(missile.tx - missile.x) < 120);
 });
@@ -925,7 +935,7 @@ test("air fleet weapons specialize in hovering bombing, drones, chain lightning 
 });
 
 test("energy grows on elapsed seconds, first deployments and kills, never on rejected orders or sales", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   const [blue, red] = s.teams;
   assert.equal(blue.energy, 0);
   assert.equal(blue.strikeReadyAt, 0);
@@ -956,7 +966,7 @@ test("energy grows on elapsed seconds, first deployments and kills, never on rej
 });
 
 test("strike previews mirror across the map, ignore air sorties, and follow deployed ground first", () => {
-  const s = create({ ai: false });
+  const s = create({ sandbox: true, ai: false });
   s.units = [];
   for (const side of [0, 1]) {
     s.teams[side].gold = 3000;
@@ -974,7 +984,7 @@ test("strike previews mirror across the map, ignore air sorties, and follow depl
     assert.deepEqual(strikeZone(s, side), expected(85));
     front.x = side ? WIDTH - 210 : 210;
     assert.deepEqual(strikeZone(s, side), expected(0));
-    front.x = side ? WIDTH - 2400 : 2400;
+    front.x = side ? 300 : WIDTH - 300;
     assert.deepEqual(strikeZone(s, side), expected(WIDTH - 1040));
   }
 });
@@ -1035,10 +1045,10 @@ test("13-strip airstrike freezes the zone, sweeps in both directions and never h
 test("out-of-range ground, aircraft and enemy HQ cannot unlock a strike or consume resources", () => {
   const { s, own, foes } = skirmish(["tank", "drone"], ["tank", "heli"]);
   for (const u of [...s.units, ...s.teams]) u.cooldown = 500;
-  own[0].x = 2410;
+  own[0].x = WIDTH - 290;
   own[1].x = 1600;
   foes[0].x = 1600;
-  foes[1].x = 2480;
+  foes[1].x = WIDTH - 220;
   const team = s.teams[0];
   team.energy = 100;
   updateVision(s);
@@ -1049,7 +1059,7 @@ test("out-of-range ground, aircraft and enemy HQ cannot unlock a strike or consu
   assert.ok(strikeReason(s, 0));
   assert.equal(attempt(), strikeReason(s, 0));
   assert.equal(JSON.stringify(s), before);
-  foes[0].x = 2390;
+  foes[0].x = WIDTH - 310;
   updateVision(s);
   assert.equal(attempt(), "");
   step(s, 4);
@@ -1066,9 +1076,9 @@ test("out-of-range ground, aircraft and enemy HQ cannot unlock a strike or consu
 
 test("AI uses the same strike rules at standard and difficult levels, beginner holds fire", () => {
   for (const difficulty of [0, 1, 2]) {
-    const s = create({ difficulty, seed: 789 });
+    const s = create({ sandbox:true, difficulty, seed: 789 });
     for (const u of s.units) {
-      u.x += u.side ? -825 : 825;
+      u.x += (u.side ? -1 : 1) * (WIDTH / 2 - 525);
       u.cooldown = 500;
     }
     const ai = s.teams[1];
@@ -1096,7 +1106,7 @@ function assertScore(s, winner, hp) {
 }
 
 test("passive bases stay at full health beyond the former 3:49 draw", () => {
-  const s = create({ ai: false, seed: 42 });
+  const s = create({ sandbox: true, ai: false, seed: 42 });
   const full = s.teams.map(t => t.maxHp);
   step(s, 230);
   assert.equal(s.time, 230);
@@ -1106,7 +1116,7 @@ test("passive bases stay at full health beyond the former 3:49 draw", () => {
 
 test("an overtime second cannot decide a match between unequally damaged bases", () => {
   for (const hp of [[1, 26], [26, 1]]) {
-    const s = create({ ai: false, seed: 42 });
+    const s = create({ sandbox: true, ai: false, seed: 42 });
     step(s, OVERTIME);
     s.teams.forEach((team, side) => { team.hp = hp[side]; });
     step(s, 29 / 30);
@@ -1120,7 +1130,7 @@ test("an overtime second cannot decide a match between unequally damaged bases",
 // Each tank fires at the opposing HQ on the same tick. Change the firing
 // distance to vary actual time of flight without synthesizing projectiles.
 function duelAtBases(distances, reverse, winner) {
-  const s = create({ ai: false, seed: 42 });
+  const s = create({ sandbox: true, ai: false, seed: 42 });
   const hp = [11, 23];
   s.units = s.units.filter(u => u.id === "tank");
   for (const tank of s.units) {
@@ -1177,27 +1187,34 @@ test("only simultaneous lethal impacts on both bases produce a draw", () => {
 });
 
 test("complete match: all AI levels can capture an unattended base", () => {
-  for (const difficulty of [0, 1, 2]) {
+  for (const difficulty of Sim.difficulties.keys()) {
     const s = create({ difficulty, seed: 123 });
-    step(s, OVERTIME);
+    step(s, OVERTIME + 660);
     assert.equal(s.winner, 1);
+    assert.equal(s.teams[0].line, 4);
+    assert.equal(Sim.report(s).events.filter(e => e.text.startsWith("攻破")).length,3);
     assert.equal(s.teams[0].hp, 0);
     assert.ok(s.teams[1].kills >= 3);
   }
 });
 
 test("complete match: investment followed by mixed assault waves beats the beginner AI", () => {
-  const s = create({ difficulty: 0, seed: 123 });
-  for (const id of ["mine", "factory"]) assert.equal(buy(s, id), "");
-  const rotation = ["tank", "rocket", "heavy", "heli", "behemoth", "medic", "howitzer", "rifle"];
-  let next = 0;
-  for (let sec = 0; sec < OVERTIME && s.winner === null; sec++) {
-    if (sec % 3 === 1 && !buy(s, rotation[next % rotation.length])) next++;
-    if (sec % 20 === 7) attack(s);
+  const { player, plans } = require("./ai-benchmark.cjs");
+  const strategy = player(Sim, plans.industry);
+  const s = create({ difficulty: 0, seed: 0x9e3779b9 });
+  for (let sec = 0; sec < OVERTIME + 720 && s.winner === null; sec++) {
+    const order = strategy.decide(Sim.playerView(s, 0));
+    if (order) assert.equal(command(s,0,order),"");
     step(s, 1);
     assert.ok(s.teams.every(t => t.gold >= 0));
   }
   assert.equal(s.winner, 0);
   assert.equal(s.teams[1].hp, 0);
+  assert.equal(s.teams[1].line, 4);
+  assert.ok(strategy.stats.waves > 1);
+  const record=Sim.report(s);
+  assert.deepEqual(JSON.parse(JSON.stringify(Sim.playerView(s,1))).report,record);
+  assert.equal(record.history.at(-1).time,s.time);
+  assert.equal(record.teams[0].damage,Object.values(record.teams[0].byUnit).reduce((sum,n)=>sum+n,0));
   assert.ok(s.events.some(e => e.type === "death" && e.id === "base"));
 });

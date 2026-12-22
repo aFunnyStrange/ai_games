@@ -4,9 +4,11 @@ const assert = require("node:assert/strict");
 require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
 
-const { BUILD_MIN, BUILD_MAX, WIDTH, MAX_ARMY, MAX_VIEW_UNITS, catalog, command, create, playerView,
+const { BUILD_MIN, WIDTH, MAX_ARMY, MAX_VIEW_UNITS, catalog, command, create, playerView,
   previewSite, reason, spacing, step, visible } = globalThis.Sim;
-const match = () => create({ ai: false, seed: 27 });
+// The isolated firing range has a single 890-wide strip without a garrison.
+const BUILD_MAX = 890;
+const match = () => create({ sandbox: true, ai: false, seed: 27 });
 const mirror = (side, x) => side ? WIDTH - x : x;
 const unit = (s, side, id) => s.units.find(u => u.side === side && u.id === id);
 const buy = (s, side, id, position) => command(s, side, { type: "buy", id, position });
@@ -47,7 +49,7 @@ test("both opening strips fit at least fifteen partly overlapping mines and supp
     const team = s.teams[side];
     const mines = s.units.filter(u => u.side === side && u.id === "mine");
     assert.equal(team.buildEdge, BUILD_MAX);
-    assert.equal(team.income, 12 + count * 10);
+    assert.equal(team.income, Sim.incomeFor(count,0));
     assert.equal(mines.length, count);
     mines.forEach((u, i) => assert.equal(u.x, mirror(side, BUILD_MIN + i * gap)));
     assert.equal(previewSite(snapshot(s, side), side, "mine"), null);
@@ -69,42 +71,65 @@ test("both opening strips fit at least fifteen partly overlapping mines and supp
     const rebuilt = s.units.filter(u => u.side === side && u.slot === hole);
     assert.equal(rebuilt.length, 1);
     assert.equal(rebuilt[0].x, mirror(side, hole));
-    assert.equal(s.teams[side].income, 12 + count * 10);
+    assert.equal(s.teams[side].income, Sim.incomeFor(count,0));
   }
 });
 
 test("a finite LAN snapshot limit admits two full armies and densely built home territories", () => {
   const s = match();
   s.units = [];
-  for (const team of s.teams) team.gold = 10000;
+  for (const team of s.teams) team.gold = 50000;
   const gap = spacing("tower", "tower");
   const towers = Math.floor((BUILD_MAX - BUILD_MIN) / gap) + 1;
   for (let i = 0; i < towers; i++) {
     for (const side of [0, 1]) assert.equal(buy(s, side, "tower", BUILD_MIN + i * gap), "");
     step(s, catalog.tower.cooldown);
   }
+  const largest = Object.values(catalog).filter(d => d.squad).sort((a, b) => b.squad - a.squad)[0];
   for (let i = 0; i < MAX_ARMY; i++) {
-    for (const side of [0, 1]) assert.equal(buy(s, side, "medic"), "");
-    step(s, catalog.medic.cooldown);
+    // Exercise real orders and spawns without simulating minutes of idle guard duty.
+    for (const team of s.teams) {
+      team.buyReady[largest.id] = 0;
+      assert.equal(buy(s, team.side, largest.id), "");
+      team.queue[0].left = frame;
+    }
+    step(s, frame);
   }
-  const each = towers + MAX_ARMY * catalog.medic.squad;
+  const each = towers + MAX_ARMY * largest.squad;
   assert.equal(s.units.length, 2 * each);
-  for (const side of [0, 1]) assert.equal(snapshot(s, side).units.length, each);
+  for (const side of [0, 1]) {
+    assert.equal(Sim.armyCount(s, side), MAX_ARMY);
+    assert.match(buy(s, side, "tank"), /兵力已达上限/);
+    assert.equal(snapshot(s, side).units.length, each);
+  }
   // A final frame reveals both rosters. No legal snapshot may exceed the
   // conservative bound from packing the entire center strip with narrow towers.
   s.teams[0].hp = 0;
   step(s, frame);
-  const troops = 2 * MAX_ARMY * catalog.medic.squad;
+  const troops = 2 * MAX_ARMY * largest.squad;
   const span = WIDTH - 2 * BUILD_MIN;
   const packedFronts = troops + 2 + Math.floor((span - borderGap) / gap);
   const upper = troops + 1 + Math.floor(span / gap);
   assert.ok(Number.isSafeInteger(MAX_VIEW_UNITS));
   assert.ok(MAX_VIEW_UNITS >= packedFronts && MAX_VIEW_UNITS <= upper);
+  // Pack both strips to the neutral border, then serialize the entire end-of-match
+  // report and both rosters in the same message used by the Android host.
+  const perSide = 1 + Math.floor((span - borderGap) / (2 * gap));
+  for (const team of s.teams) {
+    const tower = unit(s, team.side, "tower");
+    team.buildEdge = (WIDTH - borderGap) / 2;
+    for (let i = towers; i < perSide; i++) {
+      const slot = BUILD_MIN + i * gap;
+      s.units.push({ ...tower, uid: s.nextUid++, slot, x: mirror(team.side, slot) });
+    }
+  }
   for (const side of [0, 1]) {
     const view = snapshot(s, side);
     assert.equal(view.winner, 1);
-    assert.equal(view.units.length, 2 * each);
+    assert.equal(view.units.length, troops + 2 * perSide);
     assert.ok(view.units.length <= MAX_VIEW_UNITS);
+    const bytes = Buffer.byteLength(JSON.stringify({ type: "state", s: view }));
+    assert.ok(bytes <= 1024 * 1024, "LAN frame exceeds 1 MiB (" + bytes + " bytes)");
   }
 });
 
@@ -143,7 +168,7 @@ for (const side of [0, 1]) {
     assert.ok(team.buildEdge > BUILD_MAX && team.buildEdge < site);
     assert.equal(team.buildEdge, Math.floor(mirror(side, tank.x)));
     assert.equal(move(s, tank, site), "");
-    step(s, 10);
+    step(s, Math.ceil((site-BUILD_MAX)/catalog.tank.speed)+1);
     assert.ok(tank.guard);
     assert.equal(team.buildEdge, site);
     checkGap(s);
@@ -179,20 +204,20 @@ test("captured ground survives withdrawal and casualties until enemy troops reta
   assert.equal(reason(s, 0, "wall", 1300), "");
 
   const enemy = unit(s, 1, "tank");
-  assert.equal(move(s, enemy, 1570), "");
-  step(s, 18);
-  assert.equal(right.buildEdge, 1570);
+  assert.equal(move(s, enemy, (WIDTH-1130)), "");
+  step(s, Math.ceil(WIDTH/catalog.tank.speed));
+  assert.equal(right.buildEdge, (WIDTH-1130));
   assert.ok(left.buildEdge < 1300);
   assert.ok(reason(snapshot(s, 0), 0, "wall", 1300));
   checkGap(s);
   enemy.hp = 0;
   step(s, 1);
   assert.ok(!s.units.includes(enemy));
-  assert.equal(right.buildEdge, 1570);
+  assert.equal(right.buildEdge, (WIDTH-1130));
   assert.equal(move(s, tank, 1300), "");
   step(s, 10);
   assert.equal(left.buildEdge, 1300);
-  assert.ok(right.buildEdge < 1570);
+  assert.ok(right.buildEdge < (WIDTH-1130));
   checkGap(s);
 });
 
@@ -203,7 +228,7 @@ test("a flanking column cannot push past a packed front while its sites are queu
     const defender = guard(s, side, 1430);
     step(s, frame);
     assert.equal(owner.buildEdge, 1430);
-    guard(s, 1 - side, 1600);
+    guard(s, 1 - side, WIDTH-1100);
     step(s, frame);
     assert.equal(owner.buildEdge, 1430);
     assert.ok(rival.buildEdge > BUILD_MAX);
@@ -236,7 +261,7 @@ test("a flanking column cannot push past a packed front while its sites are queu
     const mine = unit(s, side, "mine");
     assert.equal(command(s, side, { type: "sell", uid: mine.uid }), "");
     step(s, frame);
-    assert.equal(rival.buildEdge, 1600);
+    assert.equal(rival.buildEdge, WIDTH-1100);
     assert.ok(owner.buildEdge < 1390);
     checkGap(s);
   }

@@ -268,6 +268,11 @@
     last[id]=ctx.currentTime;
     if(clip)return sample(clip[0],clip[1],clip[3]);
     switch(id) {
+      case "retreat":
+        voice(554,494,.26,.25,0,"triangle");
+        voice(370,330,.3,.38,.1,"triangle");
+        voice(247,220,.35,.48,.22,"triangle");
+        break;
       case "start": case "attack":
         voice(185,130,.46,.42,0,"triangle");
         voice(370,370,.31,.38,.05,"triangle");
@@ -276,6 +281,15 @@
       case "supply":
         voice(840,840,.15,.18);voice(1260,1260,.16,.23,.1);voice(1680,1680,.16,.3,.21);break;
       case "skill":voice(263,790,.28,.35,0,"triangle");voice(526,1180,.24,.45,.09,"triangle");break;
+      case "emp":
+        sample("tesla",1);
+        voice(1400,70,.25,.65,.1,"triangle");
+        voice(350,48,.23,.9,.14,"noise");
+        break;
+      case "shield":
+        voice(132,264,.42,.63,0,"triangle");
+        for(const [i,hz] of [528,660,792].entries())voice(hz*.88,hz,.18,.65,i*.07);
+        break;
       case "buy": voice(780,950,.22,.09);voice(1318,1318,.19,.23,.06); break;
       case "spawn": voice(440,880,.12,.19);break;
       case "error":voice(154,75,.25,.18,0,"triangle"); break;

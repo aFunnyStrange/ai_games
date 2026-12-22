@@ -5,7 +5,7 @@ require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
 
 const { catalog, command, create, step, updateVision, visible, WIDTH } = globalThis.Sim;
-const match = () => create({ ai: false, seed: 43 });
+const match = () => create({ sandbox: true, ai: false, seed: 43 });
 const mirror = (side, x) => side ? WIDTH - x : x;
 const distance = u => mirror(u.side, u.x);
 const move = (s, u, position) => command(s, u.side, { type: "move", ids: [u.uid], position });
@@ -142,7 +142,7 @@ for (const side of [0, 1]) {
     const s = match();
     s.teams[side].buildEdge = WIDTH / 2;
     const squad = recruit(s, side, "rifle");
-    until(s, 18, () => s.supplyPlan.lastSide === side, "an uncontested squad should take the box");
+    until(s, 125, () => s.supplyPlan.lastSide === side, "an uncontested squad should take the box");
     assert.ok(squad.every(u => u.holding && u.x === u.post));
     assert.equal(s.teams[side].buildEdge, WIDTH / 2);
   });

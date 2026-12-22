@@ -4,13 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const scripts = ["tactics.js", "sim.js", "game.js"].map(file =>
+const scripts = ["tactics.js", "sim.js", "review.js", "game.js"].map(file =>
   new vm.Script(fs.readFileSync(path.join(__dirname, "../app/src/main/assets", file), "utf8"), { filename: file }));
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
 // here, but card generation, purchase checks, selection and game state belong to the game.
-function battlefield(guest = false, { storage = new Map(), fresh = false } = {}) {
-  const nodes = new Map(), drag = [], zoom = [];
+function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank" } = {}) {
+  const nodes = new Map(), drag = [], zoom = [], logs = [];
   let now = 1000, hit, state, pointerId = 0, frame, view, offset = 50;
   const $ = key => {
     if (!nodes.has(key)) nodes.set(key, element());
@@ -30,7 +30,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
         return null;
       },
       contains(node) { return node === this; },
-      querySelector: $, getBoundingClientRect: () => ({ width: 100, height: 50 }),
+      querySelector: $, getBoundingClientRect: () => ({ left: 0, width: 100, height: 50 }),
       setPointerCapture() {}, setAttribute: (k, v) => attributes.set(k, v),
       getAttribute: k => attributes.get(k), insertAdjacentHTML() {},
       addEventListener(type, handler) { (handlers[type] ??= []).push(handler); },
@@ -41,8 +41,11 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
     };
   }
   const field = $("#field");
+  const chargeButton = element("button");
+  chargeButton.dataset.action = "charge";
+  nodes.set("#charge", chargeButton);
   const worldAt = x => x + offset;
-  const pan = x => { offset = Math.max(0, Math.min(1700, x)); };
+  const pan = x => { offset = Math.max(0, Math.min(game.Sim.WIDTH - 1000, x)); };
   const hitSite = (id, position, x, y) =>
     Math.abs(position - worldAt(x)) <= game.Sim.catalog[id].width / 2 + 10 && y > 200;
   const pickBuildings = (s, side, x, y) => s.units.filter(u =>
@@ -56,9 +59,10 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
   });
   const game = vm.createContext({
     document, innerWidth: 1000, innerHeight: 500, performance: { now: () => now },
+    console: { error: console.error, info: message => logs.push(message) },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
     requestAnimationFrame(fn) { frame = fn; }, setTimeout() {}, clearTimeout() {},
-    Sfx: { play() {}, unlock() {}, enabled: () => false },
+    Sfx: { play() {}, combat() {}, unlock() {}, enabled: () => false },
     Renderer: {
       icon() {}, frame(s, side, t, selected, plan, squad, preview) {
         state = s; view = { state, side, selected, plan, squad, preview };
@@ -66,15 +70,21 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
       drag(dx) { drag.push(dx); pan(offset - dx); }, center: x => pan(x - 500),
       magnify: x => zoom.push(x), worldAt, hitSite, pickBuildings,
       inBox(s, side, box) {
-        const tank = s.units.find(u => u.side === side && u.id === "tank");
-        return worldAt(box.x1) <= tank.x && worldAt(box.x2) >= tank.x && box.y1 < 220 && box.y2 > 220
-          ? [tank.uid] : [];
+        const unit = s.units.find(u => u.side === side && u.id === boxUnit);
+        return unit && worldAt(box.x1) <= unit.x && worldAt(box.x2) >= unit.x && box.y1 < 220 && box.y2 > 220
+          ? [unit.uid] : [];
       },
       pickUnit: () => null,
     },
   });
   game.window = game;
   for (const script of scripts) script.runInContext(game);
+  // Small fixtures keep isolated building and gesture tests on an empty field.
+  // Opening-screen and navigation tests use the complete, fortified battlefield.
+  if (!fresh) {
+    const create = game.Sim.create;
+    game.Sim.create = options => create({ ...options, sandbox: true });
+  }
 
   function touch(target, points, cancel = false) {
     pointerId++;
@@ -97,8 +107,20 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
     else button.dataset.key = key;
     touch(button, [[100, 450]]);
   }
+  function control(dataset) {
+    const button=element("button");
+    Object.assign(button.dataset, dataset);
+    touch(button, [[100, 450]]);
+  }
   let room;
-  if (guest) room = joinFullMatch(game, action);
+  if (guest === "host") {
+    const sent = [];
+    game.Room = { host() {}, close() {}, send(text) { sent.push(JSON.parse(text)); } };
+    action("lan");
+    action("host");
+    game.lanEvent("connected", "");
+    room = { sent, receive(order) { game.lanEvent("message",JSON.stringify(order)); } };
+  } else if (guest) room = joinFullMatch(game, action);
   else {
     action("solo");
     if (!fresh) {
@@ -107,10 +129,32 @@ function battlefield(guest = false, { storage = new Map(), fresh = false } = {})
     }
   }
   assert.equal($("#match").hidden, false, $("#reason").textContent);
+  if (!fresh) pan(50);
   zoom.length = 0;
   const mine = $("#cards").children.find(b => b.dataset.id === "mine");
+  const bunker = $("#cards").children.find(b => b.dataset.id === "bunker");
   const read = () => { frame(now += 17); return view; };
-  return { $, drag, zoom, touch, action, field, mine, room, queue: state.teams[0].queue, back: game.goBack,
+  function holdInfo(id) {
+    control({tab:game.Sim.catalog[id].group});
+    const target = $("#cards").children.find(b=>b.dataset.id===id);
+    const pointer = {target,pointerId:++pointerId,clientX:400,clientY:410,isPrimary:true};
+    const previous = game.setTimeout;
+    let show;
+    game.setTimeout = (fn,ms)=>{ if(ms===360) show=fn; };
+    try {
+      $("#cards").fire({...pointer,type:"pointerdown"});
+      assert.ok(show,"missing hold timer for "+id);
+      show();
+      assert.equal($("#info").hidden,false);
+      return $("#info").innerHTML;
+    } finally {
+      game.setTimeout=previous;
+      document.fire({...pointer,type:"pointerup"});
+      assert.equal($("#info").hidden,true);
+    }
+  }
+  return { $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, queue: state.teams[0].queue, back: game.goBack,
+    holdInfo,
     read, worldAt, advance: seconds => game.Sim.step(state, seconds), difficulties: game.Sim.difficulties,
     troops: state.units.slice(0, 3), wall: state.units.find(u => u.id === "wall") };
 }
@@ -126,22 +170,30 @@ function joinFullMatch(game, action) {
     for (const side of [0, 1]) assert.equal(sim.command(host, side, { type: "buy", id: "mine", position }), "");
     sim.step(host, Math.max(mine.time, mine.cooldown));
   }
-  // Keep both armies still and span the map so playerView naturally includes all 162 entities.
+  // Both armies fill every slot. Their firing arcs span the expanded map.
+  const squadSize = sim.catalog.rifle.squad;
+  const soldiers = sim.MAX_ARMY * squadSize;
   for (const team of host.teams) {
     team.cooldown = 999;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < sim.MAX_ARMY; i++) {
       const squadId = host.nextUid;
-      for (let j = 0; j < 3; j++) host.units.push({
-        ...rifle, uid: host.nextUid++, squadId, side: team.side, x: 160 + (i * 3 + j) * 33,
+      for (let j = 0; j < squadSize; j++) host.units.push({
+        ...rifle, uid: host.nextUid++, squadId, side: team.side,
+        x: 160 + (i * squadSize + j) * (sim.WIDTH - 320) / (soldiers - 1),
         cooldown: 999, guard: true, holding: false,
       });
     }
     assert.equal(sim.armyCount(host, team.side), sim.MAX_ARMY);
   }
   sim.updateVision(host);
-  assert.equal(sim.playerView(host, 1).units.length, 162);
+  const fullCount = 2 * (soldiers + 9);
+  assert.equal(sim.playerView(host, 1).units.length, fullCount);
   const sent = [], address = "192.168.4.1";
-  const sync = () => game.lanEvent("message", JSON.stringify({ type: "state", s: sim.playerView(host, 1) }));
+  const sync = () => {
+    const message = JSON.stringify({ type: "state", s: sim.playerView(host, 1) });
+    assert.ok(Buffer.byteLength(message) <= 1024 * 1024, "LAN frame exceeds 1 MiB");
+    game.lanEvent("message", message);
+  };
   game.Room = {
     close() {}, join(ip) { assert.equal(ip, address); },
     send(text) {
@@ -156,7 +208,7 @@ function joinFullMatch(game, action) {
   action("connect");
   game.lanEvent("connected", address);
   sync();
-  return { sent, sync, complete() { sim.step(host, mine.time); sync(); },
+  return { host, sent, sync, fullCount, complete() { sim.step(host, mine.time); sync(); },
     finish() { host.teams[0].hp = 0; host.winner = 1; sync(); },
     lose(uid) { host.units = host.units.filter(u => u.uid !== uid); sync(); } };
 }
@@ -209,6 +261,282 @@ test("guest repair sends the mirrored local position once and leaves selection t
   assert.deepEqual(b.room.sent, [{ type: "skill", id: "repair", position }]);
   b.room.sync();
   assert.ok(b.read().state.teams[1].repair.ids.length);
+});
+
+test("all six skills are available and shield can be dragged without issuing an attack", () => {
+  const b = battlefield();
+  const { team } = repairPanel(b);
+  const panel = b.$("#spells").children;
+  assert.deepEqual(panel.map(x => x.dataset.spell), ["strike", "drop", "repair", "shield", "emp", "haste"]);
+  const shield = panel.find(x => x.dataset.spell === "shield");
+  b.touch(shield, [[640, 430], [210, 214]]);
+  assert.equal(team.energy, 25);
+  assert.ok(team.shield.ids.includes(b.wall.uid));
+  assert.ok(b.troops[0].shieldHp > 0);
+  assert.ok(b.troops.every(u => u.holding));
+  assert.equal(b.read().preview, null);
+  assert.equal(b.$("#repairAim").hidden, true);
+});
+
+test("EMP requires scouted enemies, then locks a visible tank without affecting infantry", () => {
+  const b = battlefield();
+  const { state } = b.read();
+  const { team } = repairPanel(b);
+  const emp = b.$("#spells").children.find(x => x.dataset.spell === "emp");
+  b.touch(emp, [[720, 420]]);
+  assert.equal(b.read().preview, null);
+  assert.equal(team.energy, 90);
+  const enemy = state.units.filter(u => u.side === 1);
+  for (const u of enemy) u.x = 650;
+  b.sim.updateVision(state);
+  b.touch(emp, [[720, 420]]);
+  const { preview } = b.read();
+  assert.equal(preview.id, "emp");
+  assert.equal(preview.valid, true);
+  b.touch(b.field, [[650 - b.worldAt(0), 220]]);
+  const tank = enemy.find(u => u.id === "tank");
+  assert.equal(team.energy, 20);
+  assert.deepEqual([...team.emp.ids], [tank.uid]);
+  assert.ok(tank.empUntil > state.time);
+  assert.equal(b.$("#repairAim").hidden, true);
+});
+
+test("camera starts at the first fort, can visit each side's three lines and follows relocated supply", () => {
+  const b = battlefield(false,{fresh:true});
+  const { state } = b.read();
+  const center = () => b.worldAt(500);
+  assert.equal(center(),b.sim.LINES[0]);
+  assert.equal(b.$("#armyCount").textContent,"3/120");
+  b.touch(b.field,[[500,220]]);
+  assert.match(b.$("#inspect strong").textContent,/一线固定塔/);
+  assert.equal(b.$("#inspect .gold").hidden,true);
+  b.back();
+  for (const sector of ["1","2","3","-1","-2","-3"]) {
+    b.action("navigate");
+    assert.equal(b.$("#sectors").hidden,false);
+    b.control({sector});
+    const anchor=b.sim.LINES[Math.abs(Number(sector))-1];
+    assert.equal(center(),Number(sector)>0?anchor:b.sim.WIDTH-anchor);
+    assert.equal(b.$("#sectors").hidden,true);
+  }
+  b.action("navigate");
+  b.back();
+  assert.equal(b.$("#sectors").hidden,true);
+  b.control({sector:"middle"});
+  assert.equal(center(),b.sim.WIDTH/2);
+  state.supply={x:3950,kind:"gold",blockedSide:null};
+  b.action("supply");
+  assert.equal(center(),3950);
+});
+
+test("two tapped mines build at the rear and expose consolidated yield, health and sale value", () => {
+  const b = battlefield(false,{fresh:true});
+  const { state } = b.read();
+  for(let i=0;i<2;i++) {
+    const view=b.worldAt(0);
+    b.touch(b.mine,[[210,435]]);
+    assert.equal(b.queue[0].position,b.sim.BUILD_MIN+i*b.sim.spacing("mine","mine"));
+    assert.equal(b.read().plan,null);
+    assert.equal(b.worldAt(0),view);
+    b.advance(6);
+  }
+  const mine=state.units.find(u=>u.id==="mine" && !u.side);
+  assert.equal(mine.level,1);
+  b.control({sector:"home"});
+  b.touch(b.field,[[mine.x-b.worldAt(0),220]]);
+  assert.match(b.$("#inspect strong").textContent,/1 级 ×2/);
+  assert.match(b.$("#inspect small").textContent,/耐久 600\/600/);
+  assert.match(b.$("#inspect small").textContent,/\+20 金\/秒/);
+  assert.equal(b.$("#inspect .gold").textContent,"拆除 +190");
+});
+
+for(const id of ["mine","factory"]) test(id+" only orders on release inside the card and never drags the camera",()=>{
+  const b=battlefield(false,{fresh:true}), state=b.read().state;
+  const card=b.$("#cards").children.find(el=>el.dataset.id===id);
+  const start=state.teams[0].gold;
+  b.touch(card,[[245,425],[75,214]]);
+  b.touch(card,[[245,425]],true);
+  assert.equal(b.read().plan,null);
+  assert.equal(b.$("#info").hidden,true);
+  assert.equal(b.queue.length,0);
+  assert.equal(state.teams[0].gold,start);
+  assert.equal(b.sim.buyCooldown(state,0,id),0);
+  assert.deepEqual(b.drag,[]);
+  b.touch(card,[[245,425],[75,214],[245,425]]);
+  assert.equal(b.queue.length,1);
+  assert.equal(b.queue[0].id,id);
+  assert.equal(b.queue[0].position,b.sim.BUILD_MIN);
+  assert.equal(b.read().plan,null);
+  b.touch(card,[[245,425]]);
+  assert.equal(b.queue.length,1);
+  assert.equal(state.teams[0].gold,start-b.sim.catalog[id].cost);
+});
+
+test("economy comparison persists, uses the guest's perspective and does not alter team state", () => {
+  const storage = new Map();
+  const solo = battlefield(false,{storage,fresh:true});
+  assert.equal(solo.$("#balances").hidden,true);
+  solo.action("compareEconomy");
+  assert.equal(solo.$("#balances").hidden,false);
+  assert.equal(solo.$("#ownIncome").textContent,"+12");
+  assert.equal(solo.read().state.time,0);
+  const guest=battlefield(true,{storage});
+  const { state }=guest.read();
+  assert.equal(guest.$("#balances").hidden,false);
+  assert.equal(guest.$("#foeGold").textContent,Math.floor(state.economy[0].gold));
+  assert.equal(guest.$("#ownRate").textContent,"×"+state.economy[1].rate.toFixed(2));
+  assert.equal(state.teams[0].gold,0);
+  guest.action("compareEconomy");
+  assert.equal(guest.$("#balances").hidden,true);
+  assert.deepEqual(guest.room.sent,[]);
+});
+
+test("the home manual and two-sided comparison open before any battle is played", () => {
+  const b=battlefield();
+  const dialog=b.$("#dialog");
+  b.action("home");
+  b.action("guide");
+  assert.match(dialog.innerHTML,/战区/);
+  assert.match(dialog.innerHTML,/全军出击.*自爆队跟随.*不会自动冲锋/);
+  assert.match(dialog.innerHTML,/坦克后方.*「掩护」.*自爆冲锋/);
+  assert.match(dialog.innerHTML,/待命数按编队计/);
+  b.control({manual:"fronts"});
+  assert.match(dialog.innerHTML,/主战、重坦或天启向固定塔开炮.*280.*40%/);
+  assert.match(dialog.innerHTML,/磁轨炮.*100%、65%、35%.*消耗 2 格/);
+  assert.match(dialog.innerHTML,/声波塔.*192.*1\.2 秒/);
+  b.control({manual:"base"});
+  assert.match(dialog.innerHTML,/合并/);
+  b.control({manual:"skills"});
+  assert.match(dialog.innerHTML,/磁暴/);
+  b.action("compare");
+  assert.match(dialog.innerHTML,/主战坦克/);
+  assert.match(dialog.innerHTML,/天启坦克/);
+  b.control({picker:"1"});
+  b.control({group:"inf"});
+  b.control({choose:"sapper"});
+  assert.match(dialog.innerHTML,/自爆兵/);
+  assert.match(dialog.innerHTML,/自爆一次/);
+  assert.match(dialog.innerHTML,/原地爆炸/);
+  assert.match(dialog.innerHTML,/主战坦克/);
+  b.back();
+  assert.match(dialog.innerHTML,/作战手册/);
+  b.back();
+  b.action("review");
+  assert.match(dialog.innerHTML,/还没有战报/);
+});
+
+test("the comparison distinguishes the ground cannon and independent anti-air gun", () => {
+  const b=battlefield();
+  b.action("home");
+  b.action("compare");
+  b.control({picker:"1"});
+  b.control({group:"fleet"});
+  b.control({choose:"fortress"});
+  const html=b.$("#dialog").innerHTML, gun=b.sim.catalog.fortress.secondary;
+  assert.match(html,/主炮只对地/);
+  assert.match(html,/独立副炮/);
+  assert.ok(html.includes("仅对空　射程 "+gun.range));
+  assert.ok(html.includes(gun.damage+"　"+gun.reload+"s"));
+  b.control({picker:"1"});
+  b.control({choose:"bastion"});
+  assert.doesNotMatch(b.$("#dialog").innerHTML,/独立副炮/);
+  assert.match(b.$("#dialog").innerHTML,/地 168 \/ 空 370/);
+});
+
+test("weapon comparisons and held cards agree on bursts, salvos, passes and secondary effects", () => {
+  const menu=battlefield(), field=battlefield();
+  menu.action("home");
+  menu.action("compare");
+  for(const [id,expected] of Object.entries({
+    apocalypse:["92 × 2 发","连射间隔 0.16秒","每管独立装填 2.45秒","前四发 0 / 0.16 / 2.45 / 2.61秒"],
+    bastion:["39 × 3 发","连射间隔 0.13秒","末发后装填 1.4秒","地 168 / 空 370"],
+    volley:["37 × 5 发","连射间隔 0.08秒","首发起每轮 3.9秒"],
+    battery:["41 × 5 发","连射间隔 0.08秒","首发起每轮 3.55秒"],
+    rail:["穿透 3 格","100% / 65% / 35%","天启各耗 2 格"],
+    breaker:["穿透 3 格","100% / 65% / 35%","天启各耗 2 格"],
+    bomber:["64 × 6 枚 / 架次","投弹间隔 0.1秒","离场整备 5秒"],
+    fighter:["连射间隔 0.12秒","离场整备 4.2秒"],
+    bunker:["连射间隔 0.1秒"],tower:["连射间隔 0.1秒"],
+    flakTower:["连射间隔 0.1秒","掠袭 175"],flak:["地 247 / 空 348","掠袭 220"],
+    laser:["连续锁定最高 3 倍"],tesla:["连锁至多 3 个","每跳 75%"],
+    prism:["折射 2 路 + 步兵 2 路"],prismTank:["折射 2 路 + 步兵 2 路"],
+    medic:["治疗 16","治疗间隔 1秒"],support:["治疗 32","治疗间隔 1秒"],
+  })) {
+    menu.control({picker:"1"});
+    menu.control({choose:id});
+    for(const html of [field.holdInfo(id),menu.$("#dialog").innerHTML]) {
+      for(const text of expected) assert.ok(html.includes(text),id+" missing "+text+" in "+html);
+      assert.doesNotMatch(html,/undefined|NaN/);
+      if(id==="bomber") assert.doesNotMatch(html,/12\.5|末发后装填/);
+      if(id==="apocalypse") assert.doesNotMatch(html,/末发后装填/);
+      if(id==="bastion") assert.doesNotMatch(html,/每管独立装填/);
+      if(id==="battery"||id==="volley") assert.doesNotMatch(html,/末发后装填/);
+    }
+  }
+  const fortress=field.holdInfo("fortress");
+  assert.match(fortress,/主炮 · 仅对地.*单发伤害 113.*射击间隔 2\.4秒/);
+  assert.match(fortress,/独立副炮 · 仅对空.*单发伤害 4.*连射间隔 0\.13秒/);
+  assert.match(field.holdInfo("ram"),/自爆伤害 300/);
+  assert.equal(field.queue.length,0);
+});
+
+test("reports keep the latest five games, allow chart scrubbing and escape event text", () => {
+  const storage=new Map();
+  const b=battlefield(false,{storage,fresh:true});
+  const dialog=b.$("#dialog");
+  for(let i=0;i<6;i++){
+    if(i)b.action("solo");
+    b.action("attack");
+    const {state}=b.read();
+    b.advance(18);
+    state.milestones.push({side:2,time:15,text:"<em>决战</em>"});
+    state.teams[1].hp=0;
+    state.winner=0;
+    b.read();
+  }
+  assert.equal(JSON.parse(storage.get("nightfront.reports.v1")).length,5);
+  b.action("review");
+  assert.match(dialog.innerHTML,/累计收入/);
+  b.control({analysis:"events"});
+  assert.ok(!dialog.innerHTML.includes("<em>决战</em>"));
+  assert.match(dialog.innerHTML,/战场.*&lt;em&gt;决战/);
+  b.control({moment:"15"});
+  assert.match(b.$("#readTime").textContent,/00:15/);
+  b.control({axis:"army"});
+  assert.match(b.$("#readTime").textContent,/兵力/);
+  b.touch(b.$("#trendGraph"),[[91,200],[0,200]]);
+  assert.match(b.$("#readTime").textContent,/00:00/);
+  b.control({analysis:"roster"});
+  assert.match(dialog.innerHTML,/兵种表现/);
+  b.control({offset:"1"});
+  assert.match(dialog.innerHTML,/2 \/ 5/);
+  b.back();
+  assert.match(dialog.innerHTML,/战斗胜利/);
+  const reopened=battlefield(false,{storage,fresh:true});
+  reopened.action("home");
+  reopened.action("review");
+  assert.match(reopened.$("#dialog").innerHTML,/1 \/ 5/);
+});
+
+test("the simulator logs one game-only sample per minute and the final outcome", () => {
+  const b=battlefield(false,{fresh:true});
+  b.read();
+  assert.deepEqual(b.logs,[]);
+  b.action("attack");
+  const {state}=b.read();
+  b.read();
+  b.advance(60);
+  b.read();
+  state.teams[1].hp=0;
+  state.winner=0;
+  b.read();
+  b.action("review");
+  b.back();
+  assert.equal(b.logs.length,3);
+  const samples=b.logs.map(row=>JSON.parse(row.replace(/^\[NF\] /,"")));
+  assert.deepEqual(samples.map(r=>r.time),[0,60,60]);
+  assert.equal(samples.at(-1).winner,0);
+  assert.deepEqual(Object.keys(samples[0].teams[0]),["income","rate","army","line","hp"]);
 });
 
 test("all five difficulty buttons select the simulation profile and its hint before the first order", () => {
@@ -294,11 +622,11 @@ test("LAN matches neither display nor modify the solo difficulty", () => {
   assert.doesNotMatch($("#dialog").innerHTML, /难度|噩梦/);
 });
 
-test("a LAN guest accepts 162 units, cancels inspection, then sells and rebuilds a mirrored mine", () => {
-  const { $, action, touch, field, mine, room, read, back } = battlefield(true);
+test("a LAN guest accepts two full rifle armies, cancels inspection, then sells and rebuilds a mirrored mine", () => {
+  const { $, action, touch, field, mine, room, read } = battlefield(true);
   const { state, side } = read();
   assert.equal(side, 1);
-  assert.equal(state.units.length, 162);
+  assert.equal(state.units.length, room.fullCount);
   const mines = state.units.filter(u => u.side === side && u.id === "mine");
   assert.equal(mines.length, 9);
   const { uid, slot } = mines[4];
@@ -311,20 +639,19 @@ test("a LAN guest accepts 162 units, cancels inspection, then sells and rebuilds
   touch(field, [point]);
   action("sell");
   assert.deepEqual(room.sent, [{ type: "sell", uid }]);
-  assert.equal(read().state.units.length, 162, "guest waits for host confirmation");
+  assert.equal(read().state.units.length, room.fullCount, "guest waits for host confirmation");
   room.sync();
-  assert.equal(read().state.units.length, 161);
-  touch(mine, [[120, 435]]);
-  assert.equal(read().plan.position, slot);
-  back();
-  assert.equal(room.sent.length, 1);
+  assert.equal(read().state.units.length, room.fullCount - 1);
   touch(mine, [[120, 435], point]);
-  assert.deepEqual(room.sent[1], { type: "buy", id: "mine", position: slot });
+  assert.equal(read().plan,null);
+  assert.equal(room.sent.length, 1);
+  touch(mine, [[120, 435]]);
+  assert.deepEqual(room.sent[1], { type: "buy", id: "mine" });
   room.sync();
   assert.equal(read().state.teams[1].queue[0].position, slot);
   room.complete();
   const final = read().state;
-  assert.equal(final.units.length, 162);
+  assert.equal(final.units.length, room.fullCount);
   assert.equal(final.teams[1].income, state.teams[1].income);
   assert.ok(final.units.some(u => u.side === 1 && u.id === "mine" && u.slot === slot && u.uid !== uid));
 });
@@ -343,7 +670,7 @@ test("tapping a fort inspects it, swiping from it pans the field and closes insp
 function overlappingBase() {
   const field = battlefield();
   // A mine at 389 shares 21 world units with the existing wall centred on 350.
-  field.touch(field.mine, [[120, 435], [339, 220]]);
+  assert.equal(field.sim.command(field.read().state,0,{type:"buy",id:"mine",position:389}),"");
   assert.equal(field.queue[0].position, 389);
   field.advance(field.queue[0].time);
   field.building = field.read().state.units.find(u => u.side === 0 && u.id === "mine");
@@ -353,8 +680,8 @@ function overlappingBase() {
 
 test("building drags snap close to the neighbour on either side and leave open positions alone", () => {
   for (const [drop, expected] of [[377,389],[395,389],[407,407],[324,311],[305,311],[350,null]]) {
-    const { mine, touch, queue } = battlefield();
-    touch(mine, [[120,435], [drop-50,220]]);
+    const { bunker, touch, queue } = battlefield();
+    touch(bunker, [[120,435], [drop-50,220]]);
     assert.equal(queue[0]?.position ?? null, expected, "dropped at " + drop);
   }
 });
@@ -466,8 +793,8 @@ test("rapid taps zoom only when close together in both axes", () => {
 });
 
 test("swipes from empty terrain and existing walls pan without ordering or losing the preview", () => {
-  const { $, touch, mine, field, drag, zoom, queue, read, wall, action, worldAt } = battlefield();
-  touch(mine, [[120, 435]]);
+  const { $, touch, bunker, field, drag, zoom, queue, read, wall, action, worldAt } = battlefield();
+  touch(bunker, [[120, 435]]);
   assert.equal($("#placement").hidden, false);
   const site = read().plan.position;
   assert.ok(Number.isFinite(site) && Math.abs(site - wall.x) > 36);
@@ -486,8 +813,8 @@ test("swipes from empty terrain and existing walls pan without ordering or losin
 });
 
 test("dragging a preview preserves the finger offset and releases exactly one order", () => {
-  const { touch, mine, field, drag, queue, read } = battlefield();
-  touch(mine, [[120, 435]]);
+  const { touch, bunker, field, drag, queue, read } = battlefield();
+  touch(bunker, [[120, 435]]);
   const centerX = read().plan.position - 50;
   // Grab 18 CSS pixels to the right of center. Releasing at 618 puts the ghost at 600.
   touch(field, [[centerX + 18, 220], [618, 224]]);
@@ -499,14 +826,14 @@ test("dragging a preview preserves the finger offset and releases exactly one or
 for (const direct of [false, true]) {
   test((direct ? "dragging from the card" : "tapping the card and then the field") +
     " builds once at the camera-relative site", () => {
-    const { $, touch, mine, field, drag, queue } = battlefield();
-    if (direct) touch(mine, [[120, 435], [135, 395], [500, 260], [605, 220]]);
+    const { $, touch, bunker, field, drag, queue } = battlefield();
+    if (direct) touch(bunker, [[120, 435], [135, 395], [500, 260], [605, 220]]);
     else {
-      touch(mine, [[120, 435]]);
+      touch(bunker, [[120, 435]]);
       touch(field, [[605, 220]]);
     }
     assert.equal(queue.length, 1);
-    assert.equal(queue[0].id, "mine");
+    assert.equal(queue[0].id, "bunker");
     assert.equal(queue[0].position, 655);
     assert.equal($("#placement").hidden, true);
     assert.equal(drag.length, 0);
@@ -514,14 +841,223 @@ for (const direct of [false, true]) {
 }
 
 test("pointer cancellation and Android back discard placement without a stale order", () => {
-  const { $, touch, mine, field, queue, back } = battlefield();
-  touch(mine, [[120, 435], [605, 220]], true);
+  const { $, touch, bunker, field, queue, back } = battlefield();
+  touch(bunker, [[120, 435], [605, 220]], true);
   assert.equal($("#placement").hidden, true);
-  touch(mine, [[120, 435]]);
+  touch(bunker, [[120, 435]]);
   back();
   assert.equal($("#placement").hidden, true);
   touch(field, [[605, 220]]);
   assert.equal(queue.length, 0);
+});
+
+function buyCharge(b,id) {
+  b.control({tab:b.sim.catalog[id].group});
+  const card=b.$("#cards").children.find(c=>c.dataset.id===id);
+  assert.ok(card);
+  b.touch(card,[[520,420]]);
+  return card;
+}
+
+test("charge counts completed groups only, independent of purchase cooldown and regular attack", () => {
+  const b=battlefield(false,{fresh:true});
+  const {state}=b.read(), button=b.$("#charge");
+  const press=()=>b.touch(button,[[910,370]]);
+  const ready=n=>{
+    assert.equal(button.disabled,n===0);
+    assert.equal(b.$("#chargeCount").textContent,n);
+    assert.equal(b.sim.chargeCount(state,0),n);
+  };
+  ready(0);
+  press();
+  assert.equal(b.$("#ready").hidden,false);
+  assert.equal(b.read().state.time,0);
+  const card=buyCharge(b,"sapper");
+  assert.equal(b.$("#ready").hidden,true);
+  assert.ok(card.classList.contains("cooling"));
+  ready(0);
+  b.advance(b.sim.catalog.sapper.time);
+  b.read();
+  assert.ok(card.classList.contains("cooling"));
+  ready(1);
+  assert.equal(b.$("#reserve b").textContent,3);
+  buyCharge(b,"ram");
+  b.advance(b.sim.catalog.ram.time);
+  b.read();
+  ready(2);
+  assert.equal(b.$("#armyCount").textContent,"5/120");
+  b.action("attack");
+  assert.equal(b.$("#reserve b").textContent,0);
+  assert.ok(b.$("#attack").classList.contains("idle"));
+  ready(2);
+  assert.equal(b.$("#chargeState").textContent,"跟随");
+  const units=state.units.filter(u=>!u.side && b.sim.catalog[u.id].suicide);
+  assert.equal(units.length,4);
+  assert.ok(units.every(u=>u.holding));
+  b.touch(button,[[910,370]],true);
+  ready(2);
+  press();
+  assert.ok(units.every(u=>!u.holding));
+  assert.equal(b.$("#chargeState").textContent,"待命");
+  ready(0);
+  const energy=state.teams[0].energy;
+  press();
+  assert.equal(state.teams[0].energy,energy);
+  b.action("home");
+  b.action("solo");
+  assert.equal(button.disabled,true);
+  assert.equal(b.$("#chargeCount").textContent,0);
+});
+
+test("box orders send a single explosive squad and a guarded squad rejoins the charge pool", () => {
+  const b=battlefield(false,{fresh:true,boxUnit:"sapper"});
+  const {state}=b.read();
+  buyCharge(b,"sapper");
+  buyCharge(b,"ram");
+  b.advance(6);
+  b.read();
+  const members=state.units.filter(u=>u.side===0&&u.id==="sapper");
+  const choose=()=>{
+    b.action("select");
+    const x=members[0].x-b.worldAt(0);
+    b.touch(b.field,[[x-12,145],[x+12,235]]);
+    assert.equal(b.read().squad.ids.length,3);
+  };
+  choose();
+  b.touch(b.field,[[410,216]]);
+  assert.equal(b.$("#chargeCount").textContent,1);
+  b.advance(7);
+  b.read();
+  assert.ok(members.every(u=>u.guard));
+  assert.equal(b.$("#chargeCount").textContent,2);
+  choose();
+  b.action("advance");
+  assert.ok(members.every(u=>!u.guard && !u.holding));
+  assert.equal(b.$("#chargeCount").textContent,1);
+  assert.equal(b.$("#reserve b").textContent,3);
+  b.action("charge");
+  assert.equal(b.$("#chargeCount").textContent,0);
+  assert.equal(b.$("#reserve b").textContent,3);
+});
+
+test("guest charge is sent once, uses the guest army, and waits for the host snapshot", () => {
+  const b=battlefield(true);
+  const {host,sent,sync}=b.room;
+  const button=b.$("#charge");
+  const press=()=>b.touch(button,[[910,370]]);
+  host.units=[];
+  assert.equal(b.sim.command(host,0,{type:"buy",id:"ram"}),"");
+  b.sim.step(host,4);
+  sync();
+  b.read();
+  assert.equal(button.disabled,true);
+  press();
+  assert.deepEqual(sent,[]);
+  buyCharge(b,"sapper");
+  assert.deepEqual(sent,[{type:"buy",id:"sapper"}]);
+  b.sim.step(host,3);
+  sync();
+  b.read();
+  assert.equal(b.$("#chargeCount").textContent,1);
+  assert.equal(button.disabled,false);
+  press();
+  assert.equal(button.disabled,true);
+  press();
+  assert.deepEqual(sent,[{type:"buy",id:"sapper"},{type:"charge"}]);
+  assert.equal(b.sim.chargeCount(host,0),1);
+  assert.equal(b.sim.chargeCount(host,1),0);
+  sync();
+  assert.equal(b.$("#chargeCount").textContent,0);
+  assert.equal(button.disabled,true);
+  buyCharge(b,"ram");
+  b.sim.step(host,4);
+  sync();
+  b.read();
+  assert.equal(button.disabled,false);
+  b.room.finish();
+  assert.equal(button.disabled,true);
+});
+
+test("retreat uses the current line and a guest cannot give orders to the host army", () => {
+  const b=battlefield("host",{fresh:true});
+  const {state}=b.read();
+  b.action("attack");
+  b.advance(5);
+  b.action("select");
+  b.action("retreat");
+  assert.equal(b.$("#selectLabel").textContent,"选择");
+  assert.equal(b.$("#retreatLine").textContent,"撤向一线");
+  assert.equal(b.$("#retreat").disabled,true);
+  for(const u of state.units.filter(u=>b.sim.catalog[u.id].speed))assert.equal(!!u.retreating,!u.side);
+  b.action("attack");
+  b.room.receive({type:"retreat"});
+  for(const u of state.units.filter(u=>b.sim.catalog[u.id].speed))assert.equal(!!u.retreating,!!u.side);
+  state.units=state.units.filter(u=>!(u.line===1 && !u.side));
+  b.advance(.3);
+  b.read();
+  assert.equal(b.$("#retreatLine").textContent,"回到二线");
+});
+
+test("guest retreat sends one command and the scouting prompt jumps to the mirrored mark", () => {
+  const b=battlefield(true);
+  const {host,sent,sync}=b.room;
+  const zone=b.sim.GAPS[0];
+  host.teams[0].line=2;
+  host.teams[1].scouting[0]=zone.ticks/3;
+  sync();
+  b.action("retreat");
+  b.action("retreat");
+  assert.deepEqual(sent,[{type:"retreat"}]);
+  sync();
+  assert.equal(b.$("#retreat").disabled,true);
+  assert.equal(b.$("#scouting").hidden,false);
+  assert.match(b.$("#scouting b").textContent,/二线/);
+  assert.match(b.$("#routeStay").textContent,/还需 30 秒/);
+  assert.match(b.$("#routeDepth").textContent,/0% \/ 60%/);
+  b.action("scouting");
+  assert.equal(b.worldAt(500),zone.mark);
+  host.teams[1].scouting[0]=zone.ticks;
+  host.teams[1].scoutReach[0]=29;
+  host.time+=.2;
+  sync();
+  b.read();
+  assert.equal(b.$("#scouting").hidden,false);
+  assert.match(b.$("#routeDepth").textContent,/29% \/ 60%/);
+  assert.equal(b.$("#routeStay").classList.contains("met"),true);
+  assert.equal(b.$("#routeDepth").classList.contains("met"),false);
+  host.teams[1].scoutReach[0]=60;
+  host.time+=.2;
+  sync();
+  b.read();
+  assert.equal(b.$("#scouting").hidden,true);
+  assert.match(b.$("#toast").textContent,/二线.*探明/);
+});
+
+test("a leading scout can reach the advance marker while time is still owed",()=>{
+  const b=battlefield("host",{fresh:true}), {state}=b.read();
+  state.teams[1].line=2;
+  state.teams[0].scoutReach[0]=60;
+  b.advance(.2);
+  b.read();
+  assert.equal(b.$("#scouting").hidden,false);
+  assert.equal(b.$("#routeDepth").classList.contains("met"),true);
+  assert.equal(b.$("#routeStay").classList.contains("met"),false);
+  assert.match(b.$("#routeStay").textContent,/还需 45 秒/);
+});
+
+test("room owner accepts a guest charge without deploying the owner's units", () => {
+  const b=battlefield("host",{fresh:true});
+  const {state}=b.read();
+  for(const side of [0,1])assert.equal(b.sim.command(state,side,{type:"buy",id:"ram"}),"");
+  b.advance(4);
+  b.read();
+  assert.equal(b.sim.chargeCount(state,1),1);
+  b.room.receive({type:"charge"});
+  assert.equal(b.sim.chargeCount(state,1),0);
+  assert.equal(b.sim.chargeCount(state,0),1);
+  b.room.receive({type:"charge"});
+  assert.equal(b.room.sent.at(-1).type,"error");
+  assert.match(b.room.sent.at(-1).error,/待命/);
 });
 
 test("the selection button toggles its label and cancels without giving orders", () => {

@@ -5,8 +5,9 @@ require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
 const { create, command, step, catalog, visible, eventVisible, playerView, sight, updateVision,
   WIDTH, MAX_ARMY } = globalThis.Sim;
+const { SQUAD } = globalThis.Tactics;
 
-const match = () => create({ ai: false, seed: 27 });
+const match = () => create({ sandbox: true, ai: false, seed: 27 });
 const squad = (s, side) => s.units.filter(u => u.side === side);
 const world = (side, x) => side ? WIDTH - x : x;
 const ids = group => group.map(u => u.uid);
@@ -358,7 +359,7 @@ for (const side of [0, 1]) {
     assert.equal(s.teams[theirs].queue[0].id, "medic");
     s.teams[theirs].energy = 100;
     assert.equal(command(s, theirs, { type: "skill", id: "drop" }), "");
-    assert.ok(s.teams[theirs].drop.units.length);
+    assert.deepEqual(s.teams[theirs].drop.units.map(u => u.id), SQUAD);
     assert.ok(s.events.some(e => e.uid === mine.uid && e.type === "income"));
     assert.ok(s.events.every(e => e.side !== theirs || !eventVisible(s, side, e)));
     const before = structuredClone(s);
@@ -397,7 +398,11 @@ for (const side of [0, 1]) {
     assert.equal(playerView(s, theirs).units.find(u => u.uid === unit.uid).destination, unit.destination);
     const drop = view.teams[theirs].drop;
     assert.equal(drop.units.length, 2);
-    assert.deepEqual(drop.units.map(u => u.x).sort(), falling.slice(0, 2).map(u => u.x).sort());
-    assert.equal(team.drop.units.length, 3);
+    assert.deepEqual(ids(drop.units).sort(), ids(falling.slice(0, 2)).sort());
+    assert.deepEqual(team.drop.units.map(u => u.id), SQUAD);
+    const own = playerView(s, theirs);
+    assert.deepEqual(own.teams[theirs].drop.units.map(u => u.id), SQUAD);
+    assert.ok(![view, own].some(v => v.units.some(u => falling.some(f => f.uid === u.uid))),
+      "A parachute was also listed among deployed troops");
   });
 }

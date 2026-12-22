@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 public final class LanLinkTest {
     private static final String LOCAL = "127.0.0.1";
     private static final int PORT = 38261;
-    private static final int HELLO = 0x4E460003;
+    private static final int HELLO = 0x4E460007;
 
     private static final class Events implements LanLink.Listener {
         final BlockingQueue<String[]> queue = new LinkedBlockingQueue<>();
@@ -76,6 +76,7 @@ public final class LanLinkTest {
                 events.expect("hosting");
             }
             raw(0).close(); // another app connecting must leave the room available
+            raw(0x4E460006).close(); // last version has no separate scouting distance
             try (Socket peer = raw(HELLO)) {
                 events.expect("connected");
                 new DataOutputStream(peer.getOutputStream()).writeInt(Integer.MAX_VALUE);

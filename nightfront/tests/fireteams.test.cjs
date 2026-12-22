@@ -9,7 +9,7 @@ const fps = 30;
 const local = (side, x) => side ? WIDTH - x : x;
 
 function range() {
-  const s = create({ ai: false, seed: 41 });
+  const s = create({ sandbox: true, ai: false, seed: 41 });
   s.units = [];
   for (const team of s.teams) team.cooldown = 999;
   return s;
@@ -42,8 +42,8 @@ function recruit(id, side = 0) {
   assert.equal(command(s, side, { type: "buy", id }), "");
   step(s, catalog[id].time);
   const squad = [...s.units];
-  assert.equal(squad.length, 3);
-  assert.equal(new Set(squad.map(u => u.uid)).size, 3);
+  assert.equal(squad.length, catalog[id].squad);
+  assert.equal(new Set(squad.map(u => u.uid)).size, squad.length);
   assert.ok(squad.every(u => u.holding && u.id === id && u.squadId === squad[0].squadId));
   assert.equal(armyCount(s, side), 1);
   const energy = s.teams[side].energy;
@@ -54,29 +54,36 @@ function recruit(id, side = 0) {
   assert.ok(squad.every(u => !u.holding));
   for (const [i, u] of squad.entries()) {
     u.guard = true;
-    u.x = local(side, 1000 + 32 * i);
+    u.x = local(side, 1000 + 64 * i / (squad.length - 1));
   }
   return { s, squad };
 }
 
-for (const d of Object.values(catalog).filter(d => d.kind === "inf" && d.damage)) {
-  test(d.id + " squad fires from three independent weapons with separate clocks and health", () => {
+test("line, support and specialist squads have separate full strengths", () => {
+  for (const [size, ids] of [[5,["rifle","smg"]],[4,["rocket","heavy"]],
+    [3,["sniper","medic","mortarCrew","sapper","psychic","pyro","grenadier","hunter"]]]) {
+    for (const id of ids) assert.equal(catalog[id].squad, size);
+  }
+});
+
+for (const d of Object.values(catalog).filter(d => d.kind === "inf" && d.damage && !d.suicide)) {
+  test(d.id + " squad fires from independent weapons with separate clocks and health", () => {
     const { s, squad } = recruit(d.id);
     const target = place(s, "tank", 1, 1108);
-    const shots = trace(s, 16).filter(e => e.type === "shot" && e.id === d.id);
+    const shots = trace(s, 16 + 3 * (d.squad - 3)).filter(e => e.type === "shot" && e.id === d.id);
     const first = squad.map(u => shots.find(e => e.uid === u.uid));
-    assert.ok(first.every(Boolean), "all three soldiers must fire");
-    assert.equal(new Set(first.map(e => e.time)).size, 3, "initial shots should be staggered");
+    assert.ok(first.every(Boolean), "every soldier must fire");
+    assert.equal(new Set(first.map(e => e.time)).size, d.squad, "initial shots should be staggered");
     for (const [i, shot] of first.entries()) {
       assert.equal(shot.x, squad[i].x + d.width * d.offset);
       assert.equal(shot.y, d.muzzle);
       if (d.effect !== "flame") assert.equal(shot.tx, target.x);
     }
     assert.ok(squad.every(u => u.hp === d.hp));
-    // An enemy rifle hits the closest soldier. The other two retain their full HP.
+    // An enemy rifle hits the closest soldier. The others retain full HP.
     place(s, "rifle", 1, 1100, 0);
     step(s, .2);
-    assert.deepEqual(squad.map(u => u.hp), [d.hp, d.hp, d.hp - catalog.rifle.damage]);
+    assert.deepEqual(squad.map(u => u.hp), [...Array(d.squad - 1).fill(d.hp), d.hp - catalog.rifle.damage]);
   });
 }
 
@@ -117,12 +124,12 @@ test("each mortar casualty removes that gunner's next shell and the last one rel
       assert.equal(s.shots.filter(p => p.id === "mortarCrew").length, remaining);
       assert.equal(armyCount(s, side), remaining ? 1 : 0);
       assert.equal(foe.kills, 3 - remaining);
-      assert.equal(foe.energy - Math.floor(s.time), remaining ? 0 : 4);
+      assert.equal(foe.energy - Math.floor(s.time) - foe.stats.dealtEnergy - foe.stats.hurtEnergy, remaining ? 0 : 4);
     }
   }
 });
 
-test("destroying all three soldiers in one explosion awards one elimination bonus", () => {
+test("destroying the entire rifle squad in one explosion awards one elimination bonus", () => {
   const { s, squad } = recruit("rifle");
   for (const u of squad) u.cooldown = 999;
   place(s, "medic", 1, 1160);
@@ -130,8 +137,9 @@ test("destroying all three soldiers in one explosion awards one elimination bonu
   const events = trace(s, fps);
   assert.equal(events.filter(e => e.type === "hit").length, 1);
   assert.deepEqual(events.filter(e => e.type === "death").map(e => e.uid), squad.map(u => u.uid));
-  assert.equal(s.teams[1].kills, 3);
-  assert.equal(s.teams[1].energy - Math.floor(s.time), 4);
+  assert.equal(s.teams[1].kills, squad.length);
+  assert.equal(s.teams[1].stats.dealtEnergy, 2);
+  assert.equal(s.teams[1].energy - Math.floor(s.time), 4 + 2);
   assert.equal(armyCount(s, 0), 0);
 });
 

@@ -9,13 +9,20 @@
     strike:'<path d="M12 2 24 16 15 12 13 20H11L9 12 0 16Z M1 18H8L9 21H1ZM15 21 16 18H23V21Z"/>',
     drop:'<path d="M1 11a11 10 0 0 1 22 0l-5-1-6 2-6-2zm2 1 3 1 4 4h1v-4h2v4h1l4-4 3-1-5 6v5H8v-5z"/>',
     repair:'<path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z"/>',
+    shield:'<path d="M12 1 3 5v6c0 5 4 9 9 12 5-3 9-7 9-12V5zm0 3v15c3-2 6-5 6-8V7z" fill-rule="evenodd"/>',
+    emp:'<path d="M14 1 6 13h5l-1 10 8-13h-5z"/><path d="M6 5a9 9 0 0 0 0 14M18 5a9 9 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="2"/>',
     haste:'<path d="M1 4h5l6 8-6 8H1l6-8zm10 0h5l6 8-6 8h-5l6-8z"/>',
     battle: '<path d="M3 2l4 1 12 13-3 3L3 6zm18 0-4 1-5 5 3 3 6-5zM3 20l5-6 2 2-5 6zm11-1 5-5 1.8 1.8-5 5zm-11-4 1.8-1.8 5 5L8 20zM17 19l2-2 3 3-2 2z"/>',
     wifi: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4" d="M2 8q10-9 20 0M5 12q7-6.5 14 0M8.5 16q3.5-3.3 7 0"/><circle cx="12" cy="19.5" r="1.7"/>',
     book: '<path fill="none" stroke="currentColor" stroke-width="1.8" d="M2 4q5-1 10 2 5-3 10-2v15q-6-1-10 2-4-3-10-2zM12 6v15M5 8l4 1M5 12l4 1m6-4 4-1m-4 5 4-1"/>',
+    compare:'<path d="M3 4h10l-2-2h3l4 4-4 4h-3l2-2H3zm18 12H11l2-2h-3l-4 4 4 4h3l-2-2h10z"/>',
+    report:'<path d="M3 13h4v8H3zm7-5h4v13h-4zm7-5h4v18h-4z"/>',
+    locate:'<path d="M12 1v6m0 10v6M1 12h6m10 0h6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2"/>',
     sound: '<path d="M2 9h4l6-5v16l-6-5H2z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>',
     mute: '<path d="M2 9h4l6-5v16l-6-5H2z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M15 9l6 6m0-6-6 6"/>',
     charge:'<path d="M1 3h6l8 9-8 9H1l8-9zm9 0h6l8 9-8 9h-6l8-9z"/>',
+    retreat:'<path d="M23 3h-6l-8 9 8 9h6l-8-9zm-10 0H7l-7 9 7 9h6l-7-9z"/>',
+    blast:'<path d="M11 0l3 7 7-4-3 7 6 2-6 3 3 7-8-4-3 6-2-7-8 2 5-7-5-5 8 1zM9 13l3 3 4-4-4-3z" fill-rule="evenodd"/>',
     fort:'<path d="M3 3h4v4h3V3h4v4h3V3h4v8l-2 2v6h2v2h-7v-6h-4v6H3v-2h2v-6l-2-2z"/>',
     pause:'<path d="M5 4h5v16H5zm9 0h5v16h-5z"/>',
     close:'<path fill="none" stroke="currentColor" stroke-width="2" d="M5 5l14 14M5 19 19 5"/>',
@@ -28,9 +35,12 @@
 
   let s=null, side=0, mode="home", page="", started=false, paused=false, finished=false;
   let speed=1, lastSeq=0, queueKey="", ip="", toastTimer, hideZoom, selected=null;
-  let plan=null,tracking=null;
+  let plan=null,tracking=null,chargePending=false,retreatPending=false,routeIndex=-1;
+  const fallbackName = line => ["","一线","二线","三线","基地"][line];
   let gesture=null, lastTap=null, inspectionIds=[];
   let squad=null, supplyStart=-1, preview=null;
+  let balances=localStorage.getItem("compareEconomy")==="1";
+  const local=x=>side===1?Sim.WIDTH-x:x;
   const raidSeen=[-1,-1], lastImpact=[-1,-1];
   const savedLevel=localStorage.getItem("difficulty");
   let difficulty=Sim.difficulties.findIndex((_,i)=>String(i)===savedLevel);
@@ -61,6 +71,7 @@
   const row=(...opts)=>'<div class="options">'+opts.join("")+'</div>';
   function modal(id,heading,body,close=true) {
     gesture=lastTap=null;
+    showSectors(false);
     cancelBuild();
     cancelSelection();
     clearCard();
@@ -84,30 +95,149 @@
     toastTimer=setTimeout(()=>$("#toast").hidden=true,ms);
   }
   function guide() {
-    modal("guide","作战手册",`<div class="guide">
-      <p><b>占地</b>地面部队推进可扩大绿色建造区。撤军后保留土地，直到敌军夺回。</p>
-      <p><b>经济</b>双方开局 500 金，基础收入每秒 12 金。每座矿场每秒增加 10 金，工厂增加 4 金。各档人机遵循相同规则。</p>
-      <p><b>建设</b>拖建筑卡到建造区松手，数量不限。相邻建筑可部分重叠，反复点重叠处切换查看。拆除返还一半造价。矿场和工厂的收入、产速加成均可叠加。</p>
-      <p><b>训练</b>点卡片生产，长按看克制。每卡独立冷却。步兵一班 3 人，独立开火。</p>
-      <p><b>守备</b>新兵自动前往前线。青盾表示驻防，橙色准星表示反击。消灭目标或失去视野后回防。战斗机和轰炸机需下令出击。</p>
-      <p><b>指挥</b>点「选择」，从左上向右下拖框。横滑后点地面驻守、点敌军集火或点「进攻」推进。再点「取消选择」可退出。</p>
-      <p><b>技能</b>空袭、空投、抢修和速射共享 100 点能量。空袭只覆盖前线一屏。</p>
-      <p><b>抢修</b>拖到前线一屏内，松手锁定小框内的己方部队和建筑，主基地除外。每秒恢复 8% 耐久，持续 5 秒。离开仍有效，后来进入的单位不受益。</p>
-      <p><b>补给</b>停火后地图中央随机空投。派地面部队争夺，同一方不能连续领取。</p>
-      <p><b>迷雾</b>蓝色虚线标示侦察范围。敌军开火会暴露其前方阵地 4 秒。</p>
-      <p><b>战场</b>横滑移动镜头，双击缩放。先摧毁敌方基地即胜。${Sim.OVERTIME} 秒后部队加速、火力增强，基地不会自动掉血。</p></div>`+
-      row(option("codex","兵种与克制",true)));
+    guidePage("orders");
   }
-
-  function codex(group="turret") {
+  function guidePage(section) {
+    const groups={orders:"指挥操作",fronts:"攻防与补给",base:"建设与复盘",skills:"战术技能"};
+    const nav=Object.entries(groups).map(([id,name])=>'<button data-manual="'+id+'" class="'+
+      (id===section?"active":"")+'">'+name+'</button>').join("");
+    const items={
+      orders:[
+        ["开战","人机对战先选难度，首次生产、建造或下令后计时。联机双方连同一 Wi-Fi 或热点，一方建房，另一方输入房主地址。"],
+        ["视角","横滑移动镜头，双击空地或点时钟切换缩放。点右上「战区」跳到基地、各道防线或交火区。"],
+        ["调兵","点「选择」，从左上向右下拖框或点选单个单位。选定后可横滑或跳转战区，再点地面驻守、点敌军集火或点「进攻」推进。"],
+        ["驻防","常规部队自动赴前线。青盾表示驻防，橙色准星表示反击。失去目标后回防。「全军出击」让待命自爆队跟随最前方的主战、重坦或天启，不会自动冲锋。"],
+        ["全军撤退","部队撤回最前方仍存的己方防线，失守时自动改往下一线，三线全失则撤回基地。撤退不受探索减速。"],
+        ["召回战机","点「全军撤退」也会召回战斗机和轰炸机。停止开火和投弹，已投航弹照常落下。掉头不重置一屏受击距离，提前返航不补血。整备中的飞机也会回基地待命，再次出击需重新下令。"],
+        ["自爆冲锋","看到「跟随」后，自爆队会在坦克后方等候。等坦克头顶出现「掩护」，再点「自爆冲锋」派出跟随和待命的全部编队。坦克阵亡会自动换车，失去全部掩护坦克后原地待命。"],
+        ["分批出击","待命数按编队计，每班自爆兵或每辆自爆战车算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
+        ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
+      ],
+      fronts:[
+        ["目标","从左向右进攻，击毁敌方主基地即胜。先摧毁当道全部固定塔，才能攻打下一道。第三道陷落后基地失去保护。"],
+        ["纵深","从一线到三线，固定塔每座耐久 "+Sim.FORTS.map(f=>f.hp).join(" / ")+"，对地火力分别为普通塔的 "+Sim.FORTS.map(f=>f.ground).join(" / ")+" 倍，对空为 "+Sim.FORTS.map(f=>f.air).join(" / ")+" 倍。主基地耐久 7600。"],
+        ["探索","进入敌方缓冲区即开始驻留计时，通往二线需 45 秒，三线需 30 秒。同时记录最远推进距离。驻留满时和推进到 60% 两项都完成，才永久解除该段限速。"],
+        ["接力","可先让一个班守在入口，等计时完成后再派主力推进，也可以先冲到 60% 再回守入口。两项可由不同部队完成。驻留未满时，整段空地无人会重新计时。已完成的条件永久保留。"],
+        ["通行","步兵、装甲和有武器的常规空军可以探索。支援兵和建筑不能占点。战斗机与轰炸机快速掠过，既不减速也不计时。"],
+        ["占地","地面部队推进可扩大建造区。撤军后保留土地，敌军反推可以收回。守住前沿才能安全扩建。"],
+        ["补给","点空投提示定位，派地面部队独占 1.6 秒，空军协同可加快进度。常规箱有战备金、能量、速射、维修、强攻、防护六种，上一箱得主需让出下一只常规箱。"],
+        ["破线空投","一线或二线失守时，下一片空地立即空投强攻或防护，双方都能抢。强攻使部队和防御塔增伤 "+Tactics.FIELD_BONUS+"%，防护使其减伤 "+Tactics.FIELD_BONUS+"%，持续 "+Tactics.COMBAT_SECONDS+" 秒。两者互相替换，不影响主基地与技能空袭。"],
+        ["守线储备","剩余防线较少的一方在己方缓冲区夺取强攻或防护，可储备 "+Tactics.RESERVE_SECONDS+" 秒。最前方预设塔首次命中敌人时启用强攻，首次遇袭时启用防护。该线预设塔的效果提高至 "+Tactics.LINE_BONUS+"%。"],
+        ["迷雾","蓝色虚线标出侦察范围。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。"],
+        ["配兵","步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。"],
+        ["磁轨穿透","磁轨炮和穿甲歼击车由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
+        ["自爆","自爆兵和自爆战车接敌或被击毁时原地炸一次，只伤敌方地面目标，半径分别为 108 和 133。直接撞上固定塔可造成全额基础伤害，提前被击毁和波及邻塔仍按范围衰减。"],
+        ["坦克掩护","全军出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
+        ["拦截","用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
+        ["空中堡垒","主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。"],
+        ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
+        ["防空","把防空车跟在坦克后面，别让轰炸机一次炸穿整列车队。建多座防空塔时试试间隔 210，能减少同一枚航弹波及的塔数。"],
+        ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机对固定塔的伤害仅有 12%，有引导时为 35%。"],
+        ["决战",time(Sim.OVERTIME)+" 起部队加速、火力增强。出击地面部队越过中线后逐渐减伤，最高 72%。16 至 18 分钟，双方预设塔的决战加成逐渐消退，保留各线原有火力。基地不会自动掉血。"],
+      ],
+      base:[
+        ["经济","点左上「经济」切换双方库存、每秒收入、生产倍率和累计收入。累计收入不含开局金币。开关状态在本机保留。"],
+        ["矿场","双方基础收入每秒 12 金。第 1～4 座矿场各加 10 金，第 5～12 座各加 6 金，此后每座再加 3 金。"],
+        ["工厂","第 1～2 座各加 4 金和约 54% 基础产速，第 3～6 座各加 3 金和 26% 基础产速，此后每座加 2 金和 10% 基础产速。"],
+        ["建造","点矿场或工厂会自动在后方选址，移出原卡片松手取消，长按查看本次增益。其他建筑仍可拖到绿色区域松手，或先点卡片再选址。落成后无法手动搬迁。"],
+        ["合并","矿场与工厂各自同级二合一。基础为 0 级，2、4、8 座分别合为 1、2、3 级。3 级封顶，可建多座。耐久相加，已有损伤保留，收益按同类总份数递减。"],
+        ["拆除","建筑可部分重叠，反复点同一位置或按「切换」逐座选择。拆除返还部分费用。初始防线的固定塔不可拆。"],
+        ["复盘","战后或从主界面查看近五局。点曲线对比同一时刻的数据，双指或按加减号缩放，放大后横滑时间轴。按兵种对比伤害、战损比、交换金额和恢复量，点列名排序。"],
+        ["人机","各难度的造价、收入和火力相同。简单分批推进，中等会换兵回援，困难开始集火和建前哨，精英会安排重装先行和技能掩护。"],
+        ["噩梦","根据实时公开经济数据、战损和侦察敌情调整行动。每次重选战术有九成概率选择当前最高分，一成选择次高分。"],
+      ],
+      skills:[
+        ["回能","每造成 100 伤害回 1 点，每承受 200 伤害回 1 点。零散命中累计，每秒分别最多回 4 点和 2 点。护盾吸收和过量伤害不计。每秒另回 1 点，首次出击每队 +7，击毁整队或建筑 +4。"],
+        ["能量","所有技能共享 100 能量，独立冷却。按住抢修、铁幕、磁暴拖到前线小框内，松手锁定。也可先点按钮，再点战场。主基地不受这三种技能影响。"],
+        ["抢修","每秒恢复最大耐久的 8%，持续 5 秒。固定塔每秒最多恢复 120。移出选区仍有效，后来进入的单位不受益。"],
+        ["铁幕","为选中的友军和建筑提供 8 秒护盾，每个目标抵挡最大耐久的 40%，最多 300 点。"],
+        ["磁暴","锁定已发现的敌方装甲与建筑，瘫痪 4 秒。装甲停止移动和开火，建筑停火停产。"],
+        ["空降","投下 2 名火箭兵、1 名步枪兵和 2 名突击兵，共占 1 个名额。开伞后 2.6 秒内会被对空火力拦截。先用磁暴压制防空，再让幸存者落地出击。"],
+        ["空中支援","空袭扫过前线一屏，削弱地面目标。速射让全军攻速增加 35%，持续 8 秒。"],
+      ],
+    };
+    modal("guide","作战手册",'<nav class="guideTabs">'+nav+'</nav><div class="guide">'+
+      items[section].map(([name,body])=>'<p><b>'+name+'</b>'+body+'</p>').join("")+'</div>'+
+      row(option("compare","兵种对比",true)));
+  }
+  const pair=["tank","apocalypse"];
+  let picker=0, returnGuide=false;
+  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?"空地":"仅对地";
+  const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
+  const weaponPower=d=>{
+    const count=d.burst||d.volleyOffsets?.length||d.bombCount;
+    if(count)return d.damage+" × "+count+(d.bombCount?" 枚 / 架次":" 发");
+    return d.heal?"治疗 "+d.heal:d.damage||"—";
+  };
+  const cadence=d=>{
+    if(d.suicide)return "自爆一次";
+    if(!d.reload)return "—";
+    const form=d.heal?"治疗":d.bombCount?"投弹":d.burstInterval||d.automatic?"连射":"射击";
+    return form+"间隔 "+(d.burstInterval||d.reload)+"秒";
+  };
+  function reloadInfo(d) {
+    if(d.flyby)return "离场整备 "+d.turnaround+"秒";
+    if(d.independentBarrels)return "每管独立装填 "+d.reload+"秒";
+    if(d.burst)return "末发后装填 "+d.reload+"秒";
+    if(d.volleyOffsets)return "首发起每轮 "+d.reload+"秒";
+    return "";
+  }
+  function weaponEffect(d) {
+    if(d.independentBarrels)return "前四发 0 / "+d.burstInterval+" / "+d.reload+" / "+(d.reload+d.burstInterval).toFixed(2)+"秒";
+    if(d.chainLimit)return "连锁至多 "+d.chainLimit+" 个 · 每跳 "+Math.round(d.chainFactor*100)+"%";
+    if(d.forks)return "折射 "+d.forks+" 路 + 步兵 "+d.infantryForks+" 路";
+    if(d.focusLimit)return "连续锁定最高 "+(1+(d.focusLimit-1)*d.focusGain)+" 倍";
+    if(d.penetration)return "穿透 "+d.penetration.length+" 格 · "+d.penetration.map(v=>Math.round(v*100)+"%").join(" / ");
+    if(d.suicide)return "贴塔自爆 "+d.damage+" · 坦克可掩护";
+    if(d.effect==="flame")return "贯穿并灼烧";
+    return "";
+  }
+  function splashInfo(d) {
+    const radius=d.splash||(d.airSplash?"对空 "+d.airSplash:"");
+    return d.flakRadius?radius+" / 掠袭 "+d.flakRadius:radius;
+  }
+  function compare() {
+    if(page!=="codex")returnGuide=page==="guide";
+    const pairCards=pair.map(id=>Sim.catalog[id]);
+    const dual=pairCards.some(d=>d.secondary);
+    const choose=(d,i)=>'<button data-picker="'+i+'"><span></span><div><b>'+d.name+(d.squad?" ×"+d.squad:"")+
+      '</b><small>点此更换 '+icon("compare")+'</small></div></button>';
+    const stat=(label,value)=>'<div class="versusStat"><strong>'+value(pairCards[0])+'</strong><span>'+label+
+      '</span><strong>'+value(pairCards[1])+'</strong></div>';
+    const stats=[
+      ["造价 / 生产",d=>d.cost+" 金　"+d.time+"s"],
+      ["卡片冷却",d=>d.cooldown+"s"],
+      ["耐久 / 移速",d=>d.hp+"　"+(d.speed||"固定")],
+      ["侦察 / 射程",d=>d.sight+"　"+(d.suicide?"接敌 "+d.range:weaponRange(d))],
+      ["主武器目标",weaponTarget],
+      ["基础威力",d=>d.income?"首座 +"+d.income+" 金/秒":weaponPower(d)],
+      ["开火节奏",cadence],
+      ...(pairCards.some(reloadInfo)?[["装填 / 整备",d=>reloadInfo(d)||"—"]]:[]),
+      ...(pairCards.some(weaponEffect)?[["攻击效果",d=>weaponEffect(d)||"—"]]:[]),
+      ["溅射半径",d=>splashInfo(d)||"—"],
+      ...(dual?[
+        ["独立副炮",d=>d.secondary?weaponTarget(d.secondary)+"　射程 "+weaponRange(d.secondary):"—"],
+        ["副炮火力",d=>d.secondary?d.secondary.damage+"　"+d.secondary.reload+"s / 发":"—"],
+      ]:[]),
+      ["提防",d=>d.counter],
+    ];
+    modal("compare","兵种对比",'<div class="versus'+(dual?' dualWeapons':'')+'">'+choose(pairCards[0],0)+'<span>VS</span>'+choose(pairCards[1],1)+'</div>'+
+      '<div class="versusDesc">'+pairCards.map(d=>'<span>'+d.desc+'</span>').join("")+'</div>'+
+      '<div class="versusStats">'+stats.map(args=>stat(...args)).join("")+'</div>'+
+      '<small class="compareNote">生产与造价按整班计 · 火力按单体计算 · 连射显示单发伤害 × 每轮发数</small>');
+    all(".versus button>span").forEach((node,i)=>sprite(node,pair[i],i?"#ffd076":"#52f5d0"));
+  }
+  function codex(group=Sim.catalog[pair[picker]].group) {
     const tabs=all("[data-tab]").map(t=>'<button data-group="'+t.dataset.tab+'" class="'+
       (group===t.dataset.tab?"active":"")+'">'+t.textContent.trim()+'</button>').join("");
-    modal("codex","兵种与克制",'<nav>'+tabs+'</nav><div id="entries"></div>');
+    modal("codex","选择"+(picker?"右":"左")+"侧兵种",'<nav>'+tabs+'</nav><div id="entries"></div>');
     for(const d of Object.values(Sim.catalog).filter(d=>d.group===group)) {
-      const card=document.createElement("div");
-      card.innerHTML='<span></span><div><b>'+d.name+(d.squad?" ×3":"")+'</b>　'+d.desc+'<br><small>侦察 '+d.sight+' · 冷却 '+d.cooldown+'s · 提防 '+d.counter+'</small></div>';
+      const card=document.createElement("button");
+      card.dataset.choose=d.id;
+      if(d.id===pair[picker])card.classList.add("active");
+      card.innerHTML='<span></span><div><b>'+d.name+(d.squad?" ×"+d.squad:"")+'</b>　'+d.desc+'<br><small>'+d.cost+' 金 · 冷却 '+d.cooldown+'s · 提防 '+d.counter+'</small></div>';
       $("#entries").append(card);
-      sprite(card.firstChild,d.id);
+      sprite(card.querySelector("span"),d.id);
     }
   }
 
@@ -134,6 +264,7 @@
     const box=$("#cards");
     box.replaceChildren();
     const cards=Object.values(Sim.catalog).filter(d=>d.group===tab);
+    box.classList.toggle("dense",cards.length>=8);
     box.style.gridTemplateColumns="repeat("+cards.length+",minmax(0,1fr))";
     for(const unit of cards){
       const item=document.createElement("button");
@@ -151,7 +282,8 @@
     hud();
   }
 
-  const spellLabels={strike:"前线一屏 · 削弱",drop:"前线增援 3 人",repair:"拖选 · 每秒 8% × 5",haste:"攻速 +35% · 8 秒"};
+  const spellLabels={strike:"前线削弱",drop:"增援 "+Tactics.SQUAD.length+" 人",repair:"拖选回血",shield:"拖选护盾",emp:"拖选瘫痪",haste:"攻速 +35%"};
+  const targeted=id=>id==="repair" || id==="shield" || id==="emp";
   for (const [id,label] of Object.entries(spellLabels)) {
     const b=document.createElement("button");
     b.dataset.spell=id;
@@ -183,17 +315,31 @@
     $("#strike b").textContent=me.energy+"/100";
     $("#strike i").style.transform="scaleX("+me.energy/100+")";
     const buffs=[];
+    for(const id of [side,1-side]) {
+      const team=s.teams[id], b=team.combatSupply;
+      if(!b || b.until<=s.time)continue;
+      const title=(id===side?"我方":"敌方")+(b.kind==="assault"?"增伤":"减伤");
+      const line=b.line && b.line===team.line;
+      const bonus=Tactics.FIELD_BONUS+"%"+(line?" · "+fallbackName(b.line)+"塔 "+Tactics.LINE_BONUS+"%":"");
+      buffs.push(title+(b.standby?" · "+fallbackName(b.line)+"储备":" "+bonus)+" "+Math.ceil(b.until-s.time)+"s");
+    }
     if(me.hasteUntil>s.time)buffs.push("攻速 ↑ "+Math.ceil(me.hasteUntil-s.time)+"s");
     if(me.serviceUntil>s.time)buffs.push("维修物资 "+Math.ceil(me.serviceUntil-s.time)+"s");
     if(me.repair?.end>s.time)buffs.push("抢修 "+Math.ceil(me.repair.end-s.time)+"s");
+    if(me.shield?.end>s.time)buffs.push("铁幕 "+Math.ceil(me.shield.end-s.time)+"s");
+    if(me.emp?.end>s.time)buffs.push("磁暴 "+Math.ceil(me.emp.end-s.time)+"s");
     $("#buffs").hidden=!buffs.length;
-    $("#buffs").textContent=buffs.join("　");
+    $("#buffs").textContent=buffs.join("\n");
     const box=s.supply;
     $("#supply").hidden=!box;
     if(box) {
       const state=box.blockedSide===side?"已领过":box.contested?"争夺中":box.side!==null?
         (box.side===side?"我方 ":"敌方 ")+Math.floor(box.progress*100)+"%":box.landAt>s.time?"空投中":Math.ceil(box.expiresAt-s.time)+" 秒";
-      $("#supply b").textContent="中路 · "+Tactics.supplies[box.kind].name+"　"+state;
+      const location=local(box.x);
+      const sector=location<Sim.WIDTH/2?"我方":location>Sim.WIDTH/2?"敌方":"中央";
+      const label=box.kind==="assault"?"增伤 "+Tactics.FIELD_BONUS+"%":
+        box.kind==="guard"?"减伤 "+Tactics.FIELD_BONUS+"%":Tactics.supplies[box.kind].name;
+      $("#supply b").textContent=sector+" · "+label+"　"+state;
       if(supplyStart!==box.start) {
         supplyStart=box.start;
         Sfx.play("supply");
@@ -203,9 +349,74 @@
   function airborne() {
     return s.units.filter(u=>u.side===side && Sim.catalog[u.id].flyby && !u.holding);
   }
+  function economyHud() {
+    $("#compareEconomy").setAttribute("aria-pressed",String(balances));
+    $("#balances").hidden=!balances;
+    $("#match").classList.toggle("balances",balances);
+    if(!balances)return;
+    const pair=Sim.economySnapshot(s);
+    for(const [prefix,team] of [["own",pair[side]],["foe",pair[1-side]]]) {
+      $("#"+prefix+"Gold").textContent=Math.floor(team.gold);
+      $("#"+prefix+"Income").textContent="+"+team.income;
+      $("#"+prefix+"Rate").textContent="×"+Number(team.rate).toFixed(2);
+      $("#"+prefix+"Earned").textContent=Math.floor(team.earned);
+    }
+  }
+  function showSectors(open) {
+    $("#sectors").hidden=!open;
+    $("#navigate").setAttribute("aria-expanded",String(open));
+    $("#match").classList.toggle("navigating",open);
+  }
+  function jump(sector) {
+    if(!live() || showing())return;
+    showSectors(false);
+    if(selected!==null)cancelSelection();
+    tracking=null;
+    $("#zoomHint").hidden=$("#toast").hidden=true;
+    const front=local(Sim.front(s,side));
+    let x;
+    if(sector==="home")x=0;
+    else if(sector==="enemy")x=Sim.WIDTH;
+    else if(sector==="middle")x=Sim.WIDTH/2;
+    else if(sector==="front") {
+      // Choose the foremost visible firefight. Hidden desktop-host events
+      // must not reveal the enemy's position through the camera.
+      for(const e of s.events) {
+        if(e.type!=="shot" || !Sim.eventVisible(s,side,e))continue;
+        const at=local((e.x+e.tx)/2);
+        if(Number.isFinite(at) && (x===undefined || Math.abs(at-front)<Math.abs(x-front)))x=at;
+      }
+      x??=front+160;
+    } else {
+      const center=Sim.LINES[Math.abs(Number(sector))-1];
+      x=Number(sector)<0?Sim.WIDTH-center:center;
+    }
+    Renderer.center(x);
+    if(plan)placementHint();
+  }
+  function routeHud(me) {
+    const i=Sim.GAPS.findIndex((gap,n)=>s.teams[1-side].line>n+1 && !Sim.routeClear(me,n));
+    if(routeIndex>=0 && Sim.routeClear(me,routeIndex))
+      toast("前往敌方"+fallbackName(routeIndex+2)+"的路线已探明",2100);
+    routeIndex=i;
+    $("#scouting").hidden=i<0;
+    if(i<0)return;
+    const gap=Sim.GAPS[i], ticks=me.scouting[i], reach=me.scoutReach[i];
+    const seconds=Math.ceil((gap.ticks-ticks)*gap.seconds/gap.ticks);
+    $("#scouting b").textContent="敌"+fallbackName(i+2);
+    const depth=$("#routeDepth"), stay=$("#routeStay");
+    depth.textContent=reach>=gap.required?"推进 "+gap.required+"% ✓":"推进 "+reach+"% / "+gap.required+"%";
+    stay.textContent=seconds?"驻留还需 "+seconds+" 秒":"驻留 "+gap.seconds+" 秒 ✓";
+    depth.style.setProperty("--part",reach/gap.required);
+    stay.style.setProperty("--part",ticks/gap.ticks);
+    depth.classList.toggle("met",reach>=gap.required);
+    stay.classList.toggle("met",!seconds);
+  }
   function hud() {
     const me=s.teams[side];
     skillHud(me);
+    routeHud(me);
+    economyHud();
     if(squad?.ids.length) {
       squad.ids=squad.ids.filter(id=>s.units.some(u=>u.uid===id && !u.returning));
       if(!squad.ids.length)clearSquad();
@@ -216,7 +427,7 @@
     cam.hidden=jets.length===0 || !!plan;
     cam.classList.toggle("active",tracking!==null);
     const first=jets.find(j=>!j.returning);
-    if(!cam.hidden)cam.textContent=first?(tracking===null?"跟随空袭":"停止跟随"):
+    if(!cam.hidden)cam.textContent=first?(tracking!==null?"停止跟随":first.retreating?"跟随返航":"跟随空袭"):
       "返航 "+Math.max(1,Math.ceil(Math.min(...jets.map(j=>j.returnAt))-s.time))+" 秒";
     if(selected!==null)inspectionHud();
     $(".base.us strong").textContent=me.hp;
@@ -225,6 +436,7 @@
     $(".them i").style.transform="scaleX("+s.teams[1-side].hp/s.teams[1-side].maxHp+")";
     $("#gold").textContent=me.gold;
     $("#wallet").classList.toggle("compact",me.gold>=10000 || me.income>=100);
+    $("#wallet").classList.toggle("large",me.gold>=100000);
     $("#income").textContent="+"+me.income+"/秒";
     const rate=Sim.productionRate(s,side);
     $("#productionRate").textContent=rate>1?"×"+rate.toFixed(2):"";
@@ -234,9 +446,21 @@
     }
     $("#clock").textContent=time(s.time);
     $("#clock").style.color=s.time>=Sim.OVERTIME?"#ff7867":"";
-    const reserve=new Set(s.units.filter(u=>u.side===side && (u.holding || u.guard)).map(Sim.unitKey)).size;
+    const regular=s.units.filter(u=>u.side===side && Sim.catalog[u.id].speed && !Sim.catalog[u.id].suicide && !u.returning);
+    const reserve=new Set(regular.filter(u=>u.holding || u.guard).map(Sim.unitKey)).size;
     $("#reserve b").textContent=reserve;
-    $("#attack").classList.toggle("idle",!reserve && !s.units.some(u=>u.side===side && (u.destination!==undefined || u.focusUid || u.counterUid)));
+    $("#armyCount").textContent=Sim.armyCount(s,side)+"/"+Sim.MAX_ARMY;
+    const {count,following,canJoin}=Sim.chargeStatus(s,side);
+    $("#attack").classList.toggle("idle",!reserve && !canJoin && !regular.some(u=>u.destination!==undefined || u.focusUid || u.counterUid));
+    $("#chargeState").textContent=following ? (following===count?"跟随":"跟随 "+following+"/") : "待命";
+    $("#chargeCount").textContent=count;
+    $("#charge").disabled=!count || chargePending || s.winner!==null;
+    const troops=s.units.filter(u=>u.side===side && u.hp>0 && Sim.catalog[u.id].speed);
+    const withdrawing=troops.some(u=>u.retreating);
+    $("#retreatLine").textContent=(withdrawing?"撤向":"回到")+fallbackName(me.line);
+    const newDrop=me.drop?.units[0]?.squadId;
+    $("#retreat").disabled=retreatPending || s.winner!==null ||
+      (!(newDrop!=null && newDrop!==me.retreatDropId) && !troops.some(u=>u.retreatLine!==me.line || u.counterUid));
     for(const card of all(".card")) {
       const id=card.dataset.id, cd=Sim.buyCooldown(s,side,id);
       card.classList.toggle("dim",!!Sim.reason(s,side,id));
@@ -274,7 +498,8 @@
     side=which==="guest"?1:0;
     s=state||Sim.create(solo()?{difficulty}:{ai:false});
     started=!solo();
-    finished=false; paused=false; speed=1;
+    loggedMinute=-1;
+    finished=false; paused=false; speed=1; chargePending=retreatPending=false; routeIndex=-1;
     lastSeq=0; lastSend=0; queueKey="";tracking=null;supplyStart=-1;
     raidSeen.fill(-1);lastImpact.fill(-1);
     $("#home").hidden=true;
@@ -288,6 +513,7 @@
     if(solo())showDifficulty();
     switchTab("build");
     Renderer.magnify(null);
+    Renderer.center(Sim.LINES[0]);
     Renderer.frame(s,side,animation);
     now=lastReceive=performance.now();
     Sfx.play("start");
@@ -311,20 +537,25 @@
       (solo()?matchDifficulty():"<p>联机对战仍在进行，离开将断开连接。</p>")+
       row(option("home","主界面"),option("guide","手册"),option("sound",Sfx.enabled()?"音效开":"音效关"),option("back","继续战斗",true)));
   }
-  function results() {
+  function results(returning=false) {
     finished=true;
     const win=s.winner===side, draw=s.winner===2;
-    if(!draw)Sfx.play(win?"win":"loss");
+    if(!returning) {
+      if(!draw)Sfx.play(win?"win":"loss");
+      BattleReview.save(s,side,solo());
+    }
     const title=draw?"双方基地同时被摧毁":win?"战斗胜利":"基地陷落";
     const health=(label,team)=>'<div>'+icon("fort")+label+'<strong>'+team.hp+'</strong></div>';
     const detail=(solo()?matchDifficulty():"")+
       '<div class="finalHealth">'+health("我方基地",s.teams[side])+health("敌方基地",s.teams[1-side])+'</div>'+
       "<p>作战时间　"+time(s.time)+"　　 击毁敌军　"+Number(s.teams[side].kills)+"</p>";
-    modal("result",title,detail+row(option("home","返回主界面",!solo()),solo()?option("solo","再来一局",true):""),false);
+    modal("result",title,detail+row(option("home","主界面"),option("review","战后复盘",true),solo()?option("solo","再来一局"):""),false);
     if(mode==="guest")Renderer.frame(s,side,animation);
   }
   function issue(action) {
     if(!live() || showing())return;
+    if(action.type==="charge" && (chargePending || !Sim.chargeCount(s,side)))return;
+    if(action.type==="retreat" && (retreatPending || $("#retreat").disabled))return;
     if(action.ids) {
       const selected=new Set(action.ids);
       const leaders=new Map();
@@ -335,7 +566,11 @@
     if(side) {
       if(action.type==="buy") error=Sim.reason(s,side,action.id,action.position);
       if(action.type==="skill") error=Tactics.reason(s,side,action.id,action.position);
-      if(!error) Room.send(JSON.stringify(action));
+      if(!error) {
+        if(action.type==="charge")chargePending=true;
+        if(action.type==="retreat")retreatPending=true;
+        Room.send(JSON.stringify(action));
+      }
     } else error=Sim.command(s,side,action);
     if(error) {cancelBuild();toast(error);Sfx.play("error");return;}
     cancelBuild();
@@ -352,7 +587,12 @@
         Renderer.center(side?Sim.WIDTH-mid:mid);
       }
     }
-    if(action.type!=="strike")Sfx.play(action.type);
+    if(action.type==="retreat") {
+      tracking=null;
+      toast("全军撤向我方"+fallbackName(s.teams[side].line)+(airborne().length?" · 掠袭机回基地待命":""));
+      Sfx.play("retreat");
+    } else if(action.type==="charge")Sfx.play("attack");
+    else if(action.type!=="strike")Sfx.play(action.type==="skill" && ["emp","shield"].includes(action.id)?action.id:action.type);
     hud();
   }
 
@@ -400,6 +640,11 @@
     return Number.isFinite(v?.time) && Array.isArray(v.teams?.[1]?.sightBands) &&
       v.teams[1].sightBands.every(b=>Number.isFinite(b.left)&&Number.isFinite(b.right)&&b.left<=b.right&&b.left>=0&&b.right<=Sim.WIDTH) &&
       !!v.teams[1].buyReady && !!v.teams[1].skillReadyAt &&
+      Sim.GAPS.every((g,i)=>Number.isInteger(v.teams[1].scouting?.[i]) && v.teams[1].scouting[i]>=0 &&
+        v.teams[1].scouting[i]<=g.ticks && Number.isInteger(v.teams[1].scoutReach?.[i]) &&
+        v.teams[1].scoutReach[i]>=0 && v.teams[1].scoutReach[i]<=g.required) &&
+      Array.isArray(v.economy) && v.economy.length===2 &&
+      v.economy.every(e=>[e?.gold,e?.income,e?.rate,e?.earned].every(Number.isFinite)) &&
       (!v.supply || Object.hasOwn(Tactics.supplies,v.supply.kind)) && Array.isArray(v.units) &&
       Number.isFinite(v.teams[1].buildEdge) && v.teams[1].buildEdge>=Sim.BUILD_MIN &&
       v.teams[1].buildEdge<=Sim.WIDTH-Sim.BUILD_MIN && v.units.length<=Sim.MAX_VIEW_UNITS &&
@@ -421,24 +666,33 @@
     try {
       const m=JSON.parse(data);
       if(mode==="host") {
-        if(!["attack","buy","sell","strike","move","skill"].includes(m.type))return;
+        if(!["attack","retreat","charge","buy","sell","strike","move","skill"].includes(m.type))return;
         const error=Sim.command(s,1,m);
         if(error)Room.send(JSON.stringify({type:"error",error}));
       } else if(mode==="guest" || mode==="joining") {
-        if(m.type==="error")return toast(String(m.error).slice(0,38));
+        if(m.type==="error"){
+          if(chargePending || retreatPending){chargePending=retreatPending=false;hud();}
+          return toast(String(m.error).slice(0,38));
+        }
         if(m.type!=="state" || !validState(m.s))return disconnect("对方游戏版本不兼容");
         if(mode==="joining")start("guest",m.s);
-        else s=m.s;
+        else {
+          s=m.s;
+          if(chargePending || retreatPending){chargePending=retreatPending=false;hud();}
+        }
         lastReceive=performance.now();
         if(s.winner!==null){hud();results();}
       }
     }catch (err){console.error("Room data: "+err.message);disconnect("无法读取对战数据，请重新连接");}
   };
   window.goBack=()=>{
+    if(!$("#sectors").hidden)return showSectors(false);
     if(plan)return cancelBuild();
     if(squad || !$("#skills").hidden)return cancelSelection();
     if(selected!==null)return cancelSelection();
-    if(page==="codex")return guide();
+    if(page==="codex")return compare();
+    if(page==="compare" && returnGuide)return guide();
+    if(page==="review" && finished)return results(true);
     if(page==="guide" && s)return pause();
     if(page==="hosting" || page==="join")return lan();
     if(page==="joining"){Room.close();return join();}
@@ -458,7 +712,14 @@
     now=performance.now();
   };
   const actions={
-    back:goBack,solo:()=>start("solo"),guide,codex,lan,host,join,connect,pause,home,cancelBuild,
+    back:goBack,solo:()=>start("solo"),guide,compare,lan,host,join,connect,pause,home,cancelBuild,
+    review:()=>BattleReview.open(modal),
+    compareEconomy(){
+      balances=!balances;
+      localStorage.setItem("compareEconomy",balances?"1":"0");
+      economyHud();
+    },
+    navigate:()=>showSectors($("#sectors").hidden),
     locateSite(){
       if(!plan || plan.dragging)return;
       Renderer.center(plan.position);
@@ -470,6 +731,15 @@
     },
     cancel:cancelSelection,
     attack:()=>issue({type:"attack"}),
+    retreat:()=>issue({type:"retreat"}),
+    charge:()=>issue({type:"charge"}),
+    scouting(){
+      const gap=Sim.GAPS[routeIndex];
+      if(!gap)return;
+      tracking=null;
+      Renderer.center(gap.mark);
+      toast("全段驻留 "+gap.seconds+" 秒 + 推进至 "+gap.required+"% · 先后不限，可换兵接力",2500);
+    },
     skills(){
       const open=$("#skills").hidden;
       cancelBuild();
@@ -480,8 +750,8 @@
     supply(){
       if(!s.supply)return;
       tracking=null;
-      Renderer.center(Sim.WIDTH/2);
       const box=s.supply;
+      Renderer.center(local(box.x));
       toast(box.blockedSide===side?"上次已领取，本箱留给对方":Tactics.supplies[box.kind].desc+" · 派地面部队争夺",2200);
     },
     select(){
@@ -534,44 +804,46 @@
   // synthetic click immediately after a building was dragged onto the field.
   let buttonPress;
   function clearPreview() {
+    if(preview?.id)$('[data-spell="'+preview.id+'"]').classList.remove("aimed");
     preview=null;
     $("#repairAim").hidden=true;
     $("#match").classList.remove("aiming");
   }
-  function beginRepair() {
+  function beginTarget(id) {
     if(!live() || showing() || $("#skills").hidden)return;
-    const error=Tactics.reason(s,side,"repair");
+    clearPreview();
+    const error=Tactics.reason(s,side,id);
     if(error){toast(error);Sfx.play("error");return;}
     tracking=null;
     $("#zoomHint").hidden=$("#toast").hidden=true;
     const band=Sim.strikeZone(s,side);
-    const local=x=>side?Sim.WIDTH-x:x;
-    const position=Tactics.repairPlan(s,side).position ?? local(Sim.front(s,side));
+    const position=Tactics.plan(s,side,id).position ?? local(Sim.front(s,side));
     // Bring the whole targeting band into view, even from a distant base.
     if(Renderer.worldAt(innerWidth)-Renderer.worldAt(0)<band.right-band.left)Renderer.magnify(null);
     Renderer.center(local((band.left+band.right)/2));
-    preview={id:"repair",position};
+    preview={id,position};
+    $('[data-spell="'+id+'"]').classList.add("aimed");
     $("#match").classList.add("aiming");
     $("#repairAim").hidden=false;
-    repairHint();
+    targetHint();
   }
-  function repairHint() {
-    const error=Tactics.reason(s,side,"repair",preview.position);
+  function targetHint() {
+    const {id,position}=preview;
+    const error=Tactics.reason(s,side,id,position);
     preview.valid=!error;
-    const area=Tactics.zone(s,side,"repair",preview.position);
-    const count=s.units.filter(u=>u.side===side && Tactics.repairable(u) && u.x>=area.left && u.x<=area.right).length;
-    const label=error || (preview.onField?"松手锁定 "+count+" 个目标":"拖动选区或点战场 · 锁定 "+count+" 个目标");
+    const count=Tactics.aimTargets(s,side,id,position).length;
+    const label=Tactics.skills[id].name+" · "+(error || (preview.onField?"松手锁定 ":"拖到战场 · 锁定 ")+count+" 个目标");
     const hint=$("#repairAim");
     hint.classList.toggle("blocked",!!error);
     if(hint.textContent!==label)hint.textContent=label;
   }
-  function aimRepair(ev) {
+  function aimTarget(ev) {
     const inside=ev.clientX>=0 && ev.clientX<=innerWidth && ev.clientY>innerHeight*.11 && ev.clientY<innerHeight*.662;
     preview.inside=inside;
     if(inside) {
       preview.onField=true;
       preview.position=Renderer.worldAt(ev.clientX);
-      repairHint();
+      targetHint();
     } else if(preview.onField) {
       preview.valid=false;
       $("#repairAim").textContent="松手取消";
@@ -583,50 +855,57 @@
     if(ev.isPrimary) {
       if(ev.target!==$("#field"))lastTap=null;
       buttonPress=ev.target.closest("button");
-      if(buttonPress?.dataset.spell==="repair") {
-        beginRepair();
+      if(buttonPress?.disabled)buttonPress=null;
+      if(!$("#sectors").hidden && buttonPress?.dataset.action!=="navigate" && !buttonPress?.dataset.sector)showSectors(false);
+      if(targeted(buttonPress?.dataset.spell)) {
+        beginTarget(buttonPress.dataset.spell);
         buttonPress.setPointerCapture(ev.pointerId);
       } else if(buttonPress?.dataset.spell) {
         clearPreview();
         preview=buttonPress.dataset.spell;
       }
-      if(preview?.id==="repair" && (buttonPress?.dataset.spell==="repair" || ev.target===$("#field"))) {
+      if(preview?.id && (buttonPress?.dataset.spell===preview.id || ev.target===$("#field"))) {
         preview.pointer=ev.pointerId;
-        if(ev.target===$("#field"))aimRepair(ev);
+        if(ev.target===$("#field"))aimTarget(ev);
       }
     }
   });
   document.addEventListener("pointermove",ev=>{
-    if(preview?.pointer===ev.pointerId && preview?.id==="repair")aimRepair(ev);
+    if(preview?.id && preview.pointer===ev.pointerId)aimTarget(ev);
   });
   document.addEventListener("pointerup",ev=>{
     if(!ev.isPrimary)return;
     const b=buttonPress;
     buttonPress=null;
-    if(preview?.id==="repair" && preview.pointer===ev.pointerId) {
-      const placed=aimRepair(ev);
+    if(preview?.id && preview.pointer===ev.pointerId) {
+      const placed=aimTarget(ev);
       if(!placed && !preview.onField && b?.contains(document.elementFromPoint(ev.clientX,ev.clientY))) {
         delete preview.pointer;
         delete preview.inside;
         return;
       }
-      const position=preview.position;
+      const {position,id}=preview;
       clearPreview();
-      if(placed)issue({type:"skill",id:"repair",position});
+      if(placed)issue({type:"skill",id,position});
       return;
     }
     clearPreview();
-    if(b?.dataset.spell==="repair")return;
+    if(targeted(b?.dataset.spell))return;
     if(b?.contains(document.elementFromPoint(ev.clientX,ev.clientY)))activate(b);
   });
   document.addEventListener("click",ev=>{
     if(!ev.detail)activate(ev.target.closest("button"));
   });
   function activate(b) {
-    if(!b || b.dataset.id)return;
-    const {action,tab,diff,key,group,spell}=b.dataset;
-    if(action!=="attack") Sfx.play("tap");
-    if(spell==="repair")return beginRepair();
+    if(!b || b.disabled || b.dataset.id)return;
+    const {action,tab,diff,key,group,spell,sector,manual,choose}=b.dataset;
+    if(action!=="attack" && action!=="charge" && action!=="retreat") Sfx.play("tap");
+    if(page==="review" && !action)return BattleReview.select(b.dataset);
+    if(sector)return jump(sector);
+    if(manual)return guidePage(manual);
+    if(choose){pair[picker]=choose;return compare();}
+    if(b.dataset.picker!==undefined){picker=Number(b.dataset.picker);return codex();}
+    if(targeted(spell))return beginTarget(spell);
     if(spell)return issue({type:"skill",id:spell});
     if(action)actions[action]();
     if(group)codex(group);
@@ -662,6 +941,14 @@
       (position===null?"拖到绿色区域":"松手建造"):"拖绿色预览或点地面建造");
     const hint=Sim.catalog[id].name+"　"+label;
     if($("#placement span").textContent!==hint)$("#placement span").textContent=hint;
+  }
+  function yieldHint(id) {
+    if(!Sim.catalog[id].income)return "";
+    const built=s.units.reduce((n,u)=>n+(u.id===id && u.side===side && u.hp>0 && !(u.empUntil>s.time)?u.stacks||1:0),0);
+    const n=built+s.teams[side].queue.filter(q=>q.id===id).length;
+    const mine=id==="mine";
+    const income=mine?Sim.incomeFor(n+1,0)-Sim.incomeFor(n,0):Sim.incomeFor(0,n+1)-Sim.incomeFor(0,n);
+    return " +"+income+"/秒"+(mine?"":" · 产速 +"+Math.round(100*(Sim.rateFor(n+1)-Sim.rateFor(n)))+"%");
   }
   function beginBuild(b,dragging) {
     const id=b.dataset.id;
@@ -740,15 +1027,35 @@
     hold={b,pointer:ev.pointerId,start:ev.clientY,long:false,dragging:false,timer:setTimeout(()=>{
       hold.long=true;
       const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+unit.cooldown+"秒"];
-      if(unit.damage)lines.push("<br>伤害 "+unit.damage,"射程 "+unit.range,"间隔 "+unit.reload+"秒");
-      if(unit.blast)lines.push("爆炸半径 "+unit.splash);
-      $("#info").innerHTML="<b>"+unit.name+(unit.squad?" · 三人班":"")+"</b>　"+unit.desc+"<small>"+lines.join("　")+"</small>"+
+      if(unit.suicide)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
+      else if(unit.damage||unit.heal) {
+        lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
+          (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
+        const more=[reloadInfo(unit),weaponEffect(unit)];
+        if(splashInfo(unit))more.push((unit.blast?"爆炸半径 ":"溅射半径 ")+splashInfo(unit));
+        if(more.some(Boolean))lines.push("<br>"+more.filter(Boolean).join("　"));
+      }
+      const aux=unit.secondary;
+      if(aux)lines.push("<br>独立副炮 · "+weaponTarget(aux),"单发伤害 "+weaponPower(aux),"射程 "+weaponRange(aux),cadence(aux));
+      const desc=unit.income?"本次扩建"+yieldHint(unit.id)+" · 点击自动选址<br>同级二合一 · 3 级含 8 座，耐久 "+unit.hp*8+" · 满级不限座数":unit.desc;
+      $("#info").innerHTML="<b>"+unit.name+(unit.squad?" · "+unit.squad+" 人班":"")+"</b>　"+desc+"<small>"+lines.join("　")+"</small>"+
         '<div class="counter">提防　'+unit.counter+'</div>';
       $("#info").hidden=false;
     },360)};
   });
   $("#cards").addEventListener("pointermove",ev=>{
     if(hold?.pointer!==ev.pointerId || Sim.catalog[hold.b.dataset.id].speed)return;
+    if(Sim.catalog[hold.b.dataset.id].income) {
+      if(hold.long)return;
+      const inside=hold.b.contains(document.elementFromPoint(ev.clientX,ev.clientY));
+      if(!inside) {
+        clearTimeout(hold.timer);
+        $("#info").textContent="松手取消建造";
+      }
+      hold.b.classList.toggle("pressed",inside);
+      $("#info").hidden=inside;
+      return;
+    }
     if(!hold.dragging && hold.start-ev.clientY>10){
       clearTimeout(hold.timer);
       $("#info").hidden=true;
@@ -763,7 +1070,8 @@
     clearCard();
     if(dragging)return place(ev);
     if(!long && b.contains(document.elementFromPoint(ev.clientX,ev.clientY))){
-      if(Sim.catalog[b.dataset.id].speed)issue({type:"buy",id:b.dataset.id});
+      const d=Sim.catalog[b.dataset.id];
+      if(d.speed || d.income)issue({type:"buy",id:d.id});
       else beginBuild(b,false);
     }
   });
@@ -788,7 +1096,7 @@
     const n=squad.ids.length;
     const group=s.units.filter(u=>squad.ids.includes(u.uid));
     const unit=n && group.every(u=>u.id===group[0].id) && Sim.catalog[group[0].id];
-    const state=group.some(u=>u.counterUid)?"反击中":group.every(u=>u.post!==undefined)?
+    const state=group.some(u=>u.retreating)?"撤退中":group.every(u=>u.followUid)?"跟随坦克":group.some(u=>u.counterUid)?"反击中":group.every(u=>u.post!==undefined)?
       (group.some(u=>u.moving)?"前往防线":"前线驻防"):"";
     const label=unit?unit.name+" ×"+n+" · "+(state?state+" · ":"")+"侦察 "+unit.sight:"已选 "+n+" · 点敌集火";
     $("#squad span").textContent=!n?"从左上向右下拖框选择部队":squad.move?"横滑看战场 · 点地面驻守":label;
@@ -820,10 +1128,14 @@
     $("#inspect").classList.toggle("multiple",count>1);
     $("#cycleBuilding").hidden=count<2;
     $("#cycleBuilding").textContent="切换 "+(index+1)+"/"+count;
-    $("#inspect strong").textContent=d.name+(count>1?" · "+label:"");
-    $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+"　侦察 "+d.sight+
-      (d.income?"　+"+d.income+" 金/秒":d.range?"　射程 "+d.range:"");
-    $("#inspect .gold").textContent="拆除 +"+Math.floor(d.cost/2);
+    const suffix=u.line?" · "+["","一","二","三"][u.line]+"线固定塔":u.level>0?" · "+u.level+" 级 ×"+u.stacks:"";
+    const power=u.airPower?" · 地 ×"+u.power+" / 空 ×"+u.airPower:u.line?" · 火力 ×"+u.power:"";
+    $("#inspect strong").textContent=d.name+suffix+power+(count>1?" · "+label:"");
+    const speed=u.id==="factory" && u.rateBonus?"　产速 +"+Math.round(100*u.rateBonus)+"%":"";
+    $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+(speed||"　侦察 "+Sim.sight(u))+
+      (u.empUntil>s.time?"　瘫痪中":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??d.range):"");
+    $("#inspect .gold").hidden=!!u.line;
+    $("#inspect .gold").textContent="拆除 +"+Math.floor(d.cost*(u.stacks||1)/2);
     return true;
   }
   function inspect(x,y) {
@@ -868,7 +1180,7 @@
   field.onpointerdown=ev=>{
     if(!ev.isPrimary || !live() || showing())return;
     field.setPointerCapture(ev.pointerId);
-    if(preview?.id==="repair")return;
+    if(preview?.id)return;
     if(!$("#skills").hidden)showSkills(false);
     const x=ev.clientX,y=ev.clientY;
     const ghost=plan && plan.position!==null && Renderer.hitSite(plan.id,plan.position,x,y);
@@ -914,7 +1226,18 @@
     inspect(x,y);
   };
 
-  let uiTick=-1;
+  let uiTick=-1, loggedMinute=-1;
+  // Only the simulator has both armies. Keep the diagnostic log independent
+  // of the HUD toggle and exclude device, network and player information.
+  function logMatch() {
+    const minute=Math.floor(s.time/60);
+    if(loggedMinute===minute && s.winner===null)return;
+    loggedMinute=minute;
+    const teams=Sim.economySnapshot(s).map(({income,rate},i)=>({
+      income,rate,army:Sim.armyCount(s,i),line:s.teams[i].line,hp:s.teams[i].hp
+    }));
+    console.info("[NF] "+JSON.stringify({time:Math.floor(s.time),teams,winner:s.winner}));
+  }
   function airSupport() {
     for(const team of s.teams) {
       const raid=team.strike;
@@ -950,7 +1273,10 @@
     animation+=dt*(s?speed:1);
     if((mode==="joining"||mode==="guest") && timestamp-lastReceive>7500)return disconnect("等待房主响应超时");
     if(s && started) {
-      if(side===0)Sim.step(s,dt*speed);
+      if(side===0) {
+        Sim.step(s,dt*speed);
+        logMatch();
+      }
       airSupport();
       if(tracking!==null) {
         const jet=s.units.find(u=>u.uid===tracking);
@@ -961,20 +1287,22 @@
       const tick=Math.floor(s.time*10);
       if(tick!==uiTick){
         hud();uiTick=tick;
-        if(preview?.id==="repair" && preview.inside!==false)repairHint();
+        if(preview?.id && preview.inside!==false)targetHint();
       }
       for(const e of s.events){
         if(e.seq<=lastSeq)continue;
         lastSeq=e.seq;
         if(!Sim.eventVisible(s,side,e))continue;
         if(e.type==="supply") {
-          toast((e.side===side?"我方":"敌方")+"夺取 · "+Tactics.supplies[e.kind].name,2000);
+          const b=s.teams[e.side].combatSupply;
+          const reserve=b?.kind===e.kind && b.standby?" · "+fallbackName(b.line)+"预设塔"+(e.kind==="assault"?"命中":"遇袭")+"时启用":"";
+          toast((e.side===side?"我方":"敌方")+"夺取 · "+Tactics.supplies[e.kind].name+reserve,2400);
           Sfx.play("supply");
         }
         if(e.type==="shot" || e.type==="hit" || e.type==="death")Sfx.combat(e,Sim.catalog[e.id]);
         if(e.type==="spawn" && e.side===side)Sfx.play("spawn");
       }
-      if(s.time>=Sim.OVERTIME && s.time-dt*speed<Sim.OVERTIME)toast("决战阶段 · 部队加速，火力增强",3000);
+      if(s.time>=Sim.OVERTIME && s.time-dt*speed<Sim.OVERTIME)toast("决战 · 火力增强，越过中线的地面部队获得减伤",3000);
       if(s.winner!==null) {hud();results();}
     }
     scrollPlacement(dt);
