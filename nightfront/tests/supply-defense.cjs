@@ -71,7 +71,8 @@ function roster(rotation,mines,seconds) {
 
 function exercise({line,side,level,deck,seed,bank,clock},kind) {
   const s=sim.create({ai:false,seed}), enemy=1-side;
-  const mark=sim.LINES[line-1], crate=(7.5-2*line)*sim.SCREEN;
+  const mark=sim.LINES[line-1], zone=sim.GAPS[line-2];
+  const crate=sim.WIDTH-(zone.left+zone.right)/2;
   const defense=roster(reserve,levels[level],args.defense);
   const wave=roster(decks[deck],2*levels[level],bank);
   const local=x=>at(side,x);

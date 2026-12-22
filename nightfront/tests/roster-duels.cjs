@@ -14,7 +14,7 @@ const roles = {
   "反装甲": ["rocket","hunter","lancer","breaker"],
   "远程火力": ["sniper","howitzer","volley","mortarCrew"],
   "战术控制": ["psychic","cryo"],
-  "自爆突击": ["sapper","ram"],
+  "自爆突击": ["sapper","ram","kamikaze"],
   "机动装甲": ["scout","apc"],
   "重装突击": ["tank","behemoth","apocalypse"],
   "范围压制": ["inferno","coil","prismTank"],

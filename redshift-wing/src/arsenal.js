@@ -1,8 +1,8 @@
 "use strict";
 const frames = [
-  {name:"游隼", role:"轻型截击机", armor:3, hull:6, speed:400, gun:"中轴速射针炮", interval:.105},
-  {name:"赤鸢", role:"中型制空机", armor:4, hull:8, speed:300, gun:"双翼破片炮", interval:.19},
-  {name:"磐岩", role:"重型攻击机", armor:6, hull:10, speed:240, gun:"重型主炮", interval:.43}
+  {name:"游隼", role:"轻型截击机", armor:3, grazeRadius:17, hull:6, speed:400, gun:"中轴速射针炮", interval:.105},
+  {name:"赤鸢", role:"中型制空机", armor:4, grazeRadius:23, hull:8, speed:300, gun:"双翼破片炮", interval:.19},
+  {name:"磐岩", role:"重型攻击机", armor:6, grazeRadius:26, hull:10, speed:240, gun:"重型主炮", interval:.43}
 ];
 // Each gun keeps its projectile type and salvo geometry through overdrive.
 const guns=[

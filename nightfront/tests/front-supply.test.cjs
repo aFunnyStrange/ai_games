@@ -16,7 +16,8 @@ function gapBox(side,line,kind,owner=side) {
   assert.equal(s.teams[side].line,line);
   assert.ok(["assault","guard"].includes(box.kind));
   assert.equal(box.blockedSide,null,"both sides can collect a breach drop");
-  assert.equal(at(side,box.x),(7.5-line*2)*Sim.SCREEN);
+  const rearSector=Math.floor(Sim.LINES[line-1]/Sim.SCREEN);
+  assert.equal(at(side,box.x),(rearSector+1.5)*Sim.SCREEN);
   box.kind=kind;
   const tank={uid:s.nextUid++,side:owner,id:"tank",x:box.x,y:0,hp:380,maxHp:380,
     guard:true,holding:false,cooldown:999};

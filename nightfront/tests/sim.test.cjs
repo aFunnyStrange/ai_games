@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
 const { create, step, catalog, command, reason, buyCooldown, targetClass, spacing, strikeZone, strikeReason, WIDTH, BUILD_MIN,
-  armyCount, unitKey, sight, updateVision, visible, productionRate, MAX_QUEUE, MAX_ARMY, OVERTIME } = globalThis.Sim;
+  armyCount, unitKey, sight, updateVision, visible, productionRate, MAX_QUEUE, MAX_ARMY, OVERTIME, SCREEN } = globalThis.Sim;
 // The isolated firing range has a single 890-wide strip without a garrison.
 const BUILD_MAX = 890;
 
@@ -24,15 +24,15 @@ function keepOnePerOrder(s) {
   });
 }
 
-test("all 62 cards have distinct ids, real counters and produce the advertised units", () => {
+test("all 63 cards have distinct ids, real counters and produce the advertised units", () => {
   const cards = Object.values(catalog);
-  assert.equal(cards.length, 62);
+  assert.equal(cards.length, 63);
   assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar"]);
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
   for (const group of ["inf", "armor", "air", "build", "turret", "special", "vehicle", "fleet", "elite", "frontier"]) {
-    const expected = group === "inf" ? 8 : group === "armor" ? 7 : group === "build" ? 5 : 6;
+    const expected = group === "inf" ? 8 : group === "armor" || group === "air" ? 7 : group === "build" ? 5 : 6;
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {
@@ -167,7 +167,7 @@ test("identical towers can fill the whole build strip until no legal footprint r
 
 test("local building limits include both edges and reject malformed positions without charging", () => {
   const s = create({ sandbox: true, ai: false });
-  assert.deepEqual([WIDTH, BUILD_MIN, BUILD_MAX], [13520, 230, 890]);
+  assert.deepEqual([WIDTH, BUILD_MIN, BUILD_MAX], [15*SCREEN, 230, 890]);
   assert.deepEqual(s.teams.map(t => t.x), [95, WIDTH - 95]);
   for (const side of [0, 1]) {
     const before = JSON.stringify(s);

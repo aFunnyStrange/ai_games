@@ -11,6 +11,15 @@
   <canvas id="view" aria-hidden="true"></canvas>
   <main id="home">
     <div class="tools">
+      <button class="tool" data-action="settings" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M9.9 3.8 10.5 1.1H13.5L14.1 3.8 16.4 4.7 18.6 3.2 20.8 5.4 19.3 7.6 20.2 9.9 22.9 10.5V13.5L20.2 14.1 19.3 16.4 20.8 18.6 18.6 20.8 16.4 19.3 14.1 20.2 13.5 22.9H10.5L9.9 20.2 7.6 19.3 5.4 20.8 3.2 18.6 4.7 16.4 3.8 14.1 1.1 13.5V10.5L3.8 9.9 4.7 7.6 3.2 5.4 5.4 3.2 7.6 4.7ZM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z"/>
+        </svg>
+      </button>
+      <button class="utility" id="language" data-action="language" aria-label="Switch to English">EN</button>
+      <button class="utility" id="exportLogs" data-action="exportLogs" hidden><span data-icon="download"></span>导出日志</button>
+      <button class="utility" id="keyboard" data-action="bindings" hidden><span data-icon="keyboard"></span>快捷键</button>
+      <button class="utility" data-action="keyMouse" aria-pressed="false" hidden><span data-icon="select"></span>键盘鼠标</button>
       <button class="tool sound" data-action="sound" aria-label="音效"></button>
     </div>
     <section id="brand">
@@ -21,6 +30,7 @@
         <button class="action" data-action="lan"><span data-icon="wifi"></span>局域网对战</button>
       </div>
       <div class="library">
+        <button data-action="tutorial"><span data-icon="lesson"></span>新手教程</button>
         <button data-action="guide"><span data-icon="book"></span>作战手册</button>
         <button data-action="compare"><span data-icon="compare"></span>兵种对比</button>
         <button data-action="review"><span data-icon="report"></span>战后复盘</button>
@@ -36,6 +46,7 @@
       <div class="base them"><div><span data-icon="fort"></span>敌方基地<strong></strong></div><div class="health"><i></i></div></div>
       <button class="tool" id="speed" data-action="speed">1×</button>
     </header>
+    <span id="modBadge" hidden>畅玩</span>
     <div id="ready">
       <div id="difficulties" role="group" aria-label="人机难度"></div>
       <div class="hint"><span id="difficultyHint" aria-live="polite"></span><small>横滑移动镜头 · 矿场工厂点建 · 防御工事拖放</small></div>
@@ -57,9 +68,12 @@
     <button id="navigate" data-action="navigate" aria-expanded="false"><span data-icon="locate"></span>战区</button>
     <div id="sectors" hidden>
       <button data-sector="home">我方基地</button><button data-sector="3">三线</button>
-      <button data-sector="2">二线</button><button data-sector="1">一线</button>
-      <button data-sector="front">交火区</button><button data-sector="middle">中部</button>
-      <button data-sector="-1">敌一线</button><button data-sector="-2">敌二线</button>
+      <button data-sector="gap2">后空地</button><button data-sector="2">二线</button>
+      <button data-sector="gap4">前空地</button><button data-sector="1">一线</button>
+      <button data-sector="gap6">西部旷野</button><button data-sector="middle">中立区</button>
+      <button data-sector="gap8">东部旷野</button><button data-sector="front">定位交火</button>
+      <button data-sector="-1">敌一线</button><button data-sector="gap10">敌前空地</button>
+      <button data-sector="-2">敌二线</button><button data-sector="gap12">敌后空地</button>
       <button data-sector="-3">敌三线</button><button data-sector="enemy">敌方基地</button>
     </div>
     <div id="buffs" hidden></div>
@@ -96,11 +110,16 @@
         <div id="cards"></div>
       </section>
       <section id="skills" hidden>
-        <div><strong>战术支援</strong><small>造成 100 伤害 +1　承受 200 伤害 +1　每秒 +1</small>
+        <div><strong>战术支援</strong><small id="energyHelp">造成 100 伤害 +1　承受 200 伤害 +1　每秒 +1</small>
+          <small id="freeSkillHelp" hidden>能量无限，技能无冷却</small>
           <button data-action="skills" data-icon="close" aria-label="关闭技能面板"></button></div>
         <div id="spells"></div>
       </section>
       <section id="orders">
+        <button data-action="raid" id="raid" disabled>
+          <span class="orderLabel"><span data-icon="strike"></span>掠袭出击</span>
+          <span class="orderCount"><span id="raidState">待命</span><b id="raidCount">0</b></span>
+        </button>
         <button data-action="retreat" id="retreat">
           <span class="orderLabel"><span data-icon="retreat"></span>全军撤退</span>
           <span class="orderCount" id="retreatLine">回到一线</span>
@@ -114,7 +133,7 @@
           <span class="orderCount">兵力<strong id="armyCount"></strong></span>
         </button>
         <button data-action="attack" id="attack" class="gold">
-          <span class="orderLabel"><span data-icon="charge"></span>全军出击</span>
+          <span class="orderLabel"><span data-icon="charge"></span>主力出击</span>
           <span class="orderCount" id="reserve">守备<b>0</b></span>
         </button>
       </section>
@@ -129,13 +148,23 @@
   </main>
   <div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true"></div></div>
   <div id="toast" hidden></div>
+  <div id="keyCursor" hidden aria-hidden="true"></div>
+  <script src="diagnostics.js"></script>
   <script src="tactics.js"></script>
   <script src="sim.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n-units.js"></script>
+  <script src="i18n-review.js"></script>
+  <script src="i18n-help.js"></script>
+  <script src="i18n-desktop.js"></script>
+  <script src="i18n-ui.js"></script>
   <script src="art.js"></script>
   <script src="scenery.js"></script>
   <script src="renderer.js"></script>
   <script src="audio.js"></script>
   <script src="review.js"></script>
+  <script src="tutorial.js"></script>
+  <script src="desktop.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

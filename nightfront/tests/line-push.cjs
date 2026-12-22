@@ -70,7 +70,8 @@ function train(saved,{side,line,defense,plan}) {
   const army=s.units.filter(u=>u.side===side&&moving(u));
   assert.deepEqual(count(army.map(u=>u.id)),want);
   assert.ok(s.teams.every(t=>!t.stats.damage && !t.stats.supplies));
-  assert.ok(army.every(u=>u.holding && local(side,u.x)<Sim.SCREEN*5));
+  const homeEdge=(Math.floor(Sim.LINES[0]/Sim.SCREEN)+1)*Sim.SCREEN;
+  assert.ok(army.every(u=>u.holding && local(side,u.x)<homeEdge));
   return {s,towers,army,rear,orders};
 }
 

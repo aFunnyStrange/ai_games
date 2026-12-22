@@ -4,10 +4,14 @@
   // A match is plain JSON. Only its owner issues commands and advances the fixed clock.
   const FPS = 30;
   const SCREEN = 1040;
-  const WIDTH = 13 * SCREEN;
-  // Local coordinates from each HQ: keep, open ground, second line, open
-  // ground, vanguard, three contested screens, then the mirrored five.
-  const LINES = [4 * SCREEN + 700, 2 * SCREEN + 700, 700];
+  // Each keep has a rear industry screen and a separate forward battery.
+  const SECTORS = 15;
+  const WIDTH = SECTORS * SCREEN;
+  const sectorAt = localX => Math.min(SECTORS-1,Math.max(0,Math.floor(localX/SCREEN)));
+  const LINES = [5,3,1].map(i=>i*SCREEN+700);
+  const OPEN_SECTORS = [2,4,6,7,8,10,12];
+  const ORIGINAL_LINE = Array.from({length:SECTORS},(_,i)=>LINES.findIndex(x=>sectorAt(x)===i)+1);
+  const mapSector = (side,i) => side ? SECTORS-1-i : i;
   // [type, ground reach, air reach]. Stagger the ground batteries so the
   // back rank joins the fight only after the attacker closes on the front.
   const FORTS = [
@@ -21,7 +25,7 @@
   // Coordinates are relative to the advancing side, so both players cross
   // the same two open sectors, in the same order.
   const GAPS = [45,30].map((seconds,i) => {
-    const left = (9+2*i)*SCREEN, required = 60;
+    const left = WIDTH - (5-2*i)*SCREEN, required = 60;
     return { left, required, mark:left+SCREEN*required/100, right:left+SCREEN, seconds, ticks:seconds*FPS };
   });
   const BUILD_MIN = 230;
@@ -105,6 +109,9 @@
     { altitude: 136, automatic: true, air: .7, splash: 43 });
   add("air", "airship", "浮空艇", "重装对地火力，远程破阵", 410, 7, 540, 34, 280, 115, 2.35, 100,
     { altitude: 184, blast: true, splash: 96, missile: true });
+  add("air", "kamikaze", "神风战机", "自爆冲锋时扫射并撞击，优先拦截非掠袭空军。被击落时原地半伤爆炸", 235, 4.2, 155, 230, 395, 13, .12, 60,
+    { altitude:185, muzzle:9, offset:23/60, automatic:true, cooldown:12, suicide:true, rammer:true,
+      ramRange:28, ramRadius:95, ramPower:220, ramShotFactor:.5, air:1.9, airSplash:52, inf:.35, armor:.22, build:.2, priority:"air" });
 
   add("build", "mine", "矿场", "点建于后方，8 座合成 3 级，满级不限座数。每秒新增 10 / 6 / 3 金", 190, 4, 300, 0, 0, 0, 0, 60,
     { income: 10 });
@@ -163,8 +170,9 @@
         air: 1, airOnly: true, width: 150 } });
   add("fleet", "zeppelin", "轰炸飞艇", "悬停连续投下重磅炸弹，对建筑增伤", 370, 6.3, 480, 27, 97, 105, 1.55, 140,
     { altitude: 110, muzzle: 4, offset: 19 / 140, splash: 106, build: 1.7, missile: true });
-  add("fleet", "carrier", "无人母舰", "远程派出攻击无人机，空地兼顾", 360, 6.1, 325, 31, 349, 69, 1.55, 152,
-    { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2 });
+  add("fleet", "carrier", "无人母舰", "后排侦察，满载 4 架。返舰回满耐久，每 5 秒补造 1 架损失机", 360, 6.1, 325, 31, 405, 55, 1.2, 152,
+    { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2, slots:3,
+      droneCap:4, droneBuild:5, droneHp:28, homing:true });
   add("fleet", "storm", "雷暴飞艇", "空地连锁闪电，扫荡密集编队", 325, 5.7, 350, 32, 245, 59, 1.3, 126,
     { altitude: 129, muzzle: 6, offset: 28 / 126, air: 1.1, effect: "tesla", inf: 1.25, armor: .8 });
   add("fleet", "support", "维修飞艇", "随队修复友军飞机和空舰，每秒恢复 32 点", 220, 4.3, 223, 53, 215, 0, 1, 124,
@@ -206,7 +214,7 @@
     rocket: "狙击手、光棱塔", medic: "狙击手、电弧塔", heavy: "重坦克、光棱坦克",
     scout: "火箭兵、重炮塔", apc: "导弹战车、榴弹炮", tank: "火箭兵、直升机",
     flak: "主战坦克、穿甲歼击车", howitzer: "战斗机、直升机", behemoth: "导弹战车、激光塔",
-    drone: "机枪塔、防空车", heli: "防空塔、战斗机", fighter: "高射炮、防空车",
+    drone: "机枪塔、防空车", heli: "防空塔、战斗机", fighter: "高射炮、防空车", kamikaze: "防空塔、高射炮、战斗机",
     bomber: "战斗机、防空塔", gunship: "防空车、高射炮", airship: "防空塔、激光塔",
     mine: "轰炸机、榴弹炮", factory: "火箭炮车、轰炸机", bunker: "榴弹炮、直升机",
     wall: "火箭炮车、轰炸机", radar: "火箭炮车、轰炸机",
@@ -229,12 +237,12 @@
     sapper:272, ram:286,
     rifle:222, smg:188, sniper:355, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
-    drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305,
+    drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305, kamikaze:425,
     mine:110, factory:145, bunker:245, wall:90, radar:590,
     tower:310, flame:260, cannon:275, mortar:230, missile:300, sam:435,
     tesla:280, frost:270, laser:315, rail:255, sonic:260, flakTower:370,
     inferno:220, coil:260, lancer:295, breaker:310, cryo:245, volley:200,
-    fortress:325, zeppelin:210, carrier:320, storm:285, support:260, bastion:400,
+    fortress:325, zeppelin:210, carrier:520, storm:285, support:260, bastion:400,
     psychic:314, pyro:175, grenadier:218, hunter:294, prismTank:270, apocalypse:265,
     prism:305, antitank:290, acid:265, jammer:325, harpoon:395, battery:235,
   };
@@ -270,14 +278,15 @@
     const s = {
       time: 0, tick: 0, fraction: 0, winner: null, seed: seed >>> 0, lastCombat: 0,
       difficulty: level, ai: ai ? { buyAt: config.first, waveAt: config.wave } : null,
-      teams: [], units: [], shots: [], events: [], nextUid: 1, seq: 0,
-      sandbox, history: [], milestones: [],
+      teams: [], units: [], wings: [], shots: [], events: [], nextUid: 1, seq: 0,
+      sandbox, history: [], milestones: [], control:Array(SECTORS).fill(0),
     };
     for (const side of [0, 1]) {
       s.teams.push({
         uid: -1 - side, id: "base", side, x: mirror(side, 95), y: 0, vision: 0, sightBands: [],
         hp: base.hp, maxHp: base.hp, cooldown: 0, gold: 500, income: 12, buildEdge: sandbox ? 890 : BUILD_MAX,
-        line: sandbox ? 4 : 1, scouting:[0,0], scoutReach:[0,0], stats: newStats(),
+        line: sandbox ? 4 : 1, outposts:{}, forward:0, paved:{}, scouting:[0,0], scoutReach:[0,0], stats: newStats(),
+        towerCounts:Array(SECTORS).fill(0), garrisons:{}, stand:0,
         kills: 0, queue: [], buyReady: {}, energy: 0, strikeReadyAt: 0, strike: null,
       });
       if (!sandbox) {
@@ -286,6 +295,7 @@
       for (const id of ["tank", "rifle", "rifle"]) spawn(s, side, id);
     }
     Tactics.init(s);
+    if (!sandbox) advanceLines(s);
     updateVision(s);
     sample(s);
     return s;
@@ -358,15 +368,22 @@
     const history = s.history.slice();
     if (history[history.length-1]?.time === last.time) history.pop();
     history.push(last);
-    return { history, events:s.milestones.slice(), teams:s.teams.map((t,i) => ({
+    const result = { history, events:s.milestones.slice(), teams:s.teams.map((t,i) => ({
       ...t.stats, ...last.teams[i], skills:{...t.stats.skills}, orders:{...t.stats.orders}, byUnit:{...t.stats.byUnit},
       killsByUnit:{...t.stats.killsByUnit}, lossesByUnit:{...t.stats.lossesByUnit},
       dealtValueByUnit:{...t.stats.dealtValueByUnit}, lostValueByUnit:{...t.stats.lostValueByUnit},
       repairsByUnit:{...t.stats.repairsByUnit}
     })) };
+    if (s.usedModifiers) result.modifiers = {...s.usedModifiers};
+    return result;
   }
 
-  const protectedTarget = (s,u) => (u.id === "base" ? 4 : u.line || 0) > s.teams[u.side].line;
+  // Positive identifiers are the original batteries. Negative identifiers
+  // distinguish field fortifications without changing fixed-line objectives.
+  const activeLine = t => t.forward ? -t.forward : t.line;
+  const defensePoint = t => t.forward ? t.outposts[t.forward] : LINES[t.line-1];
+  const protectedTarget = (s,u) => (u.id === "base" ? 4 : u.line || 0) >
+    (s.teams[u.side].forward ? 0 : s.teams[u.side].line);
 
   function recharge(team, points) {
     const gained = Math.min(100 - team.energy, points);
@@ -412,7 +429,7 @@
       let multiplier = .8 + siege;
       if (weapon?.altitude) {
         // Keep the incentive to bring a ground spotter even in overtime.
-        const guided = !weapon.flyby || s.units.some(v => v.side === shot.side && !v.y &&
+        const guided = (!weapon.flyby && !weapon.rammer) || s.units.some(v => v.side === shot.side && !v.y &&
           v.hp > 0 && mobile(v.id) && Math.abs(v.x - u.x) <= SCREEN);
         multiplier = (guided ? .35 : .12) * (1 + siege);
       } else if (weapon?.speed && !weapon.suicide) multiplier = 1 + .8 * siege;
@@ -468,14 +485,76 @@
 
   const mobile = id => catalog[id].speed > 0;
   const defense = id => !mobile(id) && !economy(id);
+  const isTower = id => defense(id) && catalog[id].damage > 0;
+  function outpostCount(s,side,sector) {
+    return s.teams[side].towerCounts[sector] || 0;
+  }
+  // Control is public at sector resolution only. World slots use the low
+  // two bits for presence and a third bit for a qualifying field battery.
+  const FIELD = 4;
+  function fixedLine(s,world) {
+    const rank=Math.min(world,mapSector(1,world));
+    const line=ORIGINAL_LINE[rank];
+    return line && line>=s.teams[world===rank?0:1].line ? line : 0;
+  }
+  function canFortify(s,side,i) {
+    return !s.sandbox && i>0 && i<SECTORS-1 && !fixedLine(s,mapSector(side,i));
+  }
+  function sectorStatus(s,side,i) {
+    const world=mapSector(side,i), towers=outpostCount(s,side,i);
+    const line=fixedLine(s,world);
+    if (!world || world===SECTORS-1 || line)
+      return {kind:line?"fixed":"base",owner:world<SECTORS/2?0:1,line,towers};
+    const control=s.control[world];
+    if (!control || control===3) return {kind:control?"contested":"empty",owner:null,line:0,towers};
+    return {kind:control&FIELD?"outpost":"occupied",owner:control&1?0:1,line:0,towers};
+  }
   const unitKey = u => u.squadId ?? u.uid;
   const travelGoal = u => u.destination ?? u.intercept ?? u.returnX ?? u.post ?? u.followX;
 
   function armyCount(s, side) {
     const team = s.teams[side];
-    const deployed = new Set(s.units.filter(u => u.side === side && mobile(u.id)).map(unitKey));
-    for (const u of team.drop?.units || []) if (u.hp > 0) deployed.add(unitKey(u));
-    return deployed.size + team.queue.filter(q => mobile(q.id)).length;
+    const deployed = new Set();
+    let total=0;
+    function addGroup(u) {
+      if(deployed.has(unitKey(u)))return;
+      deployed.add(unitKey(u));
+      total+=def(u).slots || 1;
+    }
+    for(const u of s.units)if(u.side===side && !u.motherUid && mobile(u.id))addGroup(u);
+    for(const u of team.drop?.units || [])if(u.hp>0)addGroup(u);
+    for(const q of team.queue)if(mobile(q.id))total+=catalog[q.id].slots || 1;
+    return total;
+  }
+
+  // A parked reserve keeps its holding flag while travelling back to HQ.
+  // A raid may launch it only after arrival, never by cancelling a recall.
+  function raidReady(s, side) {
+    return s.units.filter(u => u.side === side && u.hp > 0 && u.holding && def(u).flyby &&
+      !u.raidWait && !u.retreating && !u.returning && !(u.empUntil > s.time) && !(u.disabledUntil > s.time));
+  }
+
+  // The HQ hangar and the forward strip each span at most 700 units.
+  // Only fighters ordered in this wave can escort a nearby bomber.
+  function waitForEscort(s, bomber, fighters) {
+    let closest, distance = 700;
+    for (const jet of fighters) {
+      const gap = Math.abs(jet.x - bomber.x);
+      if (gap <= distance) {
+        closest = jet;
+        distance = gap;
+      }
+    }
+    if (!closest) return false;
+    bomber.raidWait = {escort:closest.uid, until:s.tick + 4*FPS};
+    return true;
+  }
+
+  function deploy(u) {
+    const fresh = u.holding && !u.spentSortie;
+    u.holding = false;
+    delete u.spentSortie;
+    return fresh;
   }
 
   // Only release reserves. A squad travelling to a manual waypoint keeps
@@ -496,13 +575,15 @@
 
   function chargeStatus(s,side,ready=chargeGroups(s,side)) {
     if (!ready.size) return {count:0,following:0,canJoin:false};
-    let following = 0, tank = false;
+    let following = 0, tank = false, joinable = false;
     for (const u of s.units) {
       if (u.side !== side || u.hp <= 0) continue;
       if (escortTank(u)) tank = true;
-      if (u.followUid && ready.get(unitKey(u)) === u.uid) following++;
+      if (ready.get(unitKey(u)) !== u.uid || def(u).rammer) continue;
+      if (u.followUid) following++;
+      else joinable=true;
     }
-    return {count:ready.size,following,canJoin:tank && following<ready.size};
+    return {count:ready.size,following,canJoin:tank && joinable};
   }
 
   // Following is a moving reserve, not a deployment. Only a charge or
@@ -512,7 +593,7 @@
     const column = [];
     for (const u of s.units) {
       if (u.side !== side || u.hp <= 0) continue;
-      if (u.followUid || (recruits && recruits.has(unitKey(u)))) column.push(u);
+      if (u.followUid || (recruits && recruits.has(unitKey(u)) && !def(u).rammer)) column.push(u);
       if (!escortTank(u) || u.holding || u.guard || u.retreating || u.destination !== undefined) continue;
       if (!leader || mirror(side,u.x)>mirror(side,leader.x)) leader=u;
     }
@@ -615,9 +696,31 @@
     return nearest;
   }
 
+  // Local practice options are never commands. Resource balances and actual
+  // deadlines keep running so switching off the bypass restores them.
+  const practice = s => !!s.ai && !s.sandbox && s.winner === null;
+  const enabled = (s, side, key) => side === 0 && practice(s) && s.modifiers?.[key] === true;
+  function setModifiers(s, options) {
+    if (!practice(s) || typeof options?.gold !== "boolean" || typeof options?.cooldown !== "boolean") return false;
+    const { gold, cooldown, instant = false, skills = false, army = false } = options;
+    if (typeof instant !== "boolean" || typeof skills !== "boolean" || typeof army !== "boolean") return false;
+    if (!gold && !cooldown && !instant && !skills && !army && !s.usedModifiers) return true;
+    s.modifiers = {gold, cooldown, instant, skills, army};
+    const used = s.usedModifiers ??= {};
+    for (const [key,active] of Object.entries(s.modifiers)) used[key] ||= active;
+    if (instant) finishQueue(s, s.teams[0]);
+    return true;
+  }
+  const freeGold = (s, side) => enabled(s, side, "gold");
+  const freeSkills = (s, side) => enabled(s, side, "skills");
+  const unlimitedArmy = (s, side) => enabled(s, side, "army");
+  const costBasis = u => u.costBasis ?? def(u).cost * (u.stacks || 1);
+  const refund = u => u.line || u.id === "base" || mobile(u.id) ? 0 : Math.floor(costBasis(u) / 2);
+
   // Independent per-card deadlines start when payment succeeds, not when the queue drains.
   function buyCooldown(s, side, id) {
     if (typeof id !== "string" || !catalog[id] || (side !== 0 && side !== 1)) return 0;
+    if (enabled(s, side, "cooldown")) return 0;
     const seconds = (s.teams[side].buyReady?.[id] || 0) - s.time;
     return Math.max(0, Math.round(seconds * FPS) / FPS);
   }
@@ -629,10 +732,11 @@
     if (typeof id !== "string" || !catalog[id]) return "单位无效";
     const remaining = buyCooldown(s, side, id);
     if (remaining > 0) return "生产冷却中，还需 " + Math.ceil(remaining) + " 秒";
-    if (mobile(id) && armyCount(s, side) >= MAX_ARMY) return "兵力已达上限";
+    if (mobile(id) && !unlimitedArmy(s,side) && armyCount(s, side)+(catalog[id].slots || 1)>MAX_ARMY)
+      return catalog[id].slots ? "无人母舰需要 3 个空余兵力名额" : "兵力已达上限";
     const team = s.teams[side];
     if (team.queue.length >= MAX_QUEUE) return "生产队列已满";
-    if (team.gold < catalog[id].cost) return "金币不足";
+    if (team.gold < catalog[id].cost && !freeGold(s, side)) return "金币不足";
     const time = catalog[id].time;
     const order = { id, time, left: time };
     if (!mobile(id)) {
@@ -686,39 +790,53 @@
     if (s.winner !== null) return "战斗已结束";
     if (side !== 0 && side !== 1) return "阵营无效";
     const team = s.teams[side];
-    if (s.time < team.strikeReadyAt) return "空袭冷却中";
-    if (team.energy < 100) return "空袭能量不足";
+    if (!freeSkills(s, side)) {
+      if (s.time < team.strikeReadyAt) return "空袭冷却中";
+      if (team.energy < 100) return "空袭能量不足";
+    }
     const zone = strikeZone(s, side);
     return s.units.some(u => visible(s, side, u) && strikeTarget(u, side, zone)) ? "" : "前线没有已发现的地面目标";
   }
 
-  // Exactly one strip lands every four ticks, from 1.4 s through 3.0 s.
-  // Mark individual targets so a moving unit cannot be damaged twice by the same pass.
+  // Each pass owns its hit list. Overlapping casts, including several in
+  // one frame, must hit independently without double-hitting a moving unit.
   function sweep(s, team) {
-    const zone = team.strike;
-    if (!zone) return;
-    const age = Math.round((s.time - zone.start) * FPS);
-    if (age >= 3.8 * FPS) {
-      team.strike = null;
-      for (const u of s.units) if (u.side !== team.side) delete u.lastStrike;
-      return;
+    if (!team.strike) return;
+    if (team.earlierStrikes) {
+      team.earlierStrikes = team.earlierStrikes.filter(zone => sweepPass(s, team, zone));
+      if (!team.earlierStrikes.length) delete team.earlierStrikes;
     }
+    if (!sweepPass(s, team, team.strike)) team.strike = null;
+  }
+
+  // Exactly one strip lands every four ticks, from 1.4 s through 3.0 s.
+  function sweepPass(s, team, zone) {
+    const age = Math.round((s.time - zone.start) * FPS);
+    if (age >= 3.8 * FPS) return false;
     const index = (age - 1.4 * FPS) / 4;
-    if (!Number.isInteger(index) || index < 0 || index >= STRIKE_BOMBS) return;
+    if (!Number.isInteger(index) || index < 0 || index >= STRIKE_BOMBS) return true;
     for (const u of s.units) {
-      if (!strikeTarget(u, team.side, zone) || u.lastStrike === zone.start) continue;
+      if (!strikeTarget(u, team.side, zone) || zone.hits?.[u.uid]) continue;
       const offset = team.side ? zone.right - u.x : u.x - zone.left;
       const strip = Math.floor((offset + 1e-8) / (STRIKE_WIDTH / STRIKE_BOMBS));
       if (Math.min(strip, STRIKE_BOMBS - 1) !== index) continue;
       deal(s,{id:"strike",side:team.side},u,Math.min(u.hp-1,70, Math.round(u.maxHp * .16)));
-      u.lastStrike = zone.start;
+      (zone.hits ??= {})[u.uid] = true;
       s.lastCombat = s.time;
     }
+    return true;
   }
 
   function command(s, side, action) {
     if (s.winner !== null) return "战斗已结束";
     if (side !== 0 && side !== 1) return "阵营无效";
+    if (action?.modifiers !== undefined || action?.gold !== undefined || action?.cooldown !== undefined ||
+        action?.army !== undefined || action?.unlimitedArmy !== undefined ||
+        action?.instant !== undefined || action?.skills !== undefined || action?.freeSkills !== undefined ||
+        action?.freeGold !== undefined || action?.costBasis !== undefined || action?.usedModifiers !== undefined) return "指令无效";
+    if (action?.wave !== undefined && (action.type !== "attack" ||
+        (action.wave !== "main" && action.wave !== "raid") || action.ids !== undefined ||
+        action.target !== undefined || action.position !== undefined || action.id !== undefined)) return "指令无效";
     if (action?.type === "skill") {
       const result = Tactics.command(s, side, action);
       if (!result && action.id !== "strike") {
@@ -732,8 +850,9 @@
       const error = strikeReason(s, side);
       if (error) return error;
       const team = s.teams[side];
-      team.energy = 0;
+      if (!freeSkills(s, side)) team.energy = 0;
       team.strikeReadyAt = (s.tick + 40 * FPS) / FPS;
+      if (team.strike) (team.earlierStrikes ??= []).push(team.strike);
       team.strike = { start: s.time, ...strikeZone(s, side) };
       team.stats.skills.strike = (team.stats.skills.strike || 0) + 1;
       milestone(s,side,"发动空袭");
@@ -745,29 +864,34 @@
       const order = makeOrder(s, side, id, action.position);
       if (typeof order === "string") return order;
       const team = s.teams[side];
-      team.gold -= catalog[id].cost;
+      const paid = freeGold(s, side) ? 0 : catalog[id].cost;
+      if (!paid && !mobile(id)) order.costBasis = 0;
+      team.gold -= paid;
       const stats = team.stats;
-      stats.spent += catalog[id].cost;
+      stats.spent += paid;
       stats.orders[id] = (stats.orders[id] || 0) + 1;
       if (stats.orders[id] === 1) milestone(s,side,"首次生产" + catalog[id].name);
       team.buyReady[id] = (s.tick + catalog[id].cooldown * FPS) / FPS;
       team.queue.push(order);
       if (mobile(id)) stats.peakArmy = Math.max(stats.peakArmy,armyCount(s,side));
       if (!mobile(id)) clearSite(s, side, order);
+      if (enabled(s, side, "instant")) finishQueue(s, team);
       return "";
     }
     if (action?.type === "retreat") {
       if (action.ids !== undefined || action.target !== undefined || action.position !== undefined ||
           action.id !== undefined) return "全军撤退无需指定目标";
       const team = s.teams[side];
-      const dropId = team.drop?.units[0]?.squadId;
+      // Squads arrive in creation order. The last ID includes every wave
+      // airborne at this command, but excludes subsequent reinforcements.
+      const dropId = team.drop?.units.at(-1)?.squadId;
       const troops = s.units.filter(u => u.side === side && u.hp > 0 && mobile(u.id));
       if (!troops.length && dropId == null) return "没有可撤退的部队";
-      if (troops.some(u => u.retreatLine !== team.line || u.counterUid) || dropId !== team.retreatDropId) {
+      if (troops.some(u => u.retreatLine !== activeLine(team) || u.counterUid) || dropId > (team.retreatDropId ?? -1)) {
         if (dropId != null) team.retreatDropId = dropId;
         withdraw(s,side,troops);
         const line = team.line;
-        milestone(s,side,line > 3 ? "全军撤回基地" : "全军撤回第 " + line + " 道防线");
+        milestone(s,side,team.forward ? "全军撤回前哨防线" : line > 3 ? "全军撤回基地" : "全军撤回第 " + line + " 道防线");
       }
       return "";
     }
@@ -785,7 +909,8 @@
       if (index < 0) return "仅可拆除己方已建建筑";
       if (s.units[index].line) return "初始防线不可拆除";
       const [u] = s.units.splice(index, 1);
-      const amount = Math.floor(def(u).cost * (u.stacks || 1) / 2);
+      if (!s.sandbox && isTower(u.id)) advanceLines(s);
+      const amount = refund(u);
       s.teams[side].gold += amount;
       if (economy(u.id)) refreshEconomy(s,side);
       emit(s, "sell", u, u.x, u.y, { amount });
@@ -795,12 +920,19 @@
   }
 
   function clearOrders(u) {
+    if (def(u).rammer) {
+      delete u.ramming;
+      delete u.ramUid;
+      u.diveAngle=0;
+    }
+    delete u.raidWait;
     delete u.followUid;
     delete u.followX;
     delete u.station;
     delete u.pace;
     delete u.post;
     delete u.counterUid;
+    delete u.onGuardSince;
     delete u.returnX;
     delete u.intercept;
     delete u.guard;
@@ -810,9 +942,12 @@
     delete u.retreatLine;
   }
 
+  const hqOnly = (s,team) => !s.sandbox && defensePoint(team) === undefined;
+
   // Recalled jets leave the combat lane at the friendly strip, then land
   // beside HQ. Normal, uninterrupted sorties still cycle from the front.
   function hangar(s,u) {
+    if (hqOnly(s,s.teams[u.side])) return reservePosition(s,u,190);
     const bays=Array(8).fill(0);
     for(const other of s.units) {
       if(other===u || !other.holding || other.side!==u.side || !def(other).flyby)continue;
@@ -827,8 +962,8 @@
   // captured land. Preserve a fresh reserve's first deployment bonus. The
   // line marker stays on sentries after arrival until explicitly reassigned.
   function withdraw(s,side,troops) {
-    const line = s.teams[side].line;
-    const front = (LINES[line-1] ?? 345) - 40;
+    const line = activeLine(s.teams[side]);
+    const front = (defensePoint(s.teams[side]) ?? 345) - 40;
     const ranks = new Map();
     for (const u of troops) {
       clearOrders(u);
@@ -862,21 +997,35 @@
   // A unit receives deployment energy only when it leaves the original reserve.
   function orderTroops(s, side, action) {
     const moving = action.type === "move";
+    const raid = action.wave === "raid";
+    const skipFlybys = moving || action.wave === "main";
     if (moving && (!Number.isFinite(action.position) || action.position < 0 || action.position > WIDTH)) return "请选择地图内的目的地";
     const ids = action.ids;
+    // After the modifier is switched off, every existing squad still accepts
+    // orders. Keep the original packet bound for both sides in LAN matches.
+    const selectionLimit = side === 0 && practice(s) && s.usedModifiers?.army ? s.units.length : MAX_ARMY;
     if ((moving || ids !== undefined) && (!Array.isArray(ids) || !ids.length ||
-        ids.length > MAX_ARMY || !ids.every(Number.isSafeInteger))) return "请选择己方部队";
+        ids.length > selectionLimit || !ids.every(Number.isSafeInteger))) return "请选择己方部队";
     const selected = ids && new Set(groupIds(s, side, ids));
-    const group = s.units.filter(u => u.side === side && u.hp > 0 && mobile(u.id) && !u.returning &&
+    let group = raid ? raidReady(s,side) : s.units.filter(u => u.side === side && u.hp > 0 && mobile(u.id) && !u.returning && !u.raidWait &&
       (selected ? selected.has(u.uid) : !def(u).suicide) &&
-      (!moving || !def(u).flyby));
-    const releaseDrop = action.type === "attack" && !ids && action.target === undefined &&
-      s.teams[side].retreatDropId != null;
+      (!skipFlybys || !def(u).flyby));
+    if (raid && !group.length) return "没有待命的掠袭机";
+    const allOut = action.type === "attack" && !raid && !ids && action.target === undefined;
+    const releaseDrop = allOut && s.teams[side].retreatDropId != null;
     if (!group.length && !releaseDrop) return moving ? "高速飞机只能出击" : "没有可指挥的部队";
     const target = action.target;
-    if (target !== undefined && (moving || !s.units.some(u => u.side !== side && u.uid === target &&
-        !u.returning && visible(s, side, u)))) return "目标已失去视野";
-    const allOut = action.type === "attack" && !ids && target === undefined;
+    if (target !== undefined) {
+      const victim=!moving && s.units.find(u => u.side !== side && u.uid === target &&
+        !u.returning && visible(s, side, u));
+      if (!victim) return "目标已失去视野";
+      // A mixed selection may still focus its regular AA on a passing jet.
+      // Leave the rammers on their existing orders, including reserve duty.
+      if (def(victim).flyby) {
+        group=group.filter(u=>!def(u).rammer);
+        if (!group.length) return "神风战机无法锁定掠袭机";
+      }
+    }
     const recruits = allOut && group.some(escortTank) ? chargeGroups(s,side) : null;
     if (allOut && !releaseDrop && !(recruits && chargeStatus(s,side,recruits).canJoin) &&
         !group.some(u => u.holding || u.guard || u.destination !== undefined || u.focusUid || u.counterUid)) {
@@ -886,11 +1035,13 @@
     // Keep the march order within each altitude and leave room for long hulls.
     const ranks = new Map();
     const sent = new Set();
+    const fighters = raid && group.filter(u => u.id === "fighter");
     for (const u of group) {
-      if (u.holding && !u.spentSortie) sent.add(unitKey(u));
-      u.holding = false;
-      delete u.spentSortie;
       clearOrders(u);
+      if (s.counterFire) delete s.counterFire[-u.uid];
+      if (raid && u.id === "bomber" && waitForEscort(s,u,fighters)) continue;
+      if (deploy(u)) sent.add(unitKey(u));
+      if (!moving && def(u).rammer) u.ramming=true;
       if (target !== undefined) u.focusUid = target;
       if (moving) {
         const lane = Math.round(u.y / 60);
@@ -932,11 +1083,16 @@
     }
     let best = Infinity;
     let position;
-    const extent = def(u).width / 2 + padding;
+    const team = s.teams[u.side];
+    const atHQ = hqOnly(s,team);
     const anchor = staging(s,u.side);
     const rear = def(u).suicide;
-    const start = rear ? Math.max(122,anchor - 300) : anchor + 190;
-    const end = rear ? anchor + 320 : anchor + 890;
+    // Keep new defenders inside the last foothold. A full squad or a large
+    // aircraft may have to share space when the enemy reaches the HQ.
+    const start = atHQ ? mirror(u.side,team.x) : rear ? Math.max(122,anchor - 300) : anchor + 190;
+    const end = atHQ ? Math.min(team.buildEdge,345) : rear ? anchor + 320 :
+      team.forward ? Math.min(team.buildEdge,anchor+890) : anchor + 890;
+    const extent = Math.min(def(u).width / 2 + padding, (end - start) / 2);
     for (let x = start + extent; x <= end - extent; x += 3) {
       let score = Math.abs(x - preferred);
       for (const o of obstacles) {
@@ -962,7 +1118,7 @@
     }
   }
 
-  const staging = (s,side) => Math.max(0, (LINES[s.teams[side].line-1] || 700) - 700);
+  const staging = (s,side) => Math.max(0, (defensePoint(s.teams[side]) ?? 700) - 700);
 
   // Four mines and two workshops operate at their nominal yield. Later
   // purchases still help but a factory chain cannot multiply output indefinitely.
@@ -1012,6 +1168,10 @@
       const keep = u.slot < other.slot ? u : other;
       const removed = keep === u ? other : u;
       s.units.splice(s.units.indexOf(removed),1);
+      // Combine actual payments before increasing the stack count. Ordinary
+      // buildings without a free component keep their original object shape.
+      if (keep.costBasis !== undefined || removed.costBasis !== undefined)
+        keep.costBasis = costBasis(keep) + costBasis(removed);
       keep.stacks += removed.stacks;
       keep.level++;
       keep.maxHp += removed.maxHp;
@@ -1037,13 +1197,17 @@
     return u;
   }
 
-  function spawn(s, side, id, position, holding = mobile(id)) {
+  function spawn(s, side, id, position, holding = mobile(id), paid) {
     const d = catalog[id];
+    // An instant purchase can occur on the opening frame, before tick one.
+    const reinforcement = s.tick > 0 || enabled(s, side, "instant");
     const u = {
       uid: s.nextUid++, side, id, x: 0, y: d.altitude, hp: d.hp, maxHp: d.hp,
       cooldown: .25, holding, moving: false,
     };
+    if(d.droneCap)Object.assign(u,{drones:d.droneCap,inFlight:0,rebuild:0});
     if (!mobile(id)) {
+      if (paid !== undefined) u.costBasis = paid;
       u.slot = position;
       u.x = mirror(side, position);
       if (economy(id)) { u.level=0; u.stacks=1; }
@@ -1051,12 +1215,12 @@
       u.x = reservePosition(s, u, position ?? (staging(s,side) + (d.flyby ? 240 : targetClass(u) === "inf" ? 488 : 400)));
       // Opening garrisons stay at home. Reinforcements defend automatically
       // without spending their first player-directed deployment bonus.
-      if (s.tick && !d.flyby && !d.suicide) u.post = u.x;
+      if (reinforcement && !d.flyby && !d.suicide) u.post = u.x;
     } else {
       u.x = mirror(side, position);
     }
     s.units.push(u);
-    if (s.tick) emit(s, "spawn", u, u.x, u.y);
+    if (reinforcement) emit(s, "spawn", u, u.x, u.y);
     if (economy(id)) return consolidate(s,u);
     return u;
   }
@@ -1074,7 +1238,7 @@
     if (!lines.size) return;
     const edge = team.rallyUntil > s.time ? Math.min(team.buildEdge,team.rallyEdge) : team.buildEdge;
     const ground = sites(s, team.side).sort((a, b) => b.position - a.position);
-    const depth = d => d.heal ? 105 : d.arc || d.range >= 300 ? 125 : d.kind === "inf" && d.range > 140 ? 32 : 0;
+    const depth = d => d.droneCap ? 240 : d.heal ? 105 : d.arc || d.range >= 300 ? 125 : d.kind === "inf" && d.range > 140 ? 32 : 0;
     for (const [lane, units] of lines) {
       units.sort((a,b) => depth(def(a)) - depth(def(b)) || unitKey(a) - unitKey(b) || b.uid - a.uid);
       let rear = edge;
@@ -1125,35 +1289,54 @@
     const order = team.queue[0];
     if (!order) return;
     order.left -= productionRate(s, team.side) / FPS;
-    if (order.left < 1e-8) {
-      team.queue.shift();
-      const d = catalog[order.id];
-      if (d.squad) {
-        const squadId = s.nextUid;
-        // Find a contiguous gap first. When the home line fills up the
-        // ordinary reserve solver can still place members individually.
-        const spacing = d.width + 8;
-        const half = (d.squad - 1) / 2;
-        const center = mirror(team.side, reservePosition(s, {side:team.side, id:d.id, y:0}, staging(s,team.side)+490, half * spacing));
-        for (let i = 0; i < d.squad; i++) {
-          const member = spawn(s, team.side, order.id, center + (i - half) * spacing);
-          member.squadId = squadId;
-          member.cooldown += i * .1;
-        }
-      } else spawn(s, team.side, order.id, order.position);
-    }
+    if (order.left < 1e-8) finishOrder(s, team);
   }
 
-  function target(s, u, d, range) {
+  // Complete paid orders in order, leaving later building sites reserved
+  // until their turn. Do not advance time, collect income or tick the AI.
+  function finishQueue(s, team) {
+    if (!team.queue.length) return;
+    while (team.queue.length) finishOrder(s, team);
+    advanceLines(s);
+    setPosts(s, team);
+    updateVision(s);
+  }
+
+  function finishOrder(s, team) {
+    const order = team.queue.shift();
+    const d = catalog[order.id];
+    if (d.squad) {
+      const squadId = s.nextUid;
+      // Find a contiguous gap first. When the home line fills up the
+      // ordinary reserve solver can still place members individually.
+      const spacing = d.width + 8;
+      const half = (d.squad - 1) / 2;
+      const center = mirror(team.side, reservePosition(s, {side:team.side, id:d.id, y:0}, staging(s,team.side)+490, half * spacing));
+      for (let i = 0; i < d.squad; i++) {
+        const member = spawn(s, team.side, order.id, center + (i - half) * spacing);
+        member.squadId = squadId;
+        member.cooldown += i * .1;
+      }
+    } else spawn(s, team.side, order.id, order.position, mobile(order.id), order.costBasis);
+  }
+
+  function target(s, u, d, range, collision=false) {
     let chosen = null;
     let best = Infinity;
     const priority = u.focusUid ?? u.counterUid ?? u.tankLock;
     for (const other of vicinity(u, range)) {
       if (other.side === u.side || other.returning || (other.y && !d.air) || (!other.y && d.airOnly)) continue;
+      if (u.counterUid && !mobile(other.id) && !def(other).damage) continue;
+      if(other.motherUid && (d.droneCap || other.hp<=0))continue;
       if (other.line && protectedTarget(s,other)) continue;
-      if (d.flyby && (other.x - u.x) * (u.side ? -1 : 1) < 0) continue;
+      if (d.rammer && (other.hp<=0 || (collision && def(other).flyby))) continue;
+      if ((d.flyby || d.rammer) && (other.x - u.x) * (u.side ? -1 : 1) < 0) {
+        // A moving target can cross under the nose during the last tick.
+        // Finish an ongoing dive within contact distance, never turn back.
+        if (!collision || other.uid!==u.ramUid || Math.abs(other.x-u.x)>d.ramRange) continue;
+      }
       // Home reserves do not trade fire across the opening neutral strip.
-      if ((!def(u).speed || u.holding) && (other.holding || !mobile(other.id)) &&
+      if (!u.counterUid && (!def(u).speed || u.holding) && (other.holding || !mobile(other.id)) &&
           mirror(u.side, u.x) <= (s.sandbox ? 890 : BUILD_MAX) &&
           mirror(other.side, other.x) <= (s.sandbox ? 890 : BUILD_MAX)) continue;
       const distance = Math.abs(other.x - u.x);
@@ -1166,7 +1349,8 @@
       const covered = d.id==="psychic" && (other.disabledUntil>s.time+.2 ||
         s.shots.some(p=>p.id==="psychic" && p.side===u.side && p.uid===other.uid));
       const score = other.uid === u.focusUid ? -Infinity :
-        (covered ? 4*range : 0) + (other.uid===priority ? -2*range : distance - (targetClass(other)===d.priority ? range : 0));
+        (covered ? 4*range : 0) + (other.uid===priority ? -2*range :
+          distance - (!u.counterUid && targetClass(other)===d.priority ? range : 0));
       if (score < best) {
         best = score;
         chosen = other;
@@ -1174,7 +1358,7 @@
     }
     const hq = s.teams[1 - u.side];
     if (chosen && priority !== hq.uid) return chosen;
-    if (d.flyby && (hq.x - u.x) * (u.side ? -1 : 1) < 0) return null;
+    if ((d.flyby || d.rammer) && (hq.x - u.x) * (u.side ? -1 : 1) < 0) return null;
     return !d.airOnly && !protectedTarget(s,hq) && Math.abs(hq.x - u.x) <= (d.groundRange || range) && visible(s,u.side,hq) ? hq : chosen;
   }
 
@@ -1184,8 +1368,8 @@
     let nearest = null;
     let closest = Infinity;
     for (const ally of vicinity(u, 160)) {
-      if (ally.side !== u.side || ally.parachute || ally.holding || ally.guard || ally.destination !== undefined ||
-          !mobile(ally.id) || def(ally).flyby) continue;
+      if (ally.side !== u.side || ally.parachute || ally.motherUid || ally.holding || ally.guard || ally.destination !== undefined ||
+          !mobile(ally.id) || def(ally).flyby || def(ally).rammer) continue;
       if (Math.abs(ally.y - u.y) >= (def(ally).group === "fleet" || d.group === "fleet" ? 54 : 32)) continue;
       if (def(ally).heal && ally.id !== u.id) continue;
       const gap = (ally.x - u.x) * (u.side ? -1 : 1);
@@ -1201,7 +1385,7 @@
     let patient = null;
     let front = 0;
     for (const ally of s.units) {
-      if (ally === u || ally.hp <= 0 || ally.side !== u.side || ally.returning || ally.parachute || ally.id === u.id) continue;
+      if (ally === u || ally.hp <= 0 || ally.side !== u.side || ally.returning || ally.parachute || ally.motherUid || ally.id === u.id) continue;
       if (u.id === "support" && !ally.y) continue;
       if (mobile(ally.id) && !def(ally).flyby && !ally.holding) front = Math.max(front, mirror(u.side, ally.x));
       if (ally.hp >= ally.maxHp || Math.abs(ally.x - u.x) > d.range) continue;
@@ -1220,8 +1404,8 @@
   }
 
   const weapon = shot => shot.secondary ? def(shot).secondary : def(shot);
-  const firepower = (s, side, d) =>
-    d.damage * (s.units.some(ally => ally.side === side && ally.id === "radar" && !(ally.empUntil > s.time)) ? 1.15 : 1);
+  const firepower = (s, side, d, damage=d.damage) =>
+    damage * (s.units.some(ally => ally.side === side && ally.id === "radar" && !(ally.empUntil > s.time)) ? 1.15 : 1);
 
   // Freeze a single exposure window on the first exchange of each sortie.
   // A camera pan or another AA battery cannot extend the flight path.
@@ -1286,6 +1470,13 @@
       tx += direction * def(victim).speed * duration;
       tx = Math.min(WIDTH, Math.max(0, tx));
     }
+    if (!homing && victim.ramming && !victim.retreating) {
+      // Aim AA tracers at the diving plane, including its change in height.
+      const lead = def(victim).speed * duration * (victim.slowUntil > s.time ? .45 : 1);
+      const angle = victim.diveAngle || 0;
+      tx = Math.min(WIDTH, Math.max(0, tx + (victim.side ? -1 : 1) * lead * Math.cos(angle)));
+      ty = Math.max(1, ty - lead * Math.sin(angle));
+    }
     // Shells land at a fixed point. Lead a moving ground target, but don't
     // follow it if it stops or reverses after the gun fires.
     if (d.blast && !victim.y && !d.effect) {
@@ -1301,6 +1492,7 @@
     // cross overhead between the moment of firing and the predicted intercept.
     const traceEnd = d.penetration ? groundRay(s,u.side,u.x,tx,d.penetration) : tx;
     emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration, focus: u.focus || 0, automatic: !!d.automatic,
+      ...(d.rammer ? {diveAngle:u.diveAngle || 0} : {}),
       ...(d.independentBarrels ? { barrel: u.round } : {}),
       ...(d.arc ? { arc: Math.min(d.arc, Math.abs(tx-x) * .48) } : {}),
       ...(d.automatic ? { platformX:u.x, platformY:u.y } : {}) });
@@ -1310,6 +1502,16 @@
     if (u.fixedTower || (u.line && u.id !== "base")) shot.fixedTower = u.fixedTower || u.line;
     if (jumps) shot.jumps = jumps;
     if (homing) shot.seq = s.seq;
+    if(d.droneCap) {
+      u.drones--;
+      u.inFlight++;
+      // Match the flight clock exactly so rounding cannot turn a wing
+      // home a frame before its strike is resolved.
+      shot.due=(s.tick+Math.round(duration*FPS))/FPS;
+      shot.wingUid=s.nextUid++;
+      s.wings.push({uid:shot.wingUid,id:"drone",motherUid:u.uid,side:u.side,x,y,hp:d.droneHp,maxHp:d.droneHp,
+        dir:tx<x?-1:1,back:false,fromX:x,fromY:y,tx,ty,start:s.time,due:shot.due,targetUid:victim.uid});
+    }
     if (d.penetration) shot.traceSeq = s.seq;
     if (d.effect === "flame" || d.effect === "rail") shot.origin = u.x;
     s.shots.push(shot);
@@ -1321,8 +1523,13 @@
     if (u.line && u.id !== "base" && escortTank(victim)) u.tankLock = victim.uid;
     if (victim.line && victim.id !== "base" && escortTank(u)) u.coverUntil = s.time + ESCORT.seconds;
     const dir = victim.x < u.x ? -1 : 1;
-    const x = u.x + dir * d.width * (d.offset ?? .41);
-    const y = u.y + d.muzzle + (d.independentBarrels ? (u.round ? -3 : 3) : 0);
+    let x = u.x + dir * d.width * (d.offset ?? .41);
+    let y = u.y + d.muzzle + (d.independentBarrels ? (u.round ? -3 : 3) : 0);
+    if (d.rammer && u.diveAngle) {
+      const cos=Math.cos(u.diveAngle), sin=Math.sin(u.diveAngle);
+      x=u.x+dir*(23*cos-4*sin);
+      y=Math.max(1,u.y+13-23*sin-4*cos);
+    }
     let tx = victim.x;
     let ty = u.id === "zeppelin" ? 0 : victim.y + def(victim).muzzle * .8;
     if (d.arc) ty = 5;
@@ -1415,14 +1622,46 @@
     if (victim && u.cooldown <= 1e-8) fire(s, u, d, victim, d.range);
   }
 
+  // Aim and fire from the same pre-movement snapshot as all other units.
+  // A low pass is still an aircraft, even at the point of ground contact.
+  const ramHeight = v => v.y || 12;
+  function ramFlight(s,u,d) {
+    const step=d.speed/FPS;
+    if (!u.ramming || u.retreating || u.holding) {
+      u.y+=Math.sign(d.altitude-u.y)*Math.min(Math.abs(d.altitude-u.y),step*.5);
+      return;
+    }
+    if (u.disabledUntil>s.time) return;
+    u.moving=true;
+    const victim=target(s,u,d,d.range,true);
+    // Return to cruising height if a victim dies or flies out of sight.
+    u.diveAngle=Math.asin(Math.max(-.5,Math.min(.5,(u.y-d.altitude)/step)));
+    if (victim) {
+      u.ramUid=victim.uid;
+      const dx=(victim.x-u.x)*(u.side ? -1 : 1), dy=u.y-ramHeight(victim);
+      if (Math.hypot(dx,dy)<=d.ramRange) return detonate(s,u,"contact");
+      if (victim.y || dx<=230) u.diveAngle=Math.atan2(dy,Math.max(0,dx));
+    } else delete u.ramUid;
+    // The gun can still track a passing fighter or bomber while the
+    // aircraft continues its dive toward a different collision target.
+    if (u.cooldown<=1e-8) {
+      const gun=target(s,u,d,d.range);
+      if (gun) fire(s,u,d,gun,d.range);
+    }
+  }
+
   // The charge itself is the blast centre. A kill outside the radius
   // still detonates, but cannot project damage onto a distant shooter.
   function detonate(s, u, cause) {
     if (u.detonated) return;
+    const d=def(u);
     u.hp = 0;
     u.detonated = { charge:cause, actualDamage:0, targets:0 };
+    if(d.rammer)u.detonated.ram=true;
+    const damage=d.rammer ? d.ramPower*(cause==="shot" ? d.ramShotFactor : 1) : d.damage;
     const blast = { side:u.side, id:u.id, uid:u.uid, sourceUid:u.uid, burst:u.detonated,
-      x:u.x, y:9, power:firepower(s,u.side,def(u)), air:false, due:s.time };
+      x:u.x, y:d.rammer?u.y:9, power:firepower(s,u.side,d,damage), air:!!d.rammer, due:s.time };
+    if (d.rammer && cause==="contact") blast.ramUid=u.ramUid;
     // During an impact batch, secondary blasts share that batch's timestamp.
     // Contact and fire damage outside a batch enter the usual arrival queue.
     (s.blasts || s.shots).push(blast);
@@ -1439,7 +1678,16 @@
 
   function act(s, u) {
     const d = def(u);
-    if (d.suicide) return charge(s,u,d);
+    if(d.droneCap){
+      u.drones??=d.droneCap;
+      u.inFlight??=0;
+      u.rebuild??=0;
+      if(u.drones+u.inFlight<d.droneCap && !(u.disabledUntil>s.time)){
+        u.rebuild+=1/FPS;
+        if(u.rebuild+1e-8>=d.droneBuild){u.drones++;u.rebuild=0;}
+      }
+    }
+    if (d.suicide && !d.rammer) return charge(s,u,d);
     if (!d.reload) return;
     const pace = d.speed && d.damage ? Tactics.rate(s, u.side) : 1;
     // Carry only the current tick's unused time into the next shot. Otherwise
@@ -1459,21 +1707,26 @@
       }
     }
     u.moving = false;
+    if (d.rammer) return ramFlight(s,u,d);
     if (d.flyby) return flight(s, u, d);
     if (d.heal) return aid(s, u, d);
     const disabled = u.disabledUntil > s.time;
     if (d.secondary && !disabled) {
       u.auxCooldown = u.auxCooldown > 0 ? u.auxCooldown - elapsed : 0;
       const aircraft = target(s, u, d.secondary, d.secondary.range);
+      if (aircraft && u.counterUid) u.intercept = u.x;
       if (aircraft && u.auxCooldown <= 1e-8) fire(s, u, d.secondary, aircraft, d.secondary.range);
     }
     const leader = rankAhead(s, u, d);
     const supportRange = leader && u.squadId && leader.squadId === u.squadId ? d.width * 1.85 : 0;
     const range = (u.range || d.range) + (leader ? Math.max(supportRange, (d.width + def(leader).width) * .45) : 0);
     const victim = target(s, u, d, range);
+    // Travel orders override ordinary firing movement. Stop an automatic
+    // interception here too, so a nearby screen cannot be marched through.
+    if (victim && u.counterUid) u.intercept = u.x;
     if (u.tankLock && victim?.uid !== u.tankLock) delete u.tankLock;
     if (d.effect === "laser" && (!victim || victim.uid !== u.lock)) u.lock = null;
-    if (victim && !disabled && u.cooldown <= 1e-8 &&
+    if (victim && !disabled && (!d.droneCap || u.drones && !u.retreating) && u.cooldown <= 1e-8 &&
         (!d.independentBarrels || u.barrelTimers[u.round] <= 1e-8)) fire(s, u, d, victim, range);
     if (u.salvo && !disabled) barrage(s, u, d);
     const pass = leader && leader.id !== u.id && (!leader.moving || d.speed > def(leader).speed + 14);
@@ -1485,43 +1738,88 @@
     }
   }
 
-  function attacker(s, side, uid) {
-    const hq = s.teams[1 - side];
-    const enemy = uid === hq.uid ? hq : s.units.find(v => v.uid === uid);
-    return enemy && enemy.side !== side && enemy.hp > 0 && !enemy.returning && visible(s, side, enemy) ? enemy : null;
-  }
-
   function counterRange(u, enemy) {
     const d = def(u);
     if (!enemy.y) return d.airOnly ? 0 : d.groundRange || d.range;
     return d.air ? d.range : d.secondary?.air ? d.secondary.range : 0;
   }
 
-  function retaliate(s, u, shot) {
-    const d = def(u);
-    // Don't turn a retreat into an attack, or drop a player's focus order.
-    if (!d.speed || !d.damage || d.flyby || d.suicide || u.parachute || u.hp <= 0 || u.destination !== undefined ||
-        u.focusUid || u.counterUid || !shot.sourceUid) return;
-    const enemy = attacker(s, u.side, shot.sourceUid);
-    if (!enemy || !counterRange(u, enemy)) return;
-    u.counterUid = enemy.uid;
-    if ((u.guard || u.holding) && u.post === undefined && u.returnX === undefined) {
-      u.returnX = u.station ?? u.x;
-    }
+  // The keep and its battery share a sector. Sentries keep their home
+  // assignment during a sortie, even when they cross the screen boundary.
+  function guardSector(s, u) {
+    // Retreated ranks and automatic sentries making room for towers can
+    // stand a screen behind their line. A post on captured ground ahead of
+    // the line still guards its own sector.
+    let home = mirror(u.side, u.returnX ?? u.post ?? u.station ?? u.x);
+    const t=s.teams[u.side];
+    if (u.retreatLine !== undefined && !u.retreating)
+      home = u.retreatLine<0 ? t.garrisons[-u.retreatLine] ?? home : LINES[u.retreatLine-1] ?? 0;
+    else if (u.post !== undefined) home = Math.max(home,t.garrisons[t.stand] ?? defensePoint(t) ?? 0);
+    return u.side * SECTORS + Math.max(s.sandbox ? 0 : 1,sectorAt(home));
   }
 
-  function planCounter(s, u) {
-    const enemy = attacker(s, u.side, u.counterUid);
+  function retaliate(s, u, shot) {
+    if (!shot.sourceUid || shot.side === u.side || u.parachute || def(u).flyby || def(u).rammer) return;
+    // Non-negative keys are sectors. Negative keys hold personal contacts
+    // for advancing units. Repeated fire from a gun refreshes one entry.
+    const contacts = s.counterFire ??= {};
+    const alert = {hit:s.tick, nextUid:s.nextUid};
+    (contacts[guardSector(s,u)] ??= {})[shot.sourceUid] = alert;
+    if (!u.holding && !u.guard && !u.retreating && u.destination === undefined &&
+        !u.focusUid && def(u).speed && !def(u).suicide && u.hp > 0)
+      (contacts[-u.uid] ??= {})[shot.sourceUid] = alert;
+  }
+
+  function counterContacts(s, units) {
+    if (!s.counterFire) return;
+    const byId = new Map(units.map(u => [u.uid,u]));
+    const groups = new Map();
+    for (const [key, contacts] of Object.entries(s.counterFire)) {
+      const group = Number(key);
+      const recipient = group < 0 ? byId.get(-group) : null;
+      const side = group < 0 ? recipient?.side : Math.floor(group / SECTORS);
+      const enemies = [];
+      for (const [id, {hit,nextUid}] of Object.entries(contacts)) {
+        const enemy = byId.get(Number(id));
+        if (side === undefined || s.tick - hit >= 6*FPS || !enemy || enemy.hp <= 0 || enemy.returning ||
+            enemy.side === side || protectedTarget(s,enemy) || !visible(s,side,enemy)) delete contacts[id];
+        else enemies.push({enemy, hit, nextUid});
+      }
+      if (enemies.length) groups.set(group,enemies);
+      else delete s.counterFire[key];
+    }
+    if (!groups.size) delete s.counterFire;
+    return groups;
+  }
+
+  function planCounter(s, u, groups) {
+    const d = def(u);
+    const stationed = u.guard || u.holding;
+    let enemy, range, nearest = Infinity;
+    if (d.speed && d.damage && !d.flyby && !d.suicide && !u.parachute && !u.retreating &&
+        u.destination === undefined && !u.focusUid && u.hp > 0) {
+      const contacts = groups?.get(stationed ? guardSector(s,u) : -u.uid);
+      if (contacts) for (const {enemy:other, hit, nextUid} of contacts) {
+        // Reinforcements and newly positioned sentries await a fresh alarm.
+        if (u.uid >= nextUid || hit < (u.onGuardSince ?? 0)) continue;
+        const reach = counterRange(u, other);
+        const distance = Math.abs(other.x - u.x);
+        if (!reach || distance >= nearest || (def(other).flyby && distance > reach)) continue;
+        enemy = other;
+        range = reach;
+        nearest = distance;
+      }
+    }
     if (!enemy) {
+      if (u.counterUid === undefined) return;
       delete u.counterUid;
       delete u.intercept;
       return;
     }
-    const dx = enemy.x - u.x, range = counterRange(u, enemy);
-    // Close only to firing distance. Fast flybys get a brief firing window
-    // instead of dragging defenders down the entire length of the map.
-    u.intercept = Math.abs(dx) <= range || def(enemy).flyby || u.salvo
-      ? u.x : enemy.x - Math.sign(dx) * (range - 2);
+    u.counterUid = enemy.uid;
+    if (stationed && u.post === undefined) u.returnX ??= u.station ?? u.x;
+    u.intercept = nearest <= range || u.salvo ? u.x :
+      enemy.x - Math.sign(enemy.x - u.x) * (range - 2);
   }
 
   function coverActive(s,t) {
@@ -1535,6 +1833,12 @@
 
   function impact(s, shot, u, power) {
     if (u.returning) return;
+    // Deck aircraft are interceptible with the gun's real reload and AA
+    // multiplier, but cannot feed energy, bounties or retaliation orders.
+    if(u.motherUid){
+      u.hp=Math.max(0,u.hp-Math.round(power*(shot.burst?.ram ? 1 : weapon(shot).air || 1)));
+      return;
+    }
     s.lastCombat = s.time;
     u.hitUntil = Math.max(u.hitUntil || 0,s.time + (shot.id==="drone" || shot.id==="scout" ? 3 : .6));
     const d = weapon(shot);
@@ -1549,7 +1853,7 @@
     if (def(u).flyby && !u.holding && d.id !== "flak" && !catalog[shot.id]?.altitude &&
         !(d.flakRadius && u.uid !== shot.uid)) power *= .3;
     // Exposed charges are vulnerable to suppressive fire before contact.
-    if (def(u).suicide) {
+    if (def(u).suicide && !def(u).rammer && !shot.burst?.ram) {
       const covered = shot.fixedTower && underCover(s,u);
       if (covered) power *= ESCORT.damage;
       else {
@@ -1559,7 +1863,9 @@
           power *= d.speed ? 1.35 : 1.8;
       }
     }
-    const damage = deal(s,shot,u,Math.round(power * (d[group] || 1)));
+    // The explosive charge has its own yield, independent of the rotary gun.
+    const modifier=shot.burst?.ram ? 1 : d[group] || 1;
+    const damage = deal(s,shot,u,Math.round(power * modifier));
     if (damage > 0) retaliate(s, u, shot);
     if (d.effect === "flame") {
       u.burnUntil = s.time + 2;
@@ -1635,12 +1941,13 @@
       }
       return;
     }
-    const hit = { automatic: !!d.automatic };
+    const hit = shot.burst?.ram ? {ram:true,radius:d.ramRadius} : {automatic:!!d.automatic};
     if (d.blast) hit.radius = d.splash;
     let closest = Infinity;
     // Use the visible body under the impact point, before damage or knockback.
     // A nearby vehicle taking splash alone must not make a ground hit sound metallic.
     function applyHit(u, amount) {
+      if (shot.burst?.ram && def(u).flyby) return;
       const dx = Math.abs(u.x - shot.x);
       if ((!d.splash || (!!u.y === !!shot.air && dx <= def(u).width / 2 && dx < closest)) && contact(u)) {
         hit.surface = targetClass(u);
@@ -1653,7 +1960,19 @@
         shot.burst.targets++;
       }
     }
-    if (d.blast) {
+    if (shot.burst?.ram) {
+      // Measure from the aircraft's actual position, including altitude.
+      // A high-altitude interception must not project a blast onto the road.
+      for(const u of [...s.units,hq]){
+        if(u.side===shot.side || u.hp<=0 || u.returning)continue;
+        // Contact was established before movement. The victim may have
+        // crossed the edge of the core during this same simulation tick.
+        const distance=u.uid===shot.ramUid ? 0 : Math.hypot(u.x-shot.x,ramHeight(u)-shot.y);
+        if(distance>d.ramRadius)continue;
+        const edge=Math.max(0,distance-d.ramRange)/(d.ramRadius-d.ramRange);
+        applyHit(u,power*(1-.75*edge));
+      }
+    } else if (d.blast) {
       // A single explosion is evaluated at impact, even if its original
       // target has died. The ground lane includes both structures and HQ.
       for (const u of [...s.units, hq]) {
@@ -1681,7 +2000,7 @@
           if (u === direct || u.side === shot.side || (d.id !== "jammer" && (u.y > 0) !== shot.air)) continue;
           // Close wingmen fly through the fragment cloud; the targeted jet
           // can evade the tracer but its neighbors cannot evade area fire.
-          const flak = d.flakRadius && def(u).flyby && !u.holding;
+          const flak = d.flakRadius && (def(u).flyby || def(u).rammer || u.motherUid) && !u.holding;
           // The keep's sonic pulse disrupts a packed unescorted charge
           // without extending its ordinary blast against the escort.
           const disrupt = shot.fixedTower && d.effect==="sonic" && def(u).suicide && !underCover(s,u);
@@ -1701,8 +2020,8 @@
     shot.x = victim.x;
     const tracer = s.events.find(e => e.seq === shot.seq);
     if (tracer) tracer.tx = shot.x;
-    if (victim.parachute) {
-      shot.y = victim.y + 18;
+    if (victim.parachute || def(victim).rammer) {
+      shot.y = victim.y + (victim.parachute ? 18 : def(victim).muzzle * .8);
       if (tracer) tracer.ty=shot.y;
     }
   }
@@ -1732,8 +2051,17 @@
     if (arrivals.length) s.blasts = [];
     for (let i = 0; i < arrivals.length;) {
       const due = arrivals[i].due;
+      // Decide which strikes are still active before resolving the entire
+      // volley. Only an earlier loss of the aircraft or ship cancels a hit.
+      for(let j=i;j<arrivals.length && arrivals[j].due===due;j++){
+        const shot=arrivals[j];
+        if(!shot.wingUid)continue;
+        shot.cancelled=!s.wings.some(w=>w.uid===shot.wingUid && w.hp>0 && !w.back) ||
+          !s.units.some(u=>u.uid===shot.sourceUid && u.hp>0);
+      }
       do {
-        resolve(s, arrivals[i++]);
+        const shot=arrivals[i++];
+        if(!shot.cancelled)resolve(s,shot);
       } while (i < arrivals.length && arrivals[i].due === due);
       for (const blast of s.blasts) resolve(s,blast);
       s.blasts.length = 0;
@@ -1761,6 +2089,14 @@
       losses.losses++;
       credit(losses.lossesByUnit,u.id);
       credit(losses.lostValueByUnit,u.id,value);
+      if (s.ai && u.side && u.id==="sam" && !u.line) {
+        // Don't rebuild the same exposed battery under sustained fire.
+        const last=s.ai.lastSamLoss;
+        if (last && s.time-last.at<22 && Math.abs(last.slot-u.slot)<550) {
+          s.ai.exposedAA={slot:u.slot,until:s.time+24};
+        }
+        s.ai.lastSamLoss={slot:u.slot,at:s.time};
+      }
       if (u.detonated?.charge === "contact") continue;
       const victor = s.teams[1 - u.side];
       victor.kills++;
@@ -1776,7 +2112,7 @@
       if (economy(u.id)) refreshEconomy(s,u.side);
       if (u.id === "apc") {
         for (const dx of [-16, 16]) {
-          if (armyCount(s, u.side) >= MAX_ARMY) break;
+          if (!unlimitedArmy(s,u.side) && armyCount(s, u.side) >= MAX_ARMY) break;
           const soldier = spawn(s, u.side, "rifle", mirror(u.side, u.x) + dx, false);
           if (u.holding) {
             soldier.holding = true;
@@ -1805,7 +2141,7 @@
         const x=mirror(team.side,u.x);
         if (x<zone.left || x>zone.right || x<=furthest) continue;
         const d=def(u);
-        if (d.speed && d.damage && !d.flyby) furthest=x;
+        if (d.speed && d.damage && !d.flyby && !d.rammer) furthest=x;
       }
       if(furthest<0) {
         if(team.scouting[i]<zone.ticks) team.scouting[i]=0;
@@ -1823,7 +2159,7 @@
   // forward movement within an enemy gap. Keep making progress under cover
   // while the last 40% is scouted, without crossing the far edge early.
   function approachSpeed(s,u,local,speed,goal) {
-    if (s.sandbox || local<GAPS[0].left || u.retreating || def(u).flyby ||
+    if (s.sandbox || local<GAPS[0].left || u.retreating || def(u).flyby || def(u).rammer ||
         (goal!==undefined && mirror(u.side,goal)<=local)) return speed;
     const i=local<GAPS[1].left ? 0 : 1;
     const zone=GAPS[i];
@@ -1835,30 +2171,127 @@
     return Math.min(speed*.45, Math.max(0,zone.right-.01-local)*FPS/remaining);
   }
 
+  function establish(s,t,i,tower) {
+    // A captured enemy sector can never create another exploration gate.
+    const gap=GAPS.findIndex(g=>sectorAt(WIDTH-g.right)===i);
+    const paved=gap>=0 && !t.paved[i];
+    if (paved) {
+      t.paved[i]=true;
+      const attacker=s.teams[1-t.side];
+      attacker.scouting[gap]=GAPS[gap].ticks;
+      attacker.scoutReach[gap]=GAPS[gap].required;
+    }
+    milestone(s,t.side,"建成前哨防线 · 战区 "+(i+1)+(paved?" · 探索限速解除":""));
+    emit(s,"outpost",tower,tower.x,0,{sector:i,paved});
+  }
+
+  function regroupAtLine(s,team) {
+    const point=defensePoint(team);
+    const edge=Math.min(team.buildEdge,point===undefined ? 345 : point+190);
+    const anchor=s.units.reduce((max,u)=>
+      u.side===team.side && !mobile(u.id) ? Math.max(max,u.slot) : max,edge);
+    team.buildEdge=Math.max(anchor,...team.queue.map(q=>q.position || 0));
+    team.rallyUntil=s.time+24;
+    team.rallyEdge=edge;
+    for (const u of s.units) {
+      if (u.side!==team.side || !u.holding || !def(u).suicide || u.retreatLine!==undefined || u.followUid) continue;
+      u.station=reservePosition(s,u,staging(s,team.side)+270);
+      u.pace=def(u).speed;
+    }
+  }
+
+  // Both sides use the same snapshot after movement and casualties. A
+  // qualifying structure counts as a combatant even without nearby troops.
+  // Flybys, parachutes in flight, aircraft in turnaround and medics cannot
+  // contest a sector by passing through it.
   function advanceLines(s) {
-    for (const team of s.teams) {
-      const old = team.line;
-      while (team.line <= 3 && !s.units.some(u => u.side === team.side && u.line === team.line)) {
-        milestone(s,1-team.side,"攻破第 " + team.line + " 道防线");
-        team.line++;
+    const tips=Array(SECTORS*2);
+    const fixed=[0,0];
+    s.control.fill(0);
+    for (const t of s.teams) t.towerCounts.fill(0);
+    for (const u of s.units) {
+      if (u.hp<=0 || u.returning || u.parachute) continue;
+      if (u.line) {
+        fixed[u.side]|=1<<u.line;
+        continue;
       }
-      if (team.line === old) continue;
-      // A breakthrough moves the rally point back, allowing a real regroup
-      // instead of sending each new defender into the victorious column.
-      const edge = team.line > 3 ? 345 : LINES[team.line-1] + 190;
-      const anchor = s.units.reduce((max,u) =>
-        u.side === team.side && !mobile(u.id) ? Math.max(max,u.slot) : max, edge);
-      team.buildEdge = Math.max(anchor,...team.queue.map(q => q.position || 0));
-      team.rallyUntil = s.time + 24;
-      team.rallyEdge = edge;
-      withdraw(s,team.side,s.units.filter(u => u.side === team.side && u.retreatLine !== undefined));
-      // Withdraw the uncommitted demolition reserve at normal movement
-      // speed. A manually chosen post or a charge in progress stays intact.
-      for (const u of s.units) {
-        if (u.side !== team.side || !u.holding || !def(u).suicide || u.retreatLine !== undefined || u.followUid) continue;
-        u.station = reservePosition(s,u,staging(s,team.side)+270);
-        u.pace = def(u).speed;
+      const d=def(u);
+      if (!d.damage || d.flyby || d.rammer) continue;
+      // Both armies use the same world boundary for moving troops. Buildings
+      // stay on the plot shown by the owner's local placement preview.
+      if (d.speed) {
+        s.control[sectorAt(u.x)]|=1<<u.side;
+        continue;
       }
+      const i=sectorAt(mirror(u.side,u.x));
+      s.control[mapSector(u.side,i)]|=1<<u.side;
+      const key=u.side*SECTORS+i;
+      s.teams[u.side].towerCounts[i]++;
+      if (!tips[key] || u.slot>tips[key].slot) tips[key]=u;
+    }
+    // Fixed objectives must actually be destroyed. Only their former
+    // sectors can subsequently be captured or fortified by either army.
+    const oldLines=s.teams.map(t=>t.line);
+    for (const t of s.teams) {
+      while (t.line<=3 && !(fixed[t.side] & (1<<t.line))) {
+        milestone(s,1-t.side,"攻破第 "+t.line+" 道防线");
+        t.line++;
+      }
+      // The tactical pass will replace surviving parachutes with soldiers
+      // at precisely these positions. Count them on touchdown, not before.
+      if (t.drop && t.drop.landAt<=s.time && s.winner===null)
+        for (const u of t.drop.units) if (u.hp>0 && Tactics.landingAt(t.drop,u)<=s.time)
+          s.control[sectorAt(u.x)]|=1<<t.side;
+      // An intact fixed objective already has a public owner. Its fogged
+      // garrison and the contents of the HQ screen remain private.
+      s.control[mapSector(t.side,0)]=0;
+      for (let i=t.line;i<=3;i++) s.control[mapSector(t.side,sectorAt(LINES[i-1]))]=0;
+    }
+    for (const t of s.teams) {
+      // 'forward' controls protection, staging and explicit retreats.
+      // 'stand' also remembers an established but contested garrison so a
+      // skirmisher crossing back and forth cannot repeatedly recall troops,
+      // shrink occupied land, re-pave a route or earn construction events.
+      const old=t.stand;
+      const fixedTip=LINES[t.line-1] ?? 0;
+      let lost=oldLines[t.side]!==t.line;
+      t.stand=t.forward=0;
+      for (let i=1;i<SECTORS-1;i++) {
+        const world=mapSector(t.side,i);
+        const enough=t.towerCounts[i]>=3 && !fixedLine(s,world);
+        const eligible=enough && s.control[world]===(1<<t.side);
+        const tip=tips[t.side*SECTORS+i];
+        if (eligible) {
+          if (!t.garrisons[i]) establish(s,t,i,tip);
+          t.outposts[i]=tip.slot;
+          s.control[world]|=FIELD;
+          if (tip.slot>fixedTip) t.forward=i;
+        } else if (t.outposts[i]) delete t.outposts[i];
+        if (enough && (eligible || t.garrisons[i])) {
+          t.garrisons[i]=tip.slot;
+          if (tip.slot>fixedTip) t.stand=i;
+        } else if (t.garrisons[i]) {
+          delete t.garrisons[i];
+          milestone(s,t.side,"前哨防线失守 · 战区 "+(i+1));
+          lost=true;
+        }
+      }
+      if (lost) {
+        const displaced=s.units.filter(u=>u.side===t.side && u.retreatLine!==undefined &&
+          (u.retreatLine<0 ? !t.garrisons[-u.retreatLine] : u.retreatLine<t.line));
+        if (displaced.length) withdraw(s,t.side,displaced);
+        if (old ? !t.garrisons[old] : oldLines[t.side]!==t.line) regroupAtLine(s,t);
+      }
+      if (t.stand>old) {
+        delete t.rallyUntil;
+        delete t.rallyEdge;
+      }
+    }
+    for (const u of s.units) {
+      if (u.slot===undefined || u.line || !isTower(u.id)) continue;
+      const i=sectorAt(u.slot);
+      if (s.teams[u.side].outposts[i]) u.outpost=i;
+      else if (u.outpost) delete u.outpost;
     }
   }
 
@@ -1904,7 +2337,8 @@
     const ready = field.filter(u => (u.holding || u.guard) && !def(u).suicide && !onSupply(u));
     const deployed = field.filter(u => !u.holding && !u.guard && u.destination === undefined &&
       !def(u).flyby && !def(u).suicide);
-    const charges = field.filter(u => def(u).suicide && (u.holding || u.guard || u.destination !== undefined));
+    const charges = field.filter(u => def(u).suicide && !def(u).rammer && (u.holding || u.guard || u.destination !== undefined));
+    const rammers = field.filter(u => def(u).rammer && (u.holding || u.guard) && !u.retreating);
     const roster = [...own, ...field, ...team.queue];
     const counts = Object.create(null);
     for (const u of roster) counts[u.id] = (counts[u.id] || 0) + (u.stacks || 1);
@@ -1927,13 +2361,14 @@
     // Remember distinct scouted squads, not members or repeated sightings.
     // Spaced waves thus call for more cover without granting production intel.
     const raids = ai.raids ??= {};
-    for (const u of enemy) if (def(u).suicide) {
+    for (const u of enemy) if (def(u).suicide && (!def(u).rammer || u.ramming)) {
       raids[unitKey(u)] = {id:u.id, until:time + policy.memory};
     }
-    let sappers=0, rams=0;
+    let sappers=0, rams=0, dives=0;
     for (const [key,raid] of Object.entries(raids)) {
       if (raid.until < time) delete raids[key];
       else if (raid.id === "ram") rams++;
+      else if (raid.id === "kamikaze") dives++;
       else sappers++;
     }
     const rush = sappers + rams > 0;
@@ -1945,18 +2380,19 @@
     const industry = remember("industry", enemy.some(u => economy(u.id)));
     // The front tower of the current defensive line need not be the highest
     // point ever reached. Losing a line moves the rally point and the reserves.
-    const anchor = Math.min(LINES[team.line - 1] ?? 290, team.buildEdge);
-    const inbound = enemy.filter(u => mobile(u.id) && !def(u).flyby && WIDTH-u.x < anchor + 770);
+    const anchor = Math.min(team.garrisons[team.stand] ?? defensePoint(team) ?? 290, team.buildEdge);
+    const inbound = enemy.filter(u => mobile(u.id) && !def(u).flyby && !def(u).rammer && WIDTH-u.x < anchor + 770);
     if (inbound.length) ai.holdUntil = time + 4;
-    const fellBack = ai.line !== undefined && team.line !== ai.line;
-    if (team.line !== ai.line) {
+    const line = team.stand ? -team.stand : team.line;
+    const fellBack = ai.line !== undefined && line > ai.line;
+    if (line !== ai.line) {
       if (fellBack) {
         ai.holdUntil = time + 9;
         ai.progress = team.buildEdge;
         ai.advanceAt = time;
         delete ai.followAt;
       }
-      ai.line = team.line;
+      ai.line = line;
       ai.fortAt = time;
     }
     const defend = ai.holdUntil > time;
@@ -1966,7 +2402,7 @@
     }
     const stalled = time - (ai.advanceAt ?? 0) > 75;
     return { team, policy, anchor, enemy, field, ready, deployed, inbound, defend, stalled, fellBack,
-      air, fleet, armor, mass, rush, sappers, rams, charges, suppression, guns, aa, artillery, industry, number, buildings,
+      air, fleet, armor, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
       mines: number("mine"), factories: number("factory") };
   }
 
@@ -2096,10 +2532,14 @@
     const order = (type, group, extra) => group.length &&
       !command(s, 1, { type, ids: group.map(u => u.uid), ...extra });
     escortCharges(s,a,order);
+    // Ramming aircraft launch independently of the ground escort. Commit
+    // against visible aircraft or clustered targets, not a lone distant tower.
+    if (a.rammers.length && (time>=OVERTIME || a.enemy.some(u=>u.y && !def(u).flyby) ||
+        a.enemy.filter(u=>!u.y && mobile(u.id)).length>=3)) order("attack",a.rammers);
     if (level >= 2 && a.enemy.length && !(ai.focusAt > time)) {
       // Concentrate only weapons already in range. Don't send an escort
       // past an enemy tank just because its artillery was seen behind it.
-      const priority = u => (u.id === "sapper" || u.id === "ram" ? 8 :
+      const priority = u => (def(u).suicide ? 8 :
         def(u).arc ? 5 : def(u).airOnly || def(u).blast || u.line ? 3 : 0) +
         (u.hp < u.maxHp * .4 ? 2 : 0);
       const threats = a.enemy.filter(u => def(u).damage && priority(u) > 0)
@@ -2127,7 +2567,7 @@
       // Let the line guns hold the formation. A unit moving to a rally point
       // keeps shooting but cannot attack-move until it reaches that point.
       if (level && !(ai.recallAt > time) && inbound.length) {
-        const closest = Math.max(...inbound.map(u => u.x));
+        const closest = inbound.reduce((x,u) => Math.max(x,u.x),-Infinity);
         const retreat = deployed.filter(u => u.x < closest - def(u).range - 60);
         const line = Math.max(155, Math.min(anchor + 30, WIDTH - closest - 70));
         if (order("move", retreat, { position: line })) ai.recallAt = time + 6;
@@ -2206,8 +2646,12 @@
     };
     const near = (u, x) => Math.abs((u.slot ?? u.position) - x) < 550;
     const home = buildings.filter(u => def(u).damage && near(u, anchor));
+    const exposedAA = ai.exposedAA?.until > time && near(ai.exposedAA,anchor);
+    const repeatedDives = level===4 && a.dives>=2;
     const raids = sappers+rams;
     const counters = [];
+    if (repeatedDives) counters.push("harpoon");
+    if (level===4 && rams>=2) counters.push("jammer");
     if (rams) counters.push("antitank");
     if (sappers) counters.push(sappers > 1 ? "flame" : "tower");
     if (raids > 1) counters.push("frost");
@@ -2216,16 +2660,20 @@
     const missing = counters.find(id=>!home.some(u=>u.id===id) && available(id));
     const placeGun = () => {
       const has = id => home.some(u => u.id === id);
-      const id = air && !has("sam") ? "sam" : fleet && !has("harpoon") ? "harpoon" :
+      const id = air && !exposedAA && !has("sam") ? "sam" : fleet && !has("harpoon") ? "harpoon" :
         missing || (armor && !has("rail") ? "rail" :
         mass && !has("prism") ? "prism" : lacking(["battery","antitank","prism","jammer"]));
+      if (repeatedDives && id==="harpoon" && has("sam")) {
+        const sam=home.find(u=>u.id==="sam");
+        return construct(id, (sam.slot ?? sam.position)+90, 150);
+      }
       return id && construct(id, Math.max(BUILD_MIN, anchor + 115 - home.length * 101), 440);
     };
     // When a heavy response would finish too late, send the cheapest
     // suitable infantry immediately. Do not reset the planned column.
     if (!full && defend && a.inbound.length && a.ready.length < 4 && !team.queue.length &&
         !(ai.reliefAt > time) && team.gold < catalog.tank.cost) {
-      const gap = Math.min(...a.inbound.map(u=>WIDTH-u.x-anchor-def(u).range));
+      const gap = a.inbound.reduce((dist,u)=>Math.min(dist,WIDTH-u.x-anchor-def(u).range),Infinity);
       const wait = (catalog.tank.cost-team.gold)/Math.max(1,team.income);
       if (gap < (wait + catalog.tank.time/productionRate(s,1))*80) {
         const urgent = air || armor ? ["rocket","heavy","rifle"] : ["heavy","smg","rifle"];
@@ -2233,7 +2681,13 @@
         if (id && buy(id)) { ai.reliefAt=time+8; return; }
       }
     }
-    if (air && !home.some(u => def(u).airOnly) && level && placeGun()) return;
+    if (air && level && !home.some(u => def(u).airOnly)) {
+      if (!exposedAA && placeGun()) return;
+      if (exposedAA && !full && !(ai.mobileAAAt > time)) {
+        const id = ["flak","rocket","fighter"].find(id=>available(id) && team.gold>=catalog[id].cost);
+        if (id && buy(id)) { ai.mobileAAAt=time+10; return; }
+      }
+    }
     if (veteran && rush && !full && !(ai.screenAt > time)) {
       const counter = rams && number("hunter") < Math.min(2,rams) ? "hunter" :
         sappers >= 2 && !number("prismTank") ? "prismTank" :
@@ -2243,8 +2697,8 @@
         return;
       }
     }
-    if (defend && !home.length && placeGun()) return;
-    if (raids >= 2 && missing && time < OVERTIME && !(ai.interceptAt > time) &&
+    if (defend && !home.length && !exposedAA && placeGun()) return;
+    if ((raids >= 2 || repeatedDives) && missing && time < OVERTIME && !(ai.interceptAt > time) &&
         home.length < policy.posts+2 && placeGun()) {
       ai.interceptAt = time + 15;
       return;
@@ -2284,11 +2738,24 @@
       const edge = team.buildEdge - 150;
       // Put the outpost behind living troops, not at an abandoned high-water
       // mark from a scout who has already been killed.
+      const sector=sectorAt(edge);
       const forward = veteran && !defend && edge > anchor + 800 &&
-        a.deployed.some(u => Math.abs(WIDTH-u.x-edge) < 350 && !u.y) &&
-        !buildings.some(u => near(u,edge));
+        a.deployed.some(u => Math.abs(WIDTH-u.x-edge) < 350 && !u.y);
+      const buildPost=()=>{
+        if (!forward) return false;
+        // Do not pave either home approach just to complete a field battery.
+        if (edge < BUILD_MAX || !canFortify(s,1,sector))
+          return !buildings.some(u=>near(u,edge)) && construct(air?"sam":"battery",edge,180);
+        const guns=buildings.filter(u=>isTower(u.id) && sectorAt(u.slot ?? u.position)===sector);
+        if (team.outposts[sector] || guns.length>=3) return false;
+        const choices=air?["sam","battery","tower"]:["battery","sam","tower"];
+        const id=choices.find(id=>available(id) && !guns.some(u=>u.id===id));
+        if (!id || team.gold<catalog[id].cost) return false;
+        const x=previewSite(s,1,id,edge);
+        return x!==null && sectorAt(x)===sector && construct(id,x,0);
+      };
       if ((home.length < posts && placeGun()) ||
-          (forward && construct(air ? "sam" : "battery", edge, 180))) {
+          buildPost()) {
         ai.fortAt = time + (defend ? 9 : 38);
         return;
       }
@@ -2307,6 +2774,9 @@
       if (level === 4 && ai.plan === "disrupt" && defend && !number("cryo") && choose(["cryo"])) return;
       if (air && cover < Math.max(1, Math.ceil(squads / (fleet ? 4 : 7))) &&
           choose(fleet ? ["fighter","bastion","flak"] : ["flak","fighter","bastion"])) return;
+      if (veteran && !aa && !number("kamikaze") && time>=80 && lastOrder("kamikaze")<time-32 &&
+          (fleet || a.enemy.filter(u=>u.y && !def(u).flyby && !def(u).rammer).length>=2) && available("kamikaze") &&
+          team.gold>=catalog.kamikaze.cost && buy("kamikaze")) return;
       if (rush) {
         // A gunner squad handles isolated runners. Repeated waves justify
         // splitting beams for infantry and a second anti-armour screen.
@@ -2421,9 +2891,10 @@
       team.sightBands = bands;
       team.vision = bands[0]?.left === 0 ? bands[0].right : 0;
     }
+    const contacts = counterContacts(s, units);
     for (const u of s.units) {
       if (u.focusUid && !s.units.some(v => v.uid === u.focusUid && !v.returning && visible(s, u.side, v))) delete u.focusUid;
-      if (u.counterUid) planCounter(s, u);
+      if (contacts || u.counterUid) planCounter(s, u, contacts);
     }
   }
 
@@ -2459,17 +2930,22 @@
       if (u.side === side) units.push(u);
       else if (!u.returning && visible(s, side, u)) {
         const {uid,id,x,y,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
-          shieldHp,shieldUntil,empUntil,line,range,groundRange,level,stacks,retreating}=u;
+          shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
         units.push({uid,id,x,y,side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
-          shieldHp,shieldUntil,empUntil,line,range,groundRange,level,stacks,retreating});
+          shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle,
+          sealed:line && protectedTarget(s,u)});
       }
     }
     const teams = s.teams.map(t => {
+      // The strike's hit list includes enemies under fog. Only the public
+      // time and footprint belong in a player's snapshot.
+      const strike = t.strike && {start:t.strike.start, left:t.strike.left, right:t.strike.right};
       if (t.side === side) {
-        const {stats,...self}=t;
+        const {stats,earlierStrikes,...self}=t;
+        self.strike = strike;
         return self;
       }
-      const {uid, id, side: enemy, x, y, hp, maxHp, strike} = t;
+      const {uid, id, side: enemy, x, y, hp, maxHp} = t;
       const falling = t.drop?.units.filter(u => visible(s,side,u));
       return {uid, id, side:enemy, x, y, hp, maxHp, strike, gold:0, queue:[],
         repair:null, line:t.line, combatSupply:t.combatSupply,
@@ -2483,7 +2959,11 @@
       return event;
     });
     const {time,tick,winner,seq,supply} = s;
-    const view = {time,tick,winner,seq,supply,units,teams,events,economy:economySnapshot(s)};
+    const wings=s.wings.filter(w=>visible(s,side,w)).map(w=>{
+      const {id,uid,x,y,hp,maxHp,side:owner,dir,back}=w;
+      return {id,uid,x,y,hp,maxHp,side:owner,dir,back};
+    });
+    const view = {time,tick,winner,seq,supply,units,wings,teams,events,control:s.control,economy:economySnapshot(s)};
     if (winner !== null) view.report = report(s);
     return view;
   }
@@ -2505,14 +2985,72 @@
     return buckets[i];
   }
 
+  // Only the combat pass sees deck aircraft as units. They never participate
+  // in capture, scouting, selection, rallying, army totals or production.
+  function moveWings(s) {
+    const units=new Map([...s.teams,...s.units].map(u=>[u.uid,u]));
+    for(const w of s.wings){
+      const ship=units.get(w.motherUid);
+      if(!ship || ship.hp<=0){w.hp=0;continue;}
+      const target=units.get(w.targetUid);
+      if(!w.back && (ship.retreating || !target || target.returning || s.time>w.due+1e-8)){
+        w.back=true;
+        w.fromX=w.x;w.fromY=w.y;
+        w.start=s.time;w.due=s.time+1.2;
+      }
+      const p=Math.min(1,(s.time-w.start)/(w.due-w.start));
+      const x=w.back?ship.x:target.x;
+      const y=w.back?ship.y+12:Math.max(54,target.y+32);
+      w.dir=x<w.x?-1:1;
+      w.x=w.fromX+(x-w.fromX)*p;
+      w.y=w.fromY+(y-w.fromY)*p+Math.sin(Math.PI*p)*(w.back?30:18);
+    }
+    for (const w of s.wings) s.units.push(w);
+  }
+
+  function recoverWings(s) {
+    const carriers=new Map();
+    s.units=s.units.filter(u=>{
+      if(u.id==="carrier")carriers.set(u.uid,u);
+      return !u.motherUid;
+    });
+    s.wings=s.wings.filter(w=>{
+      const ship=carriers.get(w.motherUid);
+      if(!ship || ship.hp<=0)return false;
+      if(w.hp>0 && (!w.back || w.due>s.time+1e-8))return true;
+      ship.inFlight--;
+      // Docked aircraft have no persistent damage. A fresh launch always
+      // gets full HP. Only a confirmed loss opens space on the assembly line.
+      if(w.hp>0)ship.drones++;
+      else emit(s,"wingLoss",ship,w.x,w.y);
+      return false;
+    });
+  }
+
   function tick(s) {
     s.time = ++s.tick / FPS;
-    while (s.events.length && s.events[0].time < s.time - 1.5) s.events.shift();
+    let expired=0;
+    while (expired<s.events.length && s.events[expired].time<s.time-1.5) expired++;
+    if (expired) s.events.splice(0,expired);
     // Spent tracers can be discarded earlier than explosions on a busy LAN battlefield.
     if (s.events.length > 120 && s.tick % 6 === 0) {
       s.events = s.events.filter(e => !e.automatic || s.time - e.time <= .5);
     }
+    let escorts;
     for (const u of s.units) {
+      if (u.raidWait && u.hp > 0) {
+        // Check the actual lead so slowed fighters still screen the first run.
+        // Loss of the escort or an extended delay releases the bomber as well.
+        if (!escorts) {
+          escorts = new Map();
+          for (const jet of s.units) if (jet.id === "fighter") escorts.set(jet.uid,jet);
+        }
+        const jet = escorts.get(u.raidWait.escort);
+        if (jet && jet.hp > 0 && !jet.returning && !jet.retreating && !jet.holding &&
+            s.tick < u.raidWait.until && mirror(u.side,jet.x) - mirror(u.side,u.x) < 110) continue;
+        delete u.raidWait;
+        if (deploy(u)) recharge(s.teams[u.side],7);
+      }
       if (!u.returning || s.time < u.returnAt) continue;
       u.returning = false;
       // Recalling a plane early cannot be used for repeated free repairs.
@@ -2545,17 +3083,20 @@
     // Parachutes participate only in the combat pass. They have no ground
     // vision, movement, orders, fire or capture rights before touchdown.
     const dropping = s.teams.some(team => team.drop);
-    if (dropping) for (const team of s.teams) if (team.drop) s.units.push(...team.drop.units);
+    if (dropping) for (const team of s.teams) if (team.drop) {
+      for (const u of team.drop.units) s.units.push(u);
+    }
+    if(s.wings.length)moveWings(s);
     indexUnits(s);
     for (const team of s.teams) act(s, team);
-    for (const u of s.units) if (!u.parachute) act(s, u);
+    for (const u of s.units) if (!u.parachute && !u.motherUid) act(s, u);
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
     const barriers = [WIDTH-95, WIDTH-95];
-    for (const u of s.units) if (u.line && u.line === s.teams[u.side].line && u.hp > 0)
+    for (const u of s.units) if ((u.line || u.outpost) && u.hp > 0)
       barriers[1-u.side] = Math.min(barriers[1-u.side], WIDTH-u.slot-12);
     for (const u of s.units) {
-      if (u.detonated || u.parachute) continue;
+      if (u.detonated || u.parachute || u.motherUid) continue;
       if (s.tick % 15 === 0 && u.burnUntil > s.time)
         deal(s,{id:u.burnSource || "flame",side:1-u.side},u,targetClass(u)==="inf" ? 7 : 3);
       if (u.hp <= 0) continue;
@@ -2579,6 +3120,8 @@
           u.x = goal;
           if (u.destination !== undefined) {
             delete u.destination;
+            // An old alarm must not undo a completed reposition or retreat.
+            u.onGuardSince = s.tick;
             if (!u.holding) u.guard = true;
             delete u.retreating;
           } else if (u.intercept === undefined) delete u.returnX;
@@ -2594,6 +3137,10 @@
           delete u.station;
           delete u.pace;
         }
+      } else if (u.moving && u.ramming) {
+        const distance=def(u).speed*(u.slowUntil>s.time ? .45 : 1)/FPS;
+        u.x=mirror(u.side,Math.min(WIDTH-95,local+distance*Math.cos(u.diveAngle)));
+        u.y=Math.max(1,u.y-distance*Math.sin(u.diveAngle));
       } else if (u.moving && def(u).flyby) {
         const distance = mirror(u.side, u.x) + def(u).speed * (u.slowUntil > s.time ? .45 : 1) / FPS;
         const exit = u.passEnd ?? WIDTH;
@@ -2607,16 +3154,22 @@
     }
     for (const team of s.teams) sweep(s, team);
     resolveArrivals(s);
+    if(s.wings.length)recoverWings(s);
     casualties(s);
     if (dropping) {
       s.units = s.units.filter(u => !u.parachute);
       for (const team of s.teams) if (team.drop) {
-        const survivors = team.drop.units.filter(u => u.hp > 0);
-        team.drop.units = survivors;
-        if (!survivors.length || s.time >= team.drop.landAt) {
-          milestone(s,team.side,"空降着陆 " + survivors.length + "/" + Tactics.SQUAD.length + " 人");
-          if (!survivors.length) team.drop=null;
+        const drop = team.drop;
+        if (s.time < drop.landAt && drop.units.every(u => u.hp > 0)) continue;
+        const waves = new Map();
+        for (const u of drop.units) {
+          if (!waves.has(u.squadId)) waves.set(u.squadId,{count:0,landAt:Tactics.landingAt(drop,u)});
+          if (u.hp>0) waves.get(u.squadId).count++;
         }
+        for (const {count,landAt} of waves.values()) if (!count || s.time >= landAt)
+          milestone(s,team.side,"空降着陆 " + count + "/" + Tactics.SQUAD.length + " 人");
+        drop.units = drop.units.filter(u => u.hp > 0);
+        if (!drop.units.length) team.drop=null;
       }
     }
     if (!s.sandbox) {
@@ -2625,13 +3178,17 @@
     }
     updateTerritory(s);
     updateVision(s);
+    const beforeLanding = s.units.length;
     Tactics.tick(s, spawn, emit, random);
     // Descending soldiers cannot manoeuvre yet. On landing, the surviving
     // squad keeps its squad key even though every soldier receives a new ID.
     if (dropping) for (const team of s.teams) {
-      if (team.retreatDropId == null || team.drop) continue;
-      withdraw(s,team.side,s.units.filter(u => u.side===team.side && u.squadId===team.retreatDropId));
-      delete team.retreatDropId;
+      if (team.retreatDropId == null) continue;
+      if (s.units.length > beforeLanding) {
+        const landed = s.units.slice(beforeLanding).filter(u => u.side===team.side && u.squadId<=team.retreatDropId);
+        if (landed.length) withdraw(s,team.side,landed);
+      }
+      if (!team.drop || team.drop.units[0].squadId>team.retreatDropId) delete team.retreatDropId;
     }
     if (s.tick === OVERTIME*FPS) milestone(s,2,"决战 · 突击掩护启动");
     if (s.tick % ((s.sampleInterval || 5)*FPS) === 0) sample(s);
@@ -2652,7 +3209,9 @@
   }
 
   globalThis.Sim = { catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
-    front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
+    setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
+    front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,
-    incomeFor,rateFor,report,recordRepair,economySnapshot,SCREEN,LINES,FORTS,ESCORT,coverActive,SONIC_INTERCEPT,GAPS,routeClear,recharge };
+    incomeFor,rateFor,report,recordRepair,economySnapshot,SCREEN,SECTORS,sectorAt,OPEN_SECTORS,
+    activeLine,defensePoint,isTower,outpostCount,canFortify,sectorStatus,LINES,FORTS,ESCORT,coverActive,SONIC_INTERCEPT,GAPS,routeClear,recharge };
 })();

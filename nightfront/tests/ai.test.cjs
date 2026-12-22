@@ -128,11 +128,11 @@ test("the lower four commanders revisit their plans, drop stale territory and re
     s.ai.reviewAt=s.ai.buyAt=0;
     sim.step(s,1/30);
     assert.equal(s.ai.plan,level===0?"combined":"siege");
-    s.ai.progress=10000;
+    s.ai.progress=sim.WIDTH-sim.LINES[0];
     for(const u of s.units.filter(u=>u.side&&u.line===1))u.hp=0;
     sim.step(s,2);
     assert.equal(s.ai.line,2);
-    assert.ok(s.ai.holdUntil>s.time && s.ai.advanceAt>0 && s.ai.progress<5000);
+    assert.ok(s.ai.holdUntil>s.time && s.ai.advanceAt>0 && s.ai.progress<sim.LINES[0]);
     assert.equal(s.ai.plan,level===0?"patrol":level===1?"combined":"disrupt");
     assert.equal(s.ai.market,undefined);
   }

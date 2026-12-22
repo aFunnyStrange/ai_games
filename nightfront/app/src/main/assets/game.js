@@ -3,6 +3,10 @@
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
   const icons = {
+    medal:'<path d="M3 2h7l2 4 2-4h7l-5 7a8 8 0 1 1-8 0zm9 7-1.7 3.45-3.8.55 2.75 2.7-.65 3.8 3.4-1.8 3.4 1.8-.65-3.8 2.75-2.7-3.8-.55z" fill-rule="evenodd"/>',
+    download:'<path d="M10 2h4v10l4-4 2 2-8 8-8-8 2-2 4 4zM3 17h3v3h12v-3h3v5H3z"/>',
+    keyboard:'<path d="M2 5h20v14H2zM5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+    lesson:'<path d="M2 4h20v16H2zm2 2v12h16V6zm5 2 7 4-7 4z" fill-rule="evenodd"/>',
     select:'<path d="M2 2h7v2H4v5H2zm20 0v7h-2V4h-5V2zM2 22v-7h2v5h5v2zm8-12 12 5-5 2-2 5z"/><circle cx="8" cy="8" r="2"/>',
     bolt:'<path d="M13 1 3 14h8l-1 9 11-14h-8l2-8Z"/>',
     crate:'<path d="M2 8 12 2l10 6v11l-10 4-10-4zm2 2v8l7 2v-8zm16 0-7 2v8l7-2zM6 8l6 2 6-2-6-3z" fill-rule="evenodd"/>',
@@ -32,14 +36,32 @@
   for(const e of all("[data-icon]")) e.innerHTML=icon(e.dataset.icon);
   const updateSound = () => all(".sound").forEach(n=>n.innerHTML=icon(Sfx.enabled()?"sound":"mute"));
   updateSound();
+  const desktop=window.Desktop;
+  $("#exportLogs").hidden=typeof window.Room?.exportLogs!=="function";
+  $("#keyboard").hidden=!desktop;
 
   let s=null, side=0, mode="home", page="", started=false, paused=false, finished=false;
+  let lesson=null;
   let speed=1, lastSeq=0, queueKey="", ip="", toastTimer, hideZoom, selected=null;
-  let plan=null,tracking=null,chargePending=false,retreatPending=false,routeIndex=-1;
-  const fallbackName = line => ["","一线","二线","三线","基地"][line];
+  let plan=null,tracking=null,chargePending=false,retreatPending=false,raidPending=false,routeIndex=-1;
+  const fallbackName = line => line<0?"前哨":["","一线","二线","三线","基地"][line];
   let gesture=null, lastTap=null, inspectionIds=[];
   let squad=null, supplyStart=-1, preview=null;
   let balances=localStorage.getItem("compareEconomy")==="1";
+  const modOptions=[
+    {key:"gold",storage:"nightfront.freeGold",label:"无限金币",help:"生产和建造不扣金币"},
+    {key:"cooldown",storage:"nightfront.noCooldown",label:"生产无冷却",help:"同一张生产卡可连续下单"},
+    {key:"instant",storage:"nightfront.instant",label:"瞬间生产",help:"立即完成新订单和排队订单"},
+    {key:"skills",storage:"nightfront.freeSkills",label:"无限技能",help:"能量无限，技能无冷却"},
+    {key:"army",storage:"nightfront.unlimitedArmy",label:"无限兵力",help:"取消兵力上限。部队过多可能导致设备卡死或游戏崩溃，请量力开启。"}
+  ];
+  const modifiers=Object.fromEntries(modOptions.map(({key,storage})=>[key,localStorage.getItem(storage)==="1"]));
+  const enabledMods=flags=>modOptions.some(({key})=>flags?.[key]);
+  const settingsButton=$('#home [data-action="settings"]');
+  function markSettings() {
+    settingsButton.classList.toggle("activeMods",enabledMods(modifiers));
+  }
+  markSettings();
   const local=x=>side===1?Sim.WIDTH-x:x;
   const raidSeen=[-1,-1], lastImpact=[-1,-1];
   const savedLevel=localStorage.getItem("difficulty");
@@ -60,7 +82,16 @@
     $("#difficultyHint").textContent=Sim.difficulties[difficulty].hint;
   }
   function matchDifficulty() {
-    return '<div class="matchDifficulty">人机难度 · '+Sim.difficulties[s.difficulty].name+'</div>';
+    return '<div class="matchDifficulty">人机难度 · '+Sim.difficulties[s.difficulty].name+
+      (s.usedModifiers?" · 畅玩 · 不保存复盘":"")+'</div>';
+  }
+  function resultMark(win) {
+    if(!solo())return "";
+    if(!s.usedModifiers)return matchDifficulty()+'<div class="honor'+(win?" victory":"")+'">'+
+      icon(win?"medal":"shield")+(win?"无修改通关":"未使用修改器")+'</div>';
+    const labels=modOptions.filter(({key})=>s.usedModifiers[key])
+      .map(({key,label})=>'<span>'+(key==="skills"?"技能无限能量、无冷却":label)+'</span>');
+    return matchDifficulty()+'<div class="usedMods"><b>已使用修改器</b>'+labels.join("")+'</div>';
   }
   let now=performance.now(), animation=0, lastSend=0, lastFrame=0, lastReceive=0, suspended=false;
   const showing=()=>!$("#overlay").hidden;
@@ -84,6 +115,7 @@
   }
   function dismiss() {
     page="";
+    lesson=null;
     $("#overlay").hidden=true;
     $("#dialog").replaceChildren();
   }
@@ -93,6 +125,60 @@
     $("#toast").textContent=text;
     $("#toast").hidden=false;
     toastTimer=setTimeout(()=>$("#toast").hidden=true,ms);
+  }
+  function tutorial() {
+    modal("tutorial","新手教程",
+      '<div class="lessonTabs"><button data-action="lessonBasics">基础操作</button>'+
+      '<button data-action="lessonTactics">混编战术</button></div>'+
+      '<div class="lesson"><canvas id="demo" width="1200" height="720" aria-label="循环操作演示"></canvas>'+
+      '<div class="lessonText" aria-live="polite"><div class="lessonProgress"><strong></strong>'+
+        Tutorial.steps.map(()=>'<i></i>').join("")+'</div>'+
+      '<h3></h3><p></p><aside></aside></div></div>'+
+      '<div class="lessonNav">'+option("back","退出教程")+option("lessonRoster","查看编组")+option("lessonPrev","上一步")+
+      option("lessonNext","下一步",true)+'</div>',false);
+    lesson={paint:Tutorial.create($("#demo")),chapters:[0,Tutorial.tacticsStart]};
+    showLesson(0);
+  }
+  function showLesson(index) {
+    if(index<0)return;
+    if(index===Tutorial.steps.length)return dismiss();
+    const step=Tutorial.steps[index];
+    const mixed=index>=Tutorial.tacticsStart;
+    lesson.chapters[+mixed]=index;
+    for(const [id,active] of [["lessonBasics",!mixed],["lessonTactics",mixed]]){
+      const tab=$('[data-action="'+id+'"]');
+      tab.classList.toggle("active",active);
+      tab.setAttribute("aria-pressed",String(active));
+    }
+    $('[data-action="lessonRoster"]').hidden=!mixed;
+    $('[data-action="lessonRoster"]').textContent="查看编组";
+    lesson.roster=false;
+    $("#demo").setAttribute("aria-label","循环操作演示");
+    lesson.index=index;
+    lesson.start=performance.now();
+    const first=mixed?Tutorial.tacticsStart:0;
+    const count=mixed?Tutorial.steps.length-first:Tutorial.tacticsStart;
+    $(".lessonProgress strong").textContent=String(index+1-first).padStart(2,"0")+" / "+String(count).padStart(2,"0");
+    all(".lessonProgress i").forEach((el,i)=>{
+      el.hidden=i>=count;
+      el.classList.toggle("done",i<=index-first);
+    });
+    $(".lessonText h3").textContent=step.title;
+    $(".lessonText p").textContent=step.action;
+    $(".lessonText aside").textContent=step.tip;
+    $('[data-action="lessonPrev"]').disabled=!index;
+    $('[data-action="lessonNext"]').textContent=index+1===Tutorial.steps.length?"完成教程":"下一步";
+    lesson.paint(index,0);
+  }
+  function lessonRoster() {
+    const step=Tutorial.steps[lesson.index];
+    if(!step.ids)return;
+    if(lesson.roster)return showLesson(lesson.index);
+    lesson.roster=true;
+    $('[data-action="lessonRoster"]').textContent="返回演示";
+    const names=step.ids.map(id=>Sim.catalog[id].name).join("、");
+    $("#demo").setAttribute("aria-label","出厂顺序 · "+names);
+    lesson.paint(lesson.index,0,true);
   }
   function guide() {
     guidePage("orders");
@@ -105,20 +191,27 @@
       orders:[
         ["开战","人机对战先选难度，首次生产、建造或下令后计时。联机双方连同一 Wi-Fi 或热点，一方建房，另一方输入房主地址。"],
         ["视角","横滑移动镜头，双击空地或点时钟切换缩放。点右上「战区」跳到基地、各道防线或交火区。"],
+        ...(desktop?[["电脑操作","左键框选，Ctrl 点选增减编队，右键下令或拖动平移。F3 开关键盘鼠标，方向键移动，Enter 左键、反斜杠右键。按 G 再按数字选择技能，F1 可改键。"]]:[]),
         ["调兵","点「选择」，从左上向右下拖框或点选单个单位。选定后可横滑或跳转战区，再点地面驻守、点敌军集火或点「进攻」推进。"],
-        ["驻防","常规部队自动赴前线。青盾表示驻防，橙色准星表示反击。失去目标后回防。「全军出击」让待命自爆队跟随最前方的主战、重坦或天启，不会自动冲锋。"],
-        ["全军撤退","部队撤回最前方仍存的己方防线，失守时自动改往下一线，三线全失则撤回基地。撤退不受探索减速。"],
+        ["驻防","常规部队自动赴前线。守军或工事遇袭，同区守军一同迎击，优先反击最近的攻击者，途中可先打拦路的敌人。青盾表示驻防，橙色准星表示反击。"],
+        ["掠袭出击","主力出击会留下待命的战斗机和轰炸机。等主力快接敌时点「掠袭出击」。同批战斗机在前，轰炸机跟进。已出击的飞机照常往返。"],
+        ["建议起飞","按主力与战机到达已知目标的时间差提示，尽量让飞机提前约 2 秒接敌。遇到移动目标或减速时会有偏差，实际起飞由你决定。"],
+        ["全军撤退","撤到最前方仍存的己方防线，包含前哨。失守时自动改往下一线，全部失守则撤回基地。撤退不受探索减速。"],
         ["召回战机","点「全军撤退」也会召回战斗机和轰炸机。停止开火和投弹，已投航弹照常落下。掉头不重置一屏受击距离，提前返航不补血。整备中的飞机也会回基地待命，再次出击需重新下令。"],
-        ["自爆冲锋","看到「跟随」后，自爆队会在坦克后方等候。等坦克头顶出现「掩护」，再点「自爆冲锋」派出跟随和待命的全部编队。坦克阵亡会自动换车，失去全部掩护坦克后原地待命。"],
-        ["分批出击","待命数按编队计，每班自爆兵或每辆自爆战车算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
+        ["自爆冲锋","点「主力出击」让地面自爆队跟随最前方的主战、重坦或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。"],
+        ["分批出击","待命数按编队计，每班自爆兵、每辆自爆战车、每架神风战机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
+        ["神风战机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
         ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
       ],
       fronts:[
-        ["目标","从左向右进攻，击毁敌方主基地即胜。先摧毁当道全部固定塔，才能攻打下一道。第三道陷落后基地失去保护。"],
+        ["目标","从左向右进攻，逐道摧毁防线，击毁敌方基地获胜。全图 15 个战区，双方三线各有两屏，后方留给工业，前方可集中布防。"],
+        ["前哨防线","空地和已攻破的固定防区都能重建前哨。仅一方有作战力量且有至少 3 座武装塔（含碉堡），才能成线。少于 3 座即失守。"],
+        ["交火区","双方都有作战力量时为交火区，即使双方都有 3 座塔也不归任何一方。清场后重新判定，双方都撤空则变为无人空地。"],
+        ["代价","己方前、后空地一旦建成前哨，敌军在对应路段的探索减速永久消失。两段分别计算，沦陷或拆光也不恢复。中部和占领区建塔不影响探索。"],
         ["纵深","从一线到三线，固定塔每座耐久 "+Sim.FORTS.map(f=>f.hp).join(" / ")+"，对地火力分别为普通塔的 "+Sim.FORTS.map(f=>f.ground).join(" / ")+" 倍，对空为 "+Sim.FORTS.map(f=>f.air).join(" / ")+" 倍。主基地耐久 7600。"],
         ["探索","进入敌方缓冲区即开始驻留计时，通往二线需 45 秒，三线需 30 秒。同时记录最远推进距离。驻留满时和推进到 60% 两项都完成，才永久解除该段限速。"],
         ["接力","可先让一个班守在入口，等计时完成后再派主力推进，也可以先冲到 60% 再回守入口。两项可由不同部队完成。驻留未满时，整段空地无人会重新计时。已完成的条件永久保留。"],
-        ["通行","步兵、装甲和有武器的常规空军可以探索。支援兵和建筑不能占点。战斗机与轰炸机快速掠过，既不减速也不计时。"],
+        ["通行","步兵、装甲和有武器的常规空军可以探索。支援兵和建筑不能占点。战斗机、轰炸机和神风战机不受探索减速影响，也不计时。"],
         ["占地","地面部队推进可扩大建造区。撤军后保留土地，敌军反推可以收回。守住前沿才能安全扩建。"],
         ["补给","点空投提示定位，派地面部队独占 1.6 秒，空军协同可加快进度。常规箱有战备金、能量、速射、维修、强攻、防护六种，上一箱得主需让出下一只常规箱。"],
         ["破线空投","一线或二线失守时，下一片空地立即空投强攻或防护，双方都能抢。强攻使部队和防御塔增伤 "+Tactics.FIELD_BONUS+"%，防护使其减伤 "+Tactics.FIELD_BONUS+"%，持续 "+Tactics.COMBAT_SECONDS+" 秒。两者互相替换，不影响主基地与技能空袭。"],
@@ -127,22 +220,25 @@
         ["配兵","步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。"],
         ["磁轨穿透","磁轨炮和穿甲歼击车由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
         ["自爆","自爆兵和自爆战车接敌或被击毁时原地炸一次，只伤敌方地面目标，半径分别为 108 和 133。直接撞上固定塔可造成全额基础伤害，提前被击毁和波及邻塔仍按范围衰减。"],
-        ["坦克掩护","全军出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
+        ["坦克掩护","主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
         ["拦截","用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
         ["空中堡垒","主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。"],
+        ["无人母舰","下单占 3 个兵力名额，满载 4 架舰载机。放在坦克后方侦察，舰载机能被防空击落，幸存者返舰回满耐久。青格为在舱，蓝箭头为出动，金色进度每 5 秒补回 1 架损失机。舰载机不另占名额。"],
         ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
         ["防空","把防空车跟在坦克后面，别让轰炸机一次炸穿整列车队。建多座防空塔时试试间隔 210，能减少同一枚航弹波及的塔数。"],
-        ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机对固定塔的伤害仅有 12%，有引导时为 35%。"],
+        ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机和神风战机对固定塔的伤害仅有 12%，有引导时为 35%。"],
+        ["反自爆","机枪塔和喷火塔扫掉自爆兵，脉冲塔能让自爆战车停下。遇到神风机群可用前置双防空塔，后排则试试捕网塔减速、防空塔补射。对方换成重装时及时补反坦克火力。"],
         ["决战",time(Sim.OVERTIME)+" 起部队加速、火力增强。出击地面部队越过中线后逐渐减伤，最高 72%。16 至 18 分钟，双方预设塔的决战加成逐渐消退，保留各线原有火力。基地不会自动掉血。"],
       ],
       base:[
         ["经济","点左上「经济」切换双方库存、每秒收入、生产倍率和累计收入。累计收入不含开局金币。开关状态在本机保留。"],
-        ["矿场","双方基础收入每秒 12 金。第 1～4 座矿场各加 10 金，第 5～12 座各加 6 金，此后每座再加 3 金。"],
+        ["基地","只要基地仍有耐久，即使所有建筑都被摧毁，也能每秒获得 12 金，以 1 倍速度生产任何兵种。"],
+        ["矿场","第 1～4 座矿场各加 10 金，第 5～12 座各加 6 金，此后每座再加 3 金。"],
         ["工厂","第 1～2 座各加 4 金和约 54% 基础产速，第 3～6 座各加 3 金和 26% 基础产速，此后每座加 2 金和 10% 基础产速。"],
         ["建造","点矿场或工厂会自动在后方选址，移出原卡片松手取消，长按查看本次增益。其他建筑仍可拖到绿色区域松手，或先点卡片再选址。落成后无法手动搬迁。"],
         ["合并","矿场与工厂各自同级二合一。基础为 0 级，2、4、8 座分别合为 1、2、3 级。3 级封顶，可建多座。耐久相加，已有损伤保留，收益按同类总份数递减。"],
         ["拆除","建筑可部分重叠，反复点同一位置或按「切换」逐座选择。拆除返还部分费用。初始防线的固定塔不可拆。"],
-        ["复盘","战后或从主界面查看近五局。点曲线对比同一时刻的数据，双指或按加减号缩放，放大后横滑时间轴。按兵种对比伤害、战损比、交换金额和恢复量，点列名排序。"],
+        ["复盘","保留最近五局，使用过修改器的对局不保存。点曲线对比同一时刻的数据，双指或按加减号缩放，放大后横滑时间轴。按兵种对比伤害、战损比、交换金额和恢复量，点列名排序。"],
         ["人机","各难度的造价、收入和火力相同。简单分批推进，中等会换兵回援，困难开始集火和建前哨，精英会安排重装先行和技能掩护。"],
         ["噩梦","根据实时公开经济数据、战损和侦察敌情调整行动。每次重选战术有九成概率选择当前最高分，一成选择次高分。"],
       ],
@@ -162,7 +258,7 @@
   }
   const pair=["tank","apocalypse"];
   let picker=0, returnGuide=false;
-  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?"空地":"仅对地";
+  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
   const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
   const weaponPower=d=>{
     const count=d.burst||d.volleyOffsets?.length||d.bombCount;
@@ -170,12 +266,13 @@
     return d.heal?"治疗 "+d.heal:d.damage||"—";
   };
   const cadence=d=>{
-    if(d.suicide)return "自爆一次";
+    if(d.suicide && !d.rammer)return "自爆一次";
     if(!d.reload)return "—";
     const form=d.heal?"治疗":d.bombCount?"投弹":d.burstInterval||d.automatic?"连射":"射击";
     return form+"间隔 "+(d.burstInterval||d.reload)+"秒";
   };
   function reloadInfo(d) {
+    if(d.droneCap)return "载机 "+d.droneCap+" × "+d.droneHp+" 耐久 · 兵力 "+d.slots;
     if(d.flyby)return "离场整备 "+d.turnaround+"秒";
     if(d.independentBarrels)return "每管独立装填 "+d.reload+"秒";
     if(d.burst)return "末发后装填 "+d.reload+"秒";
@@ -188,11 +285,13 @@
     if(d.forks)return "折射 "+d.forks+" 路 + 步兵 "+d.infantryForks+" 路";
     if(d.focusLimit)return "连续锁定最高 "+(1+(d.focusLimit-1)*d.focusGain)+" 倍";
     if(d.penetration)return "穿透 "+d.penetration.length+" 格 · "+d.penetration.map(v=>Math.round(v*100)+"%").join(" / ");
+    if(d.rammer)return "撞击 "+d.ramPower+" / 被击落 "+d.ramPower*d.ramShotFactor;
     if(d.suicide)return "贴塔自爆 "+d.damage+" · 坦克可掩护";
     if(d.effect==="flame")return "贯穿并灼烧";
     return "";
   }
   function splashInfo(d) {
+    if(d.rammer)return "机炮对空 "+d.airSplash+" / 爆炸 "+d.ramRadius;
     const radius=d.splash||(d.airSplash?"对空 "+d.airSplash:"");
     return d.flakRadius?radius+" / 掠袭 "+d.flakRadius:radius;
   }
@@ -208,7 +307,7 @@
       ["造价 / 生产",d=>d.cost+" 金　"+d.time+"s"],
       ["卡片冷却",d=>d.cooldown+"s"],
       ["耐久 / 移速",d=>d.hp+"　"+(d.speed||"固定")],
-      ["侦察 / 射程",d=>d.sight+"　"+(d.suicide?"接敌 "+d.range:weaponRange(d))],
+      ["侦察 / 射程",d=>d.sight+"　"+(d.suicide && !d.rammer?"接敌 "+d.range:weaponRange(d))],
       ["主武器目标",weaponTarget],
       ["基础威力",d=>d.income?"首座 +"+d.income+" 金/秒":weaponPower(d)],
       ["开火节奏",cadence],
@@ -272,6 +371,7 @@
       item.dataset.id=unit.id;
       item.innerHTML='<span>'+unit.name+'</span><canvas></canvas><span class="price"><i class="coin"></i>'+unit.cost+'</span><b class="timer" hidden></b>';
       if(unit.squad)item.insertAdjacentHTML("beforeend",'<small class="count">×'+unit.squad+'</small>');
+      if(unit.slots)item.insertAdjacentHTML("beforeend",'<small class="count">占'+unit.slots+'</small>');
       box.append(item);
     }
     for(const b of all(".card")){
@@ -279,6 +379,7 @@
       img.width=Math.round(b.offsetWidth*.9*3);img.height=Math.round(innerHeight*.085*3);
       Renderer.icon(img,b.dataset.id,"#daeeff");
     }
+    desktop?.hints();
     hud();
   }
 
@@ -298,6 +399,7 @@
   }
   function skillHud(me) {
     let ready=false;
+    const free=Sim.freeSkills(s,side);
     for(const b of all("[data-spell]")) {
       const id=b.dataset.spell, skill=Tactics.skills[id];
       const remaining=Math.ceil(Tactics.cooldown(s,side,id));
@@ -305,15 +407,17 @@
       ready ||= available;
       if($("#skills").hidden)continue;
       b.classList.toggle("available",available);
-      const status=remaining?"冷却 "+remaining+" 秒":icon("bolt")+skill.cost+"　"+skill.cooldown+"s";
+      const status=free?icon("bolt")+"∞　0s":remaining?"冷却 "+remaining+" 秒":icon("bolt")+skill.cost+"　"+skill.cooldown+"s";
       if(b.dataset.status!==status) {
         b.dataset.status=status;
         b.querySelector("b").innerHTML=status;
       }
     }
     $("#strike").classList.toggle("charged",ready);
-    $("#strike b").textContent=me.energy+"/100";
-    $("#strike i").style.transform="scaleX("+me.energy/100+")";
+    $("#strike b").textContent=free?"∞":me.energy+"/100";
+    $("#strike i").style.transform="scaleX("+(free?1:me.energy/100)+")";
+    $("#energyHelp").hidden=free;
+    $("#freeSkillHelp").hidden=!free;
     const buffs=[];
     for(const id of [side,1-side]) {
       const team=s.teams[id], b=team.combatSupply;
@@ -349,6 +453,41 @@
   function airborne() {
     return s.units.filter(u=>u.side===side && Sim.catalog[u.id].flyby && !u.holding);
   }
+  // Advisory only. Use public objectives and visible contacts on both host
+  // and guest. Never look ahead into a fogged enemy army to time the raid.
+  function raidWindow(ready,regular) {
+    if(!ready.length)return false;
+    let lead,rank=0;
+    for(const u of regular){
+      const d=Sim.catalog[u.id];
+      if(u.y || !d.damage || u.guard || u.holding || u.retreating || u.destination!=null || u.hp<=0)continue;
+      const priority=["apocalypse","behemoth","tank"].includes(u.id)?2:1;
+      if(priority>rank || priority===rank && local(u.x)>local(lead.x)){lead=u;rank=priority;}
+    }
+    if(!lead)return false;
+    const x=local(lead.x),d=Sim.catalog[lead.id],foe=s.teams[1-side];
+    let target=foe.line<=3?Sim.WIDTH-Sim.LINES[foe.line-1]:local(foe.x);
+    for(const u of s.units){
+      if(u.side===side || u.y || u.hp<=0 || local(u.x)<x || local(u.x)>=target || !Sim.visible(s,side,u))continue;
+      target=local(u.x);
+    }
+    const stop=target-(d.groundRange || d.range);
+    let groundTime=Math.max(0,stop-x)/d.speed;
+    for(const [i,gap] of Sim.GAPS.entries()){
+      if(Sim.routeClear(s.teams[side],i))continue;
+      const slow=Math.max(0,Math.min(stop,gap.right)-Math.max(x,gap.left));
+      groundTime+=slow*(1/.45-1)/d.speed;
+    }
+    let flight=Infinity;
+    const hasBomber=ready.some(u=>u.id==="bomber");
+    for(const u of ready){
+      if(hasBomber && u.id!=="bomber")continue;
+      const jet=Sim.catalog[u.id];
+      flight=Math.min(flight,Math.max(0,target-local(u.x)-(hasBomber?0:jet.range))/jet.speed);
+    }
+    const leadTime=groundTime-flight;
+    return leadTime>=0 && leadTime<=3;
+  }
   function economyHud() {
     $("#compareEconomy").setAttribute("aria-pressed",String(balances));
     $("#balances").hidden=!balances;
@@ -356,7 +495,7 @@
     if(!balances)return;
     const pair=Sim.economySnapshot(s);
     for(const [prefix,team] of [["own",pair[side]],["foe",pair[1-side]]]) {
-      $("#"+prefix+"Gold").textContent=Math.floor(team.gold);
+      $("#"+prefix+"Gold").textContent=prefix==="own" && Sim.freeGold(s,side)?"∞":Math.floor(team.gold);
       $("#"+prefix+"Income").textContent="+"+team.income;
       $("#"+prefix+"Rate").textContent="×"+Number(team.rate).toFixed(2);
       $("#"+prefix+"Earned").textContent=Math.floor(team.earned);
@@ -364,8 +503,24 @@
   }
   function showSectors(open) {
     $("#sectors").hidden=!open;
+    if(open)sectorHud();
     $("#navigate").setAttribute("aria-expanded",String(open));
     $("#match").classList.toggle("navigating",open);
+  }
+  const sectorButtons=all("[data-sector]").filter(b=>b.dataset.sector!=="front");
+  function sectorHud(){
+    if(!s || $("#sectors").hidden)return;
+    sectorButtons.forEach((b,i)=>{
+      const status=Sim.sectorStatus(s,side,i), {kind,owner,line}=status;
+      const label=kind==="base"?"基地":kind==="fixed"?fallbackName(line):
+        kind==="outpost"?"前哨":kind==="contested"?"交火区":kind==="occupied"?"驻军":"空地";
+      const flag=owner===null?kind:owner===side?"us":"them";
+      const name=(owner===null?"":flag==="us"?"我方":"敌方")+label;
+      if(b.dataset.name===name)return;
+      b.dataset.name=name;b.dataset.control=flag;
+      b.dataset.index=String(i+1).padStart(2,"0");
+      b.textContent=name;
+    });
   }
   function jump(sector) {
     if(!live() || showing())return;
@@ -378,6 +533,7 @@
     if(sector==="home")x=0;
     else if(sector==="enemy")x=Sim.WIDTH;
     else if(sector==="middle")x=Sim.WIDTH/2;
+    else if(sector.startsWith("gap"))x=(Number(sector.slice(3))+.5)*Sim.SCREEN;
     else if(sector==="front") {
       // Choose the foremost visible firefight. Hidden desktop-host events
       // must not reveal the enemy's position through the camera.
@@ -385,6 +541,13 @@
         if(e.type!=="shot" || !Sim.eventVisible(s,side,e))continue;
         const at=local((e.x+e.tx)/2);
         if(Number.isFinite(at) && (x===undefined || Math.abs(at-front)<Math.abs(x-front)))x=at;
+      }
+      if(x===undefined) {
+        for(let i=1;i<Sim.SECTORS-1;i++){
+          if(Sim.sectorStatus(s,side,i).kind!=="contested")continue;
+          const at=(i+.5)*Sim.SCREEN;
+          if(x===undefined || Math.abs(at-front)<Math.abs(x-front))x=at;
+        }
       }
       x??=front+160;
     } else {
@@ -415,6 +578,7 @@
   function hud() {
     const me=s.teams[side];
     skillHud(me);
+    sectorHud();
     routeHud(me);
     economyHud();
     if(squad?.ids.length) {
@@ -428,39 +592,48 @@
     cam.classList.toggle("active",tracking!==null);
     const first=jets.find(j=>!j.returning);
     if(!cam.hidden)cam.textContent=first?(tracking!==null?"停止跟随":first.retreating?"跟随返航":"跟随空袭"):
-      "返航 "+Math.max(1,Math.ceil(Math.min(...jets.map(j=>j.returnAt))-s.time))+" 秒";
+      "返航 "+Math.max(1,Math.ceil(jets.reduce((at,j)=>Math.min(at,j.returnAt),Infinity)-s.time))+" 秒";
     if(selected!==null)inspectionHud();
     $(".base.us strong").textContent=me.hp;
     $(".base.them strong").textContent=s.teams[1-side].hp;
     $(".us i").style.transform="scaleX("+me.hp/me.maxHp+")";
     $(".them i").style.transform="scaleX("+s.teams[1-side].hp/s.teams[1-side].maxHp+")";
-    $("#gold").textContent=me.gold;
+    $("#gold").textContent=Sim.freeGold(s,side)?"∞":me.gold;
+    $("#modBadge").hidden=!solo() || !enabledMods(s.modifiers);
     $("#wallet").classList.toggle("compact",me.gold>=10000 || me.income>=100);
     $("#wallet").classList.toggle("large",me.gold>=100000);
     $("#income").textContent="+"+me.income+"/秒";
     const rate=Sim.productionRate(s,side);
-    $("#productionRate").textContent=rate>1?"×"+rate.toFixed(2):"";
+    $("#productionRate").textContent=solo() && s.modifiers?.instant?"即时":rate>1?"×"+rate.toFixed(2):"";
     if(plan && plan.position!==null){
       const next=Sim.reason(s,side,plan.id,plan.position);
       if(plan.error!==next){plan.error=next;placementHint();}
     }
     $("#clock").textContent=time(s.time);
     $("#clock").style.color=s.time>=Sim.OVERTIME?"#ff7867":"";
-    const regular=s.units.filter(u=>u.side===side && Sim.catalog[u.id].speed && !Sim.catalog[u.id].suicide && !u.returning);
+    const regular=s.units.filter(u=>u.side===side && Sim.catalog[u.id].speed && !Sim.catalog[u.id].suicide && !Sim.catalog[u.id].flyby && !u.returning);
+    const readyJets=Sim.raidReady(s,side);
+    const waiting=readyJets.length?0:s.units.filter(u=>u.side===side && u.raidWait).length;
+    const cue=raidWindow(readyJets,regular);
+    $("#raid").disabled=!readyJets.length || raidPending || s.winner!==null;
+    $("#raid").classList.toggle("timed",cue);
+    $("#raidState").textContent=cue?"建议起飞":waiting?"等待护航":!readyJets.length && jets.length?"出动":"待命";
+    $("#raidCount").textContent=readyJets.length || waiting || jets.length;
     const reserve=new Set(regular.filter(u=>u.holding || u.guard).map(Sim.unitKey)).size;
     $("#reserve b").textContent=reserve;
-    $("#armyCount").textContent=Sim.armyCount(s,side)+"/"+Sim.MAX_ARMY;
+    $("#armyCount").textContent=Sim.armyCount(s,side)+"/"+(Sim.unlimitedArmy(s,side)?"∞":Sim.MAX_ARMY);
     const {count,following,canJoin}=Sim.chargeStatus(s,side);
     $("#attack").classList.toggle("idle",!reserve && !canJoin && !regular.some(u=>u.destination!==undefined || u.focusUid || u.counterUid));
     $("#chargeState").textContent=following ? (following===count?"跟随":"跟随 "+following+"/") : "待命";
     $("#chargeCount").textContent=count;
     $("#charge").disabled=!count || chargePending || s.winner!==null;
     const troops=s.units.filter(u=>u.side===side && u.hp>0 && Sim.catalog[u.id].speed);
-    const withdrawing=troops.some(u=>u.retreating);
-    $("#retreatLine").textContent=(withdrawing?"撤向":"回到")+fallbackName(me.line);
-    const newDrop=me.drop?.units[0]?.squadId;
+    const line=Sim.activeLine(me);
+    const withdrawing=troops.some(u=>u.retreating) && troops.every(u=>!u.retreating || u.retreatLine===line);
+    $("#retreatLine").textContent=(withdrawing?"撤向":"回到")+fallbackName(line);
+    const newDrop=me.drop?.units.at(-1)?.squadId;
     $("#retreat").disabled=retreatPending || s.winner!==null ||
-      (!(newDrop!=null && newDrop!==me.retreatDropId) && !troops.some(u=>u.retreatLine!==me.line || u.counterUid));
+      (!(newDrop>(me.retreatDropId??-1)) && !troops.some(u=>u.retreatLine!==line || u.counterUid));
     for(const card of all(".card")) {
       const id=card.dataset.id, cd=Sim.buyCooldown(s,side,id);
       card.classList.toggle("dim",!!Sim.reason(s,side,id));
@@ -497,9 +670,11 @@
     mode=which;
     side=which==="guest"?1:0;
     s=state||Sim.create(solo()?{difficulty}:{ai:false});
+    if(solo() && enabledMods(modifiers))Sim.setModifiers(s,modifiers);
+    window.Diagnostics?.start(s,side,mode);
     started=!solo();
     loggedMinute=-1;
-    finished=false; paused=false; speed=1; chargePending=retreatPending=false; routeIndex=-1;
+    finished=false; paused=false; speed=1; raidPending=chargePending=retreatPending=false; routeIndex=-1;
     lastSeq=0; lastSend=0; queueKey="";tracking=null;supplyStart=-1;
     raidSeen.fill(-1);lastImpact.fill(-1);
     $("#home").hidden=true;
@@ -521,6 +696,7 @@
   }
 
   function home() {
+    window.Diagnostics?.end("menu");
     gesture=lastTap=null;
     cancelBuild();
     clearCard();
@@ -531,29 +707,60 @@
     $("#match").hidden=true;$("#home").hidden=false;
     dismiss();
   }
+  function settings() {
+    if((mode!=="home" && !solo()) || finished)return;
+    if(solo())paused=true;
+    const toggle=({key,label,help})=>'<button data-mod="'+key+'" role="switch" aria-checked="'+modifiers[key]+'">'+
+      '<span><b>'+label+'</b><small>'+help+'</small></span><i aria-hidden="true"></i></button>';
+    modal("settings","设置",'<p class="modNote">仅人机对战生效，设置保存在本机。</p>'+
+      '<div class="modOptions">'+modOptions.map(toggle).join("")+'</div>'+
+      '<p class="modWarning">本局开启过的选项会在结算时列出，本局不保存复盘。</p>'+
+      row(option("settingsDone","完成",true)));
+  }
+  function toggleModifier(button,key) {
+    const option=modOptions.find(mod=>mod.key===key);
+    if(page!=="settings" || !option)return;
+    const next={...modifiers,[key]:!modifiers[key]};
+    if(mode!=="home" && !(solo() && paused && Sim.setModifiers(s,next)))return;
+    modifiers[key]=next[key];
+    button.setAttribute("aria-checked",String(next[key]));
+    try {
+      localStorage.setItem(option.storage,next[key]?"1":"0");
+    } catch { toast("无法保存，设置仅本次有效"); }
+    markSettings();
+    if(solo()){
+      hud();
+      window.Diagnostics?.snapshot("settings");
+    }
+  }
   function pause() {
     if(solo()) paused=true;
     modal("pause",solo()?"战斗暂停":"联机对战",
       (solo()?matchDifficulty():"<p>联机对战仍在进行，离开将断开连接。</p>")+
-      row(option("home","主界面"),option("guide","手册"),option("sound",Sfx.enabled()?"音效开":"音效关"),option("back","继续战斗",true)));
+      row(option("home","主界面"),option("guide","手册"),solo()?option("settings","设置"):"",desktop?option("bindings","快捷键"):"",
+        option("sound",Sfx.enabled()?"音效开":"音效关"),option("back","继续战斗",true)));
   }
   function results(returning=false) {
     finished=true;
     const win=s.winner===side, draw=s.winner===2;
+    const modified=solo() && !!s.usedModifiers;
     if(!returning) {
+      window.Diagnostics?.end("result");
       if(!draw)Sfx.play(win?"win":"loss");
-      BattleReview.save(s,side,solo());
+      if(!modified)BattleReview.save(s,side,solo());
     }
     const title=draw?"双方基地同时被摧毁":win?"战斗胜利":"基地陷落";
     const health=(label,team)=>'<div>'+icon("fort")+label+'<strong>'+team.hp+'</strong></div>';
-    const detail=(solo()?matchDifficulty():"")+
+    const detail=resultMark(win)+
       '<div class="finalHealth">'+health("我方基地",s.teams[side])+health("敌方基地",s.teams[1-side])+'</div>'+
       "<p>作战时间　"+time(s.time)+"　　 击毁敌军　"+Number(s.teams[side].kills)+"</p>";
-    modal("result",title,detail+row(option("home","主界面"),option("review","战后复盘",true),solo()?option("solo","再来一局"):""),false);
+    modal("result",title,detail+row(option("home","主界面"),modified?"":option("review","战后复盘",true),
+      solo()?option("solo","再来一局",modified):""),false);
     if(mode==="guest")Renderer.frame(s,side,animation);
   }
   function issue(action) {
     if(!live() || showing())return;
+    if(action.wave==="raid" && (raidPending || !Sim.raidReady(s,side).length))return;
     if(action.type==="charge" && (chargePending || !Sim.chargeCount(s,side)))return;
     if(action.type==="retreat" && (retreatPending || $("#retreat").disabled))return;
     if(action.ids) {
@@ -567,11 +774,13 @@
       if(action.type==="buy") error=Sim.reason(s,side,action.id,action.position);
       if(action.type==="skill") error=Tactics.reason(s,side,action.id,action.position);
       if(!error) {
+        if(action.wave==="raid")raidPending=true;
         if(action.type==="charge")chargePending=true;
         if(action.type==="retreat")retreatPending=true;
         Room.send(JSON.stringify(action));
       }
     } else error=Sim.command(s,side,action);
+    window.Diagnostics?.order(action,error);
     if(error) {cancelBuild();toast(error);Sfx.play("error");return;}
     cancelBuild();
     cancelSelection();
@@ -589,7 +798,7 @@
     }
     if(action.type==="retreat") {
       tracking=null;
-      toast("全军撤向我方"+fallbackName(s.teams[side].line)+(airborne().length?" · 掠袭机回基地待命":""));
+      toast("全军撤向我方"+fallbackName(Sim.activeLine(s.teams[side]))+(airborne().length?" · 掠袭机回基地待命":""));
       Sfx.play("retreat");
     } else if(action.type==="charge")Sfx.play("attack");
     else if(action.type!=="strike")Sfx.play(action.type==="skill" && ["emp","shield"].includes(action.id)?action.id:action.type);
@@ -599,11 +808,12 @@
   function lan() {
     window.Room?.close();
     mode="home";
-    modal("lan","局域网对战","<p>两台手机连接同一 Wi-Fi，或一台开启热点让另一台连接。</p><p>一人创建房间，另一人输入房主显示的地址加入。</p>"+
+    if(!window.Room)return modal("lan","局域网对战","<p>请先解压 PC 联机包，双击「启动夜幕战线.cmd」。</p><p>单文件 HTML 可离线玩人机对战。</p>"+row(option("back","返回",true)));
+    modal("lan","局域网对战","<p>电脑和手机均可创建或加入房间。两台设备请使用同一版本，连入同一局域网或热点。</p><p>一人创建房间，另一人输入房主显示的地址加入。</p>"+
       row(option("join","加入房间"),option("host","创建房间",true)));
   }
   function host() {
-    if(!window.Room)return toast("请在安卓版中创建房间");
+    if(!window.Room)return toast("请使用联机启动程序");
     mode="hosting";
     modal("hosting","等待对手","<p>请对方在「加入房间」中输入以下地址</p><div id='address'>正在创建房间…</div><p>两端保持前台，连接后自动开战</p>"+row(option("back","取消等待")));
     Room.host();
@@ -616,7 +826,7 @@
     $("#ip").textContent=ip||"· · ·";
   }
   function connect() {
-    if(!window.Room)return toast("请在安卓版中加入房间");
+    if(!window.Room)return toast("请使用联机启动程序");
     if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip.split(".").some(v=>Number(v)>255))return toast("请输入完整的 IPv4 地址");
     mode="joining";
     modal("joining","正在连接","<div id='address'></div>"+row(option("back","取消连接")));
@@ -640,12 +850,16 @@
     return Number.isFinite(v?.time) && Array.isArray(v.teams?.[1]?.sightBands) &&
       v.teams[1].sightBands.every(b=>Number.isFinite(b.left)&&Number.isFinite(b.right)&&b.left<=b.right&&b.left>=0&&b.right<=Sim.WIDTH) &&
       !!v.teams[1].buyReady && !!v.teams[1].skillReadyAt &&
+      Array.isArray(v.control) && v.control.length===Sim.SECTORS && v.control.every(n=>[0,1,2,3,5,6].includes(n)) &&
+      Array.isArray(v.teams[1].towerCounts) && v.teams[1].towerCounts.length===Sim.SECTORS &&
       Sim.GAPS.every((g,i)=>Number.isInteger(v.teams[1].scouting?.[i]) && v.teams[1].scouting[i]>=0 &&
         v.teams[1].scouting[i]<=g.ticks && Number.isInteger(v.teams[1].scoutReach?.[i]) &&
         v.teams[1].scoutReach[i]>=0 && v.teams[1].scoutReach[i]<=g.required) &&
       Array.isArray(v.economy) && v.economy.length===2 &&
       v.economy.every(e=>[e?.gold,e?.income,e?.rate,e?.earned].every(Number.isFinite)) &&
       (!v.supply || Object.hasOwn(Tactics.supplies,v.supply.kind)) && Array.isArray(v.units) &&
+      Array.isArray(v.wings) && v.wings.length<=2*Math.floor(Sim.MAX_ARMY/Sim.catalog.carrier.slots)*Sim.catalog.carrier.droneCap &&
+      v.wings.every(w=>pos(w) && w.id==="drone" && (w.dir===1 || w.dir===-1) && Number.isFinite(w.hp) && w.maxHp===Sim.catalog.carrier.droneHp) &&
       Number.isFinite(v.teams[1].buildEdge) && v.teams[1].buildEdge>=Sim.BUILD_MIN &&
       v.teams[1].buildEdge<=Sim.WIDTH-Sim.BUILD_MIN && v.units.length<=Sim.MAX_VIEW_UNITS &&
       v.units.every(u=>pos(u)&&typeof u.id==="string"&&Sim.catalog[u.id]) &&
@@ -671,14 +885,15 @@
         if(error)Room.send(JSON.stringify({type:"error",error}));
       } else if(mode==="guest" || mode==="joining") {
         if(m.type==="error"){
-          if(chargePending || retreatPending){chargePending=retreatPending=false;hud();}
+          if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
           return toast(String(m.error).slice(0,38));
         }
         if(m.type!=="state" || !validState(m.s))return disconnect("对方游戏版本不兼容");
         if(mode==="joining")start("guest",m.s);
         else {
           s=m.s;
-          if(chargePending || retreatPending){chargePending=retreatPending=false;hud();}
+          window.Diagnostics?.update(s);
+          if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
         }
         lastReceive=performance.now();
         if(s.winner!==null){hud();results();}
@@ -693,7 +908,7 @@
     if(page==="codex")return compare();
     if(page==="compare" && returnGuide)return guide();
     if(page==="review" && finished)return results(true);
-    if(page==="guide" && s)return pause();
+    if((page==="guide" || page==="bindings" || page==="settings") && s)return pause();
     if(page==="hosting" || page==="join")return lan();
     if(page==="joining"){Room.close();return join();}
     if(page==="result" || page==="dropped")return home();
@@ -702,6 +917,7 @@
     window.Room?.exitGame();
   };
   window.backgroundGame=()=>{
+    window.Diagnostics?.snapshot("background");
     suspended=true;
     Sfx.suspend();
     if(solo() && live())pause();
@@ -711,7 +927,28 @@
     suspended=false;
     now=performance.now();
   };
+  window.logExported=(status,path)=>{
+    $("#exportLogs").disabled=false;
+    const ok=status==="success";
+    modal("export",ok?"日志已保存":"日志导出失败",
+      (ok?"<p>可在文件管理器的下载目录找到这份日志。</p>":"")+
+      '<div class="logPath"></div>'+row(option("back","知道了",true)));
+    $(".logPath").textContent=path || "请检查可用空间和存储权限后重试";
+  };
   const actions={
+    settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
+    language:()=>Locale.toggle(),
+    bindings(){
+      if(s && solo())paused=true;
+      desktop.open(modal);
+    },
+    exportLogs(){
+      $("#exportLogs").disabled=true;
+      try {Room.exportLogs();}
+      catch {window.logExported("error");}
+    },
+    tutorial,lessonRoster,lessonBasics:()=>showLesson(lesson.chapters[0]),lessonTactics:()=>showLesson(lesson.chapters[1]),
+    lessonPrev:()=>showLesson(lesson.index-1), lessonNext:()=>showLesson(lesson.index+1),
     back:goBack,solo:()=>start("solo"),guide,compare,lan,host,join,connect,pause,home,cancelBuild,
     review:()=>BattleReview.open(modal),
     compareEconomy(){
@@ -730,7 +967,8 @@
       if(selected!==null && inspectionHud())issue({type:"sell",uid:selected});
     },
     cancel:cancelSelection,
-    attack:()=>issue({type:"attack"}),
+    attack:()=>issue({type:"attack",wave:"main"}),
+    raid:()=>issue({type:"attack",wave:"raid"}),
     retreat:()=>issue({type:"retreat"}),
     charge:()=>issue({type:"charge"}),
     scouting(){
@@ -852,6 +1090,7 @@
   }
   document.addEventListener("pointerdown",ev=>{
     Sfx.unlock();
+    if(desktop && ev.pointerType==="mouse" && ev.button!==0){buttonPress=null;return;}
     if(ev.isPrimary) {
       if(ev.target!==$("#field"))lastTap=null;
       buttonPress=ev.target.closest("button");
@@ -859,7 +1098,7 @@
       if(!$("#sectors").hidden && buttonPress?.dataset.action!=="navigate" && !buttonPress?.dataset.sector)showSectors(false);
       if(targeted(buttonPress?.dataset.spell)) {
         beginTarget(buttonPress.dataset.spell);
-        buttonPress.setPointerCapture(ev.pointerId);
+        if(ev.isTrusted!==false)buttonPress.setPointerCapture(ev.pointerId);
       } else if(buttonPress?.dataset.spell) {
         clearPreview();
         preview=buttonPress.dataset.spell;
@@ -899,7 +1138,9 @@
   function activate(b) {
     if(!b || b.disabled || b.dataset.id)return;
     const {action,tab,diff,key,group,spell,sector,manual,choose}=b.dataset;
-    if(action!=="attack" && action!=="charge" && action!=="retreat") Sfx.play("tap");
+    if(page==="bindings" && !action)return desktop.button(b);
+    if(!["attack","charge","raid","retreat"].includes(action))Sfx.play("tap");
+    if(b.dataset.mod)return toggleModifier(b,b.dataset.mod);
     if(page==="review" && !action)return BattleReview.select(b.dataset);
     if(sector)return jump(sector);
     if(manual)return guidePage(manual);
@@ -914,7 +1155,11 @@
       if(difficultyButtons[diff]!==b || difficulty===Number(diff))return;
       difficulty=Number(diff);
       localStorage.setItem("difficulty",diff);
+      const used=s.usedModifiers;
       s=Sim.create({difficulty});
+      if(used)s.usedModifiers=used;
+      if(enabledMods(modifiers))Sim.setModifiers(s,modifiers);
+      window.Diagnostics?.start(s,side,mode);
       showDifficulty();
       hud();
     }
@@ -939,7 +1184,15 @@
     $("#placement").classList.toggle("blocked",!!error);
     const label=offscreen?"预览在画面外":error || (dragging?
       (position===null?"拖到绿色区域":"松手建造"):"拖绿色预览或点地面建造");
-    const hint=Sim.catalog[id].name+"　"+label;
+    let hint=Sim.catalog[id].name+"　"+label;
+    const sector=Sim.sectorAt(position), me=s.teams[side];
+    if(!offscreen && !error && Sim.isTower(id) && Sim.canFortify(s,side,sector)) {
+      const {kind,owner}=Sim.sectorStatus(s,side,sector);
+      const contested=kind==="contested" || owner!==null && owner!==side;
+      const n=Sim.outpostCount(s,side,sector)+me.queue.filter(q=>Sim.isTower(q.id) && Sim.sectorAt(q.position)===sector).length;
+      hint+=me.outposts[sector]?" · 加固前哨":n<2?" · 前哨 "+(n+1)+"/3":contested?" · 清敌后成线":" · 完工成线";
+      if(n>=2 && !me.paved[sector] && (sector===2 || sector===4))hint+=" · 成线永久解除敌军减速";
+    }
     if($("#placement span").textContent!==hint)$("#placement span").textContent=hint;
   }
   function yieldHint(id) {
@@ -1017,17 +1270,18 @@
     $("#info").hidden=true;
   }
   $("#cards").addEventListener("pointerdown",ev=>{
+    if(desktop && ev.pointerType==="mouse" && ev.button!==0)return;
     const b=ev.target.closest("[data-id]");
     if(!b||hold||!ev.isPrimary)return;
     cancelBuild();
     cancelSelection();
     const unit=Sim.catalog[b.dataset.id];
-    b.setPointerCapture(ev.pointerId);
+    if(ev.isTrusted!==false)b.setPointerCapture(ev.pointerId);
     b.classList.add("pressed");
     hold={b,pointer:ev.pointerId,start:ev.clientY,long:false,dragging:false,timer:setTimeout(()=>{
       hold.long=true;
-      const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+unit.cooldown+"秒"];
-      if(unit.suicide)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
+      const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,...(unit.speed?["移速 "+unit.speed]:[]),"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+unit.cooldown+"秒"];
+      if(unit.suicide && !unit.rammer)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
       else if(unit.damage||unit.heal) {
         lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
           (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
@@ -1096,10 +1350,17 @@
     const n=squad.ids.length;
     const group=s.units.filter(u=>squad.ids.includes(u.uid));
     const unit=n && group.every(u=>u.id===group[0].id) && Sim.catalog[group[0].id];
-    const state=group.some(u=>u.retreating)?"撤退中":group.every(u=>u.followUid)?"跟随坦克":group.some(u=>u.counterUid)?"反击中":group.every(u=>u.post!==undefined)?
+    const state=group.some(u=>u.retreating)?"撤退中":group.some(u=>u.raidWait)?"等待护航":group.some(u=>u.ramming)?"突击中":group.every(u=>u.followUid)?"跟随坦克":group.some(u=>u.counterUid)?"反击中":group.every(u=>u.post!==undefined)?
       (group.some(u=>u.moving)?"前往防线":"前线驻防"):"";
-    const label=unit?unit.name+" ×"+n+" · "+(state?state+" · ":"")+"侦察 "+unit.sight:"已选 "+n+" · 点敌集火";
-    $("#squad span").textContent=!n?"从左上向右下拖框选择部队":squad.move?"横滑看战场 · 点地面驻守":label;
+    let label=unit?unit.name+" ×"+n+" · "+(state?state+" · ":"")+"侦察 "+unit.sight:"已选 "+n+" · 点敌集火";
+    if(unit?.droneCap){
+      const docked=group.reduce((sum,u)=>sum+u.drones,0);
+      const flying=group.reduce((sum,u)=>sum+u.inFlight,0);
+      const lost=n*unit.droneCap-docked-flying;
+      label=unit.name+" ×"+n+" · 在舱 "+docked+" · 出动 "+flying+(lost?" · 补造 "+lost:"");
+    }
+    $("#squad span").textContent=!n?(desktop?"左键框选 · Ctrl 点选增减":"从左上向右下拖框选择部队"):
+      squad.move?(desktop?"右键指定驻守位置":"横滑看战场 · 点地面驻守"):label;
     $("#go").hidden=$("#advance").hidden=!n;
     $("#go").classList.toggle("active",squad.move);
   }
@@ -1128,14 +1389,17 @@
     $("#inspect").classList.toggle("multiple",count>1);
     $("#cycleBuilding").hidden=count<2;
     $("#cycleBuilding").textContent="切换 "+(index+1)+"/"+count;
-    const suffix=u.line?" · "+["","一","二","三"][u.line]+"线固定塔":u.level>0?" · "+u.level+" 级 ×"+u.stacks:"";
+    const sector=Sim.sectorAt(u.slot);
+    const suffix=u.line?" · "+["","一","二","三"][u.line]+"线固定塔":u.level>0?" · "+u.level+" 级 ×"+u.stacks:
+      u.outpost?" · 前哨防线":Sim.isTower(u.id) && Sim.canFortify(s,side,sector)?
+      (Sim.sectorStatus(s,side,sector).kind==="contested"?" · 交火区":" · 前哨 "+Sim.outpostCount(s,side,sector)+"/3"):"";
     const power=u.airPower?" · 地 ×"+u.power+" / 空 ×"+u.airPower:u.line?" · 火力 ×"+u.power:"";
     $("#inspect strong").textContent=d.name+suffix+power+(count>1?" · "+label:"");
     const speed=u.id==="factory" && u.rateBonus?"　产速 +"+Math.round(100*u.rateBonus)+"%":"";
     $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+(speed||"　侦察 "+Sim.sight(u))+
       (u.empUntil>s.time?"　瘫痪中":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??d.range):"");
     $("#inspect .gold").hidden=!!u.line;
-    $("#inspect .gold").textContent="拆除 +"+Math.floor(d.cost*(u.stacks||1)/2);
+    $("#inspect .gold").textContent="拆除 +"+Sim.refund(u);
     return true;
   }
   function inspect(x,y) {
@@ -1174,22 +1438,52 @@
     squad.move=false;
     squadHud();
   }
+  function mouseSelect(x,y,box,add) {
+    const u=box?null:Renderer.pickUnit(s,side,x,y,false);
+    if(!box && !u) {
+      if(add)return;
+      if(squad?.ids.length)return releaseSquad(x,y);
+      clearSquad();
+      return inspect(x,y);
+    }
+    const ids=Sim.groupIds(s,side,box?Renderer.inBox(s,side,box):[u.uid]);
+    const chosen=new Set(add?squad?.ids:[]);
+    const remove=!box && add && chosen.has(u.uid);
+    for(const id of ids) {
+      if(remove)chosen.delete(id);
+      else chosen.add(id);
+    }
+    cancelSelection();
+    if(!chosen.size)return;
+    tracking=null;
+    squad={ids:[...chosen],box:null,move:false};
+    squadHud();
+  }
   // Decide what a drag owns at finger-down. Crossing a card, a building or
   // the starting point cannot turn a pan back into a tap or placement.
   const field=$("#field");
   field.onpointerdown=ev=>{
     if(!ev.isPrimary || !live() || showing())return;
-    field.setPointerCapture(ev.pointerId);
+    const mouse=desktop && ev.pointerType==="mouse";
+    if(mouse && ev.button===2 && (preview || plan)){
+      cancelBuild();cancelSelection();return;
+    }
+    if(ev.isTrusted!==false)field.setPointerCapture(ev.pointerId);
     if(preview?.id)return;
     if(!$("#skills").hidden)showSkills(false);
     const x=ev.clientX,y=ev.clientY;
     const ghost=plan && plan.position!==null && Renderer.hitSite(plan.id,plan.position,x,y);
-    const mode=ghost?"site":squad && !squad.ids.length?"box":"pan";
-    gesture={id:ev.pointerId,mode,x,y,last:x,moved:false};
+    const mode=ghost?"site":mouse && !plan?(ev.button===0?"mouseBox":"pan"):squad && !squad.ids.length?"box":"pan";
+    gesture={id:ev.pointerId,mode,x,y,last:x,moved:false,mouse,button:ev.button,add:ev.ctrlKey};
     if(ghost)plan.offset=plan.position-Renderer.worldAt(x);
   };
   function moveGesture(ev) {
     const g=gesture;
+    if(!g && desktop && ev.pointerType==="mouse" && !ev.buttons) {
+      if(preview?.id)aimTarget(ev);
+      else if(plan && !plan.dragging)aim(ev);
+      return;
+    }
     if(!g || g.id!==ev.pointerId)return;
     const x=ev.clientX,y=ev.clientY;
     if(!g.moved) {
@@ -1199,7 +1493,8 @@
       tracking=null;
       if(selected!==null)cancelSelection();
     }
-    if(g.mode==="box") {
+    if(g.mode==="box" || g.mode==="mouseBox") {
+      if(g.mode==="mouseBox" && !squad)squad={ids:[],box:null,move:false};
       if(squad)squad.box={x1:g.x,y1:g.y,x2:x,y2:y};
     } else if(g.mode==="site") {
       if(plan) {
@@ -1216,15 +1511,67 @@
   field.onpointerup=ev=>{
     if(!gesture || gesture.id!==ev.pointerId)return;
     moveGesture(ev);
-    const {moved,mode}=gesture;
+    const {moved,mode,mouse,button,add}=gesture;
     gesture=null;
     if(moved && mode==="pan")return;
     const x=ev.clientX,y=ev.clientY;
     if(plan)return place(ev);
+    if(mouse && mode==="mouseBox")return mouseSelect(x,y,moved?squad?.box:null,add);
+    if(mouse && button!==0) {
+      if(button===2 && squad?.ids.length)return releaseSquad(x,y);
+      return cancelSelection();
+    }
     if(squad)return releaseSquad(x,y);
     if(moved || mode!=="pan")return;
     inspect(x,y);
   };
+
+  function panDesktop(dx) {
+    tracking=null;
+    Renderer.drag(dx);
+    if(plan)placementHint();
+  }
+  function shortcut(key) {
+    if(lesson && (key==="lessonPrev" || key==="lessonNext"))return actions[key]();
+    if(key==="bindings")return actions.bindings();
+    if(key==="settings")return settings();
+    if(key==="connect")return connect();
+    if(!live() || showing() || hold || gesture)return;
+    const [kind,value]=key.split(".");
+    if(kind==="panLeft" || kind==="panRight")return panDesktop((kind==="panLeft"?1:-1)*innerWidth*.1);
+    if(kind==="tab")return switchTab(value);
+    if(kind==="jump")return jump(value);
+    if(kind==="slot") {
+      if(!$("#skills").hidden) {
+        const spell=all("[data-spell]")[value];
+        if(spell)shortcut("spell."+spell.dataset.spell);
+      } else {
+        const card=all(".card")[value];
+        if(card)shortcut("buy."+card.dataset.id);
+      }
+      return;
+    }
+    if(kind==="buy") {
+      const d=Sim.catalog[value];
+      if(!d)return;
+      cancelBuild();
+      if(d.speed || d.income)return issue({type:"buy",id:d.id});
+      if($("#skills").hidden===false || !$('.card[data-id="'+value+'"]'))switchTab(d.group);
+      cancelSelection();
+      return beginBuild($('.card[data-id="'+value+'"]'),false);
+    }
+    if(kind==="spell") {
+      if($("#skills").hidden)actions.skills();
+      clearPreview();
+      if(targeted(value))return beginTarget(value);
+      return issue({type:"skill",id:value});
+    }
+    if(key==="cycleBuilding" && selected===null || key==="track" && $("#tracking").hidden)return;
+    actions[key]?.();
+  }
+  desktop?.install({state:()=>({page,inGame:!!s,solo:solo()}),run:shortcut,back:goBack,pan:panDesktop,
+    ip:key=>activate({dataset:{key}})});
+  if(desktop)$("#ready .hint small").textContent="滚轮或右键拖动平移 · 左键框选 · Ctrl 点选增减编队";
 
   let uiTick=-1, loggedMinute=-1;
   // Only the simulator has both armies. Keep the diagnostic log independent
@@ -1270,11 +1617,16 @@
     const dt=Math.max(0,Math.min((timestamp-now)/1000,.15));
     now=timestamp;
     if(paused || finished)return;
+    if(lesson){
+      if(!lesson.roster)lesson.paint(lesson.index,Math.max(0,timestamp-lesson.start)/1000);
+      return;
+    }
     animation+=dt*(s?speed:1);
     if((mode==="joining"||mode==="guest") && timestamp-lastReceive>7500)return disconnect("等待房主响应超时");
     if(s && started) {
       if(side===0) {
         Sim.step(s,dt*speed);
+        window.Diagnostics?.update(s);
         logMatch();
       }
       airSupport();
@@ -1293,6 +1645,7 @@
         if(e.seq<=lastSeq)continue;
         lastSeq=e.seq;
         if(!Sim.eventVisible(s,side,e))continue;
+        if(e.type==="outpost" && e.side===side)toast("前哨防线建成"+(e.paved?" · 此段敌军不再减速":""),2500);
         if(e.type==="supply") {
           const b=s.teams[e.side].combatSupply;
           const reserve=b?.kind===e.kind && b.standby?" · "+fallbackName(b.line)+"预设塔"+(e.kind==="assault"?"命中":"遇袭")+"时启用":"";

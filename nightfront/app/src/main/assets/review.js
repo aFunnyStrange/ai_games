@@ -47,6 +47,9 @@
       events:(raw.events||[]).slice(-600).map(e=>({side:e.side===0?0:e.side===1?1:2,time:Math.max(0,num(e.time)),text:String(e.text).slice(0,70)})).sort((a,b)=>a.time-b.time),
       history:(raw.history||[]).slice(-481).map(h=>({time:Math.max(0,num(h.time)),teams:twoSides(h.teams)})).sort((a,b)=>a.time-b.time)
     };
+    if(record.difficulty>=0 && (raw.modifiers?.gold===true || raw.modifiers?.cooldown===true)) {
+      record.modifiers={gold:raw.modifiers.gold===true,cooldown:raw.modifiers.cooldown===true};
+    }
     return record;
   }
 
@@ -68,6 +71,7 @@
     sort="all";
   }
   function save(s,side,solo) {
+    if(solo && s.usedModifiers)return false;
     try {
       const log=normalize({ ...Sim.report(s), side, outcome:s.winner, duration:s.time,
         date:Date.now(), difficulty:solo?s.difficulty:-1 });
@@ -97,7 +101,8 @@
       ["dealtEnergy","命中回能"],["hurtEnergy","受击回能"],
     ];
     const key=label=>'<div class="compareKey"><b>我方</b>'+label+'<b>敌方</b></div>';
-    return key("战局统计")+stats.map(([id,label])=>compare(label,teams.map(t=>num(t[id])))).join("")+
+    const used=[record.modifiers?.gold && "无限金币",record.modifiers?.cooldown && "无冷却"].filter(Boolean);
+    return key(used.length?used.join(" / "):"战局统计")+stats.map(([id,label])=>compare(label,teams.map(t=>num(t[id])))).join("")+
       key("技能使用次数")+Object.entries(Tactics.skills).map(([id,d])=>compare(d.name,teams.map(t=>num(t.skills[id])))).join("");
   }
 
@@ -329,7 +334,7 @@
       if(pointers.size>=2)return;
       eventTime=null;
       pointers.set(e.pointerId,{x:e.clientX});
-      chart.setPointerCapture(e.pointerId);
+      if(e.isTrusted!==false)chart.setPointerCapture(e.pointerId);
       begin();
       if(pointers.size===1&&zoom===1)setCursor(gesture.time);
     };
@@ -365,7 +370,7 @@
     track.onpointerdown=e=>{
       if(e.isPrimary===false)return;
       eventTime=null;
-      track.setPointerCapture(e.pointerId);
+      if(e.isTrusted!==false)track.setPointerCapture(e.pointerId);
       finger=e.pointerId;
       const t=fraction(track,e.clientX)*duration;
       offset=t>=windowStart&&t<=graph.end?t-windowStart:graph.span/2;
@@ -383,7 +388,7 @@
   function headline(record) {
     const date=new Date(record.date);
     const label=record.outcome===record.side?"胜利":record.outcome===2?"战平":"战败";
-    const mode=Sim.difficulties[record.difficulty]?.name || "联机";
+    const mode=(Sim.difficulties[record.difficulty]?.name || "联机")+(record.modifiers?" · 畅玩":"");
     const stamp=two(date.getMonth()+1)+"/"+two(date.getDate())+" "+two(date.getHours())+":"+two(date.getMinutes());
     const choose=(offset,label)=>'<button data-offset="'+offset+'" '+(games[index+offset]?"":"disabled")+'>'+label+'</button>';
     return '<div class="reportPicker">'+choose(1,"‹ 上一局")+'<span><b>'+mode+" · "+label+'</b>　'+clock(record.duration)+

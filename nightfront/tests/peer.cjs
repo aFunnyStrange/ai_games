@@ -26,7 +26,7 @@ const dense = args.includes("--dense");
 const territory = args.includes("--territory");
 const [portText = "38262", ip = "127.0.0.1"] = args.filter(a => !a.startsWith("--"));
 const port = Number(portText);
-const hello = 0x4E460007;
+const hello = 0x4E460009;
 assert(Number.isInteger(port) && port > 0 && port < 65536, "Invalid port");
 assert(net.isIPv4(ip) && /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip),
   "Use loopback or a private IPv4 address");

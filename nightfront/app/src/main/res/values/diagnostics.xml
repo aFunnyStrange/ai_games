@@ -1,0 +1,11 @@
+<resources>
+    <string name="recovery_title">战场画面已中断</string>
+    <string name="recovery_detail">本局无法继续。可先导出日志，帮助排查中断原因。</string>
+    <string name="recovery_home">返回主界面</string>
+    <string name="export_logs">导出日志</string>
+    <string name="export_permission">未授予存储权限，无法写入下载目录。请在应用设置中允许存储权限后重试。</string>
+    <string name="export_storage">无法写入下载目录，请检查可用空间后重试。</string>
+    <string name="export_busy">日志正在写入，请稍后重试。</string>
+    <string name="export_ok">日志已保存</string>
+    <string name="export_failed">导出失败</string>
+</resources>

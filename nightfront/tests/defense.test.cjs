@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 require("../app/src/main/assets/tactics.js");
 require("../app/src/main/assets/sim.js");
 
-const { catalog, command, create, step, updateVision, visible, WIDTH } = globalThis.Sim;
+const { catalog, command, create, step, updateVision, visible, WIDTH, SCREEN } = globalThis.Sim;
 const match = () => create({ sandbox: true, ai: false, seed: 43 });
 const mirror = (side, x) => side ? WIDTH - x : x;
 const distance = u => mirror(u.side, u.x);
@@ -263,4 +263,140 @@ test("buildings, medics and tanks hit by an aircraft do not pursue impossible ta
     assert.equal(defender.x, home, id + " must hold position");
     assert.equal(attacker.hp, attacker.maxHp);
   }
+});
+
+for (const side of [0,1]) {
+  test("side " + side + " keeps retreat ranks and automatic posts with a field line straddling two screens", () => {
+    const s = create({ai:false,seed:9});
+    const sector = 6, edge = sector * SCREEN;
+    const troops = s.units.filter(u=>u.side===side && catalog[u.id].speed);
+    const lead = troops.find(u=>u.id==="tank");
+    assert.equal(move(s,lead,edge+140),"");
+    step(s,22);
+    let front;
+    for (const [i,id] of ["tower","sam","bunker"].entries()) {
+      const position = edge+10+i*65;
+      assert.equal(command(s,side,{type:"buy",id,position}),"");
+      step(s,catalog[id].time);
+      front = s.units.find(u=>u.side===side && u.slot===position);
+    }
+    assert.equal(command(s,side,{type:"retreat"}),"");
+    step(s,22);
+    assert.ok(troops.every(u=>u.retreatLine===-sector && !u.retreating));
+    assert.ok(troops.some(u=>distance(u)<edge) && troops.some(u=>distance(u)>edge));
+    const [reinforcement] = recruit(s,side,"tank");
+    step(s,10);
+    assert.ok(reinforcement.x===reinforcement.post && distance(reinforcement)<edge);
+    for (const u of s.units) u.cooldown = 99;
+    const gun = opponent(s,front,"sniper",330);
+    step(s,1);
+    assert.ok(front.hp < front.maxHp);
+    assert.ok([...troops,reinforcement].every(u=>u.moving && u.counterUid===gun.uid));
+  });
+
+  test("side " + side + " responds as one sector when a tower is struck and returns together", () => {
+    const s = match();
+    const anchor = 2 * SCREEN + 360;
+    // Place the firing line in an open sector, away from all preset towers.
+    s.units = [];
+    function place(id, offset) {
+      const d = catalog[id];
+      const u = {side, id, uid:s.nextUid++, x:mirror(side,anchor+offset), y:d.altitude,
+        hp:d.hp, maxHp:d.hp, cooldown:99, holding:!!d.speed, moving:false};
+      if (!d.speed) u.slot = distance(u);
+      s.units.push(u);
+      return u;
+    }
+    const tower = place("tower",0);
+    const tank = place("tank",-100), rifle = place("rifle",-150);
+    rifle.holding = false;
+    rifle.guard = true;
+    const other = place("tank",-450), sapper = place("sapper",-110), jet = place("fighter",-220);
+    const moving = place("tank",-150);
+    assert.equal(move(s,moving,anchor-520),"");
+    const gun = opponent(s,tower,"sniper",290);
+    step(s,1);
+    assert.ok(tower.hp < tower.maxHp);
+    for (const u of [tank,rifle]) {
+      assert.equal(u.hp,u.maxHp);
+      assert.equal(u.counterUid,gun.uid);
+      assert.ok(u.moving && distance(u) > mirror(side,u.returnX));
+    }
+    for (const u of [other,sapper,jet,moving]) assert.equal(u.counterUid,undefined);
+    assert.ok(moving.moving && distance(moving)<anchor-150);
+    assert.ok(!other.moving && !sapper.moving && !jet.moving);
+    gun.hp = 0;
+    step(s,2);
+    for (const u of [tank,rifle]) assert.ok(!u.counterUid && !u.moving);
+    assert.equal(distance(tank),anchor-100);
+    assert.equal(distance(rifle),anchor-150);
+  });
+
+  test("side " + side + " stops at a hostile screen, then tracks the nearest live shooter", () => {
+    const s = match();
+    const tank = loneTank(s,side);
+    const gun = opponent(s,tank,"sniper",330);
+    until(s,1,()=>tank.counterUid===gun.uid,"the long-range hit should start a response");
+    const screen = opponent(s,tank,"rifle",150);
+    screen.cooldown = 99;
+    const here = tank.x;
+    tank.cooldown = 0;
+    step(s,frame);
+    assert.equal(tank.x,here);
+    assert.ok(!tank.moving);
+    assert.ok(s.shots.some(p=>p.sourceUid===tank.uid && p.uid===screen.uid));
+    screen.hp = screen.maxHp = 500;
+    screen.cooldown = 0;
+    until(s,1,()=>tank.counterUid===screen.uid,"the closer attacker should take priority");
+    gun.cooldown = 0;
+    step(s,.6);
+    assert.equal(tank.counterUid,screen.uid,"a later distant hit cannot steal priority");
+    gun.x = mirror(side,distance(tank)+90);
+    updateVision(s);
+    assert.equal(tank.counterUid,gun.uid,"re-evaluate distance between hits");
+    gun.hp = 0;
+    step(s,frame);
+    assert.equal(tank.counterUid,screen.uid,"fall back to the other shooter");
+  });
+}
+
+test("the two screens of the final defensive line share alarms across the battery and HQ", () => {
+  const s = create({ai:false,seed:43});
+  s.units = s.units.filter(u => u.side || !u.line || u.line === 3);
+  s.teams[0].line = 3;
+  for (const u of s.units) u.cooldown = 99;
+  const tower = s.units.find(u => u.side === 0 && u.line === 3);
+  const tank = s.units.find(u => u.side === 0 && u.id === "tank");
+  tank.x = SCREEN-150;
+  const gun = opponent(s,tower,"sniper",300);
+  step(s,1);
+  assert.ok(tower.hp < tower.maxHp);
+  assert.ok(tank.moving && tank.counterUid === gun.uid && tank.x > SCREEN-150);
+});
+
+test("a tank calling for help against a gunship dispatches only the nearby anti-air unit", () => {
+  const s = match();
+  const tank = loneTank(s,0);
+  const escort = {...tank, uid:s.nextUid++, id:"flak", x:tank.x-190,
+    hp:catalog.flak.hp, maxHp:catalog.flak.hp};
+  s.units.push(escort);
+  const gun = opponent(s,tank,"gunship",235);
+  step(s,.6);
+  assert.ok(tank.hp < tank.maxHp && !tank.counterUid && !tank.moving);
+  assert.ok(escort.counterUid === gun.uid && escort.moving);
+});
+
+test("a visible gun that stops firing releases the response after six seconds", () => {
+  const s = match();
+  const tank = loneTank(s,0);
+  const home = tank.x;
+  tank.cooldown = 99;
+  const gun = opponent(s,tank,"sniper",240);
+  step(s,1);
+  assert.ok(tank.x > home && tank.counterUid === gun.uid);
+  gun.cooldown = 99;
+  step(s,7);
+  assert.ok(visible(s,0,gun));
+  assert.ok(tank.x === home && !tank.counterUid && !tank.moving);
+  assert.ok(!s.counterFire);
 });

@@ -1,6 +1,8 @@
 # 钢铁三角洲
 
-电脑装有 Node.js 22 或更高版本时，双击 start.bat 启动，也可以在此目录执行 npm start。首次缺少依赖时启动脚本会联网安装。安装后客户端资源、二维码和联机服务都在本地。运行窗口按 Ctrl+C 可停止服务。需要换端口时可在 PowerShell 执行 `$env:PORT=8877` 后运行 npm start。
+**Windows x64 发行包**完整解压 `iron-delta_v版本号.zip`，双击 `iron-delta/start.bat` 即可启动。包内已带 Node.js 和运行依赖，首次启动也无需联网。游戏过程中保持启动窗口打开，按 Ctrl+C 可停止服务。
+
+**从源码启动**需要 Node.js 22 或更高版本。在此目录运行 `npm ci --ignore-scripts --omit=dev` 后执行 `npm start`，也可在 Windows 上双击 `start.bat` 自动安装并启动。首次安装需要联网。需要换端口时可在 PowerShell 执行 `$env:PORT=8877` 后运行 `.\start.bat`。
 
 电脑打开 http://localhost:8787 ，点击右上角「同网加入」。手机连接同一个 Wi-Fi，用浏览器扫二维码或输入显示的局域网地址。若路由器启用客户端隔离，可能无法联机。仅用于可信局域网，服务监听本机所有 IPv4 接口，无账号和口令。
 
@@ -37,3 +39,5 @@
 ## 开发
 
 运行 npm test 验证核心规则。public/shared.js 中的 fleet、vision、detection 用于调车型和侦察参数。match.js 负责对局模拟，server.js 负责局域网服务，public/game.js 负责三维场景和控制。
+
+发行包中的 `LICENSE` 说明本项目的非商业使用和署名要求。Node.js 的许可见 `runtime/LICENSE-node.txt`，其余第三方组件的许可见 `node_modules` 下各自的目录。

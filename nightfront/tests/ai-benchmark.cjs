@@ -107,11 +107,16 @@ function armoredPush(sim, seed, expansion = false) {
   return { decide, stats };
 }
 
+// Keep --assets comparisons usable with builds predating field fortifications.
+function defensiveLine(sim, team) {
+  return sim.defensePoint ? sim.defensePoint(team) : sim.LINES?.[team.line-1];
+}
+
 function place(sim, view, id, preferred) {
   // Keep defensive buildings on the active line on both the legacy map and
   // the new map. Industry goes behind them. Moving the camera is not an order.
   if (!sim.catalog[id].income && sim.LINES) {
-    const line = sim.LINES[view.teams[0].line - 1] ?? 350;
+    const line = defensiveLine(sim,view.teams[0]) ?? 350;
     preferred = Math.min(view.teams[0].buildEdge, line + preferred - 800);
   }
   return sim.previewSite(view, 0, id, preferred);
@@ -205,7 +210,8 @@ function casualPlayer(sim, seed) {
     const trySkill = roll(3) === 0, reserve = pick(["rifle", "heavy", "tank", "rocket"]);
     const team = view.teams[0];
     const enemy = view.units.filter(u => u.side === 1);
-    const pressure = enemy.some(u => u.x < 1120);
+    const line = defensiveLine(sim,team) ?? (sim.LINES ? 350 : 800);
+    const pressure = enemy.some(u => u.x < line+320);
     const ready = new Set(view.units.filter(u => !u.side && u.holding && !u.returning &&
       sim.catalog[u.id].speed).map(sim.unitKey));
     if (enemy.length && trySkill) {
@@ -290,7 +296,7 @@ function fieldPlayer(sim, seed, skilled) {
     nextTap = time + 1 + (++taps % (skilled ? 6 : 3) === 0 ? 1 : 0);
     const team = view.teams[0], own = view.units.filter(u => !u.side);
     const enemy = view.units.filter(u => u.side);
-    const line = Math.min(team.buildEdge, sim.LINES[team.line-1] ?? 335);
+    const line = Math.min(team.buildEdge, defensiveLine(sim,team) ?? 335);
     const raiders = enemy.filter(u => cards[u.id].speed && u.x <= line + 580);
     const pressure = raiders.some(u => !cards[u.id].flyby);
     if (enemy.some(u => u.y)) rememberedAir = time + 20;
@@ -459,7 +465,7 @@ function improvisedPlayer(sim, seed, fallback, allowFill=true) {
     if (time < nextTap || view.winner !== null) return;
     nextTap = time + pick([1,1,1,1,2,2,3]);
     const team = view.teams[0], own = view.units.filter(u=>!u.side), enemy = view.units.filter(u=>u.side);
-    const line = Math.min(team.buildEdge,sim.LINES[team.line-1] ?? 335);
+    const line = Math.min(team.buildEdge,defensiveLine(sim,team) ?? 335);
     const pressure = enemy.some(u=>cards[u.id].speed && !cards[u.id].flyby && u.x < line+550);
     const ready = own.filter(u=>cards[u.id].speed && !cards[u.id].suicide && !u.returning && u.holding);
     const groups = new Set(ready.map(sim.unitKey)).size;

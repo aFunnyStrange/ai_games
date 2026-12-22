@@ -2,6 +2,7 @@
   "use strict";
   const canvas = document.querySelector("#view");
   const c = canvas.getContext("2d",{alpha:false});
+  const tr=globalThis.Locale?.text || (s=>s);
   const {glow,disk} = Scenery;
   const color = ["#52f5d0","#ff7867"];
   let scene, menu, pan = 0, zoom = 1;
@@ -11,6 +12,8 @@
   // Original stencilled title. Each character occupies a 100-unit square.
   function title() {
     const t = document.querySelector("#title").getContext("2d");
+    t.globalCompositeOperation="source-over";
+    t.clearRect(0,0,1440,372);
     const glyphs = [
       "M37 2H58L62 10H96V22H3V10H41Z M21 25H38L29 43V98H13V60L2 70V49L13 38Z M50 25H68L65 30H94L90 48L85 61L75 74L86 80L98 83V99L79 94L63 85L47 94L33 98V83L43 80L52 74L41 60L33 65V47L42 40Z M57 43L51 50L64 65L72 56L77 43Z M59 46H70L72 52L65 59Z",
       "M22 2H38V7H62V2H78V7H97V17H78V20H62V17H38V20H22V17H3V7H22Z M10 22H90V52H45L42 55H97V65H81L88 69L98 72V84L86 80V92L81 97H66V87H71V80H58V99H42V80H29V97H14V80L2 84V72L12 69L19 65H3V55H24L28 52H10Z M25 30V33H75V30Z M25 41V44H75V41Z M34 65L28 70H42V66H58V70H72L66 65Z",
@@ -18,11 +21,17 @@
       "M20 2H37L19 31L26 30L31 22H47L20 62L37 59V73L2 79V65L17 44L3 46V31Z M2 85L38 79V92L2 99Z M49 1H65L66 17L76 16L71 3H86L92 15L97 14V27L67 31L68 39L97 35V48L70 52L73 63L80 52H96L80 76L85 84L98 73V91L90 98H79L69 86L55 95L41 99V84L54 78L62 72L55 54L40 56V43L52 41L51 33L41 34V21L50 19Z"
     ];
     t.save();
-    t.setTransform(3.28,0,-.53,3.45,55,10);
     t.fillStyle="#f3f7f3";
-    for(const glyph of glyphs){
-      t.fill(new Path2D(glyph),"evenodd");
-      t.translate(106,0);
+    if(globalThis.Locale?.english){
+      t.setTransform(1,0,-.12,1.5,0,0);
+      t.font="1000 253px Arial Black,Arial,sans-serif";
+      t.fillText("NIGHTFRONT",40,213,1380);
+    } else {
+      t.setTransform(3.28,0,-.53,3.45,55,10);
+      for(const glyph of glyphs){
+        t.fill(new Path2D(glyph),"evenodd");
+        t.translate(106,0);
+      }
     }
     t.restore();
     t.globalCompositeOperation="destination-out";
@@ -46,6 +55,7 @@
     canvas.height = Math.round(innerHeight*ratio);
     menu=onMenu;
     scene=Scenery.paint(canvas.width*(onMenu?1:1.28),canvas.height,onMenu);
+    scene.sky?.addEventListener?.("contextrestored",restoreScene);
     scene.w=canvas.width*800/canvas.height;
     if(!menu)center(pan);
     c.setTransform(canvas.height/800,0,0,canvas.height/800,0,0);
@@ -56,9 +66,9 @@
     c.strokeStyle=ink; c.lineWidth=size; c.stroke();
   }
 
-  function drawAt(x,y,id,side,w,t,move=false,flash=0,aim,barrel) {
+  function drawAt(x,y,id,side,w,t,move=false,flash=0,aim,barrel,deck) {
     c.save(); c.translate(x,y);
-    Art.draw(c,id,side,w,t,move,flash,false,"#03060d",aim,barrel);
+    Art.draw(c,id,side,w,t,move,flash,false,"#03060d",aim,barrel,deck);
     c.restore();
   }
 
@@ -129,6 +139,13 @@
     return Math.atan2(py+elevation(e.platformY||0)-elevation(e.ty),(e.tx-(e.platformX??e.x))*dir-px);
   }
 
+  // Project both ends of the fuselage through the same altitude compression
+  // as its flight path. Crossing the low-altitude boundary stays continuous.
+  function divePitch(y,angle=0) {
+    const dy=30*sin(angle);
+    return Math.atan2(elevation(y+dy)-elevation(y-dy),60*cos(angle));
+  }
+
   function machineGun(e,age) {
     const dir=e.side?-1:1;
     let x=e.x,y=-elevation(e.y);
@@ -137,6 +154,11 @@
       const [px,py,length]=turrets[e.id];
       x=(e.platformX??e.x)+dir*(px+cos(angle)*length);
       y=-py-elevation(e.platformY||0)+sin(angle)*length;
+    }else if(Sim.catalog[e.id]?.rammer && e.platformX!=null && e.platformY!=null){
+      // The cannon is 23 forward and 4 below the centre of rotation.
+      const angle=divePitch(e.platformY,e.diveAngle);
+      x=e.platformX+dir*(23*cos(angle)-4*sin(angle));
+      y=-elevation(e.platformY)-13+23*sin(angle)+4*cos(angle);
     }
     const p=age/e.duration, spread=sin(e.seq*379);
     const dx=e.tx-x+spread*5,dy=-elevation(e.ty)-y+spread*6;
@@ -177,7 +199,31 @@
     stroke(a,b,a-dir*(12+4*sin(52*t)),b,"#ffcf74",3.3);
   }
 
+  function divingJet(u,x,y,team,t,flash) {
+    const pitch=divePitch(u.y,u.diveAngle);
+    const dir=team?-1:1;
+    c.save();
+    c.translate(x,y-13);
+    c.rotate(dir*pitch);
+    // Twin wingtip vapour trails frame the hotter, flickering exhaust core.
+    const plume=c.createLinearGradient(-29*dir,0,-144*dir,0);
+    plume.addColorStop(0,"#fffbd3");
+    plume.addColorStop(.24,"#ff963bbf");
+    plume.addColorStop(1,"#ff502000");
+    stroke(-29*dir,0,-144*dir,0,plume,5);
+    stroke(-29*dir,0,-dir*(53+6*sin(t*48)),0,"#fff8cf",2.5);
+    glow(c,-29*dir,0,17,"#ff9626cc");
+    const vapour=c.createLinearGradient(0,0,-92*dir,0);
+    vapour.addColorStop(0,"#d7eeff99");
+    vapour.addColorStop(1,"#a9dfff00");
+    for(const h of [-1,1])stroke(0,h*12,-92*dir,h*15,vapour,1.35);
+    drawAt(0,13,u.id,team,Art.widths[u.id],t,true,flash);
+    c.restore();
+  }
+
   function shot(e,age,side) {
+    // A carrier shot marks launch only. Live wings can turn back or be intercepted.
+    if(e.id==="carrier")return;
     const d=Sim.catalog[e.id];
     const effect=d?.effect;
     if(e.automatic || d?.automatic){
@@ -186,23 +232,12 @@
     }
     const duration=Math.max(e.duration,
       ({flame:.46,tesla:.27,laser:.29,rail:.32,sonic:.46,frost:.31,prism:.32,psychic:.48,net:.35,acid:.39})[effect]||0);
-    if(age>=duration*(e.id==="carrier"?2:1))return;
+    if(age>=duration)return;
     const x=e.x,y=-elevation(e.y),tx=e.tx,ty=-elevation(e.ty),dx=tx-x,dy=ty-y;
     const p=age/duration;
     c.save();
     if(e.id==="bomber" || e.id==="zeppelin"){
       fallingBomb(x,y,dx,dy,p);
-    }else if(e.id==="carrier"){
-      const f=p>1?2-p:p;
-      const a=x+f*dx,b=y+dy*f-36*sin(PI*f);
-      const dir=(dx<0?1:0)^(p>1?1:0);
-      stroke(a,b,a+(dir?22:-22),b+1,"#c8eaff9c",2);
-      c.save();
-      c.translate(a,b);
-      c.scale(dir?-1:1,1);
-      Art.draw(c,"drone",0,24,age,true,0,true);
-      disk(c,0,-4,1.78,color[e.side^side]);
-      c.restore();
     }else if(effect==="flame"){
       // Moving tongues of flame taper at the nozzle and spread along the ground.
       const front=Math.min(1,p*2.7), tail=Math.max(0,p*2.4-1.4);
@@ -349,13 +384,45 @@
 
   function effects(s,side) {
     const center=local(pan,side), radius=viewport()/2+145;
+    let clouds;
+    // At the army limit a single wave can release 720 bombs. Coalesce
+    // simultaneous, overlapping effects only. Never edit the simulation queue.
+    const clusters=s.events.length>160?new Set():null;
     for (const e of s.events) {
       if (Math.abs(e.x-center)>radius && (e.tx==null ||
           (e.tx-center)*(e.x-center)>0 && Math.abs(e.tx-center)>radius)) continue;
       const age=s.time-e.time;
       const x=e.x, y=-elevation(e.y);
       if(age<0 || !Sim.eventVisible(s,side,e)) continue;
+      if(e.type==="hit" && Sim.catalog[e.id]?.suicide && !e.automatic)continue;
+      // A chain reaction can destroy a whole packed formation in a tick.
+      // Merge overlapping clouds without culling nearby airborne bursts.
+      if(e.charge && s.events.length>24) {
+        const key=[e.id,Math.round(x/32),Math.round(y/24),Math.round(e.time*8)].join("/");
+        clouds??=new Set();
+        if(clouds.has(key))continue;
+        clouds.add(key);
+      }else if(clusters && (e.type==="shot" || e.type==="hit" || e.type==="death" || e.type==="wingLoss")){
+        const key=[e.type,e.id,e.side,Math.round(x/16),Math.round(y/16),
+          Math.round((e.tx??x)/16),Math.round((e.ty??0)/16),Math.round(e.time*15)].join("/");
+        if(clusters.has(key))continue;
+        clusters.add(key);
+      }
       if(e.type==="shot") shot(e,age,side);
+      if(e.type==="wingLoss" && age<.4) {
+        const p=age/.4;
+        c.save();
+        c.globalAlpha=1-p;
+        glow(c,x,y,20-11*p,"#ff9124");
+        disk(c,x,y,4*(1-p),"#fff5c4");
+        for(let i=0;i<6;i++) {
+          const a=(e.seq??x)+i*2.4;
+          const dx=cos(a)*(18+i*2),dy=sin(a)*20;
+          const fall=21*p*p;
+          stroke(x+dx*p,y+dy*p+fall,x+dx*(p+.2),y+dy*(p+.2)+fall,i%2?"#ff9634":"#ffe7a4",1.6);
+        }
+        c.restore();
+      }
       if((e.type==="sell"||e.type==="income") && age<.84 && side===e.side) {
         c.save();
         c.translate(x,y-68-age*30);
@@ -373,7 +440,7 @@
         c.globalAlpha=Math.min(1,(1.1-age)*3);
         c.fillStyle="#ffe08c";c.strokeStyle="#0b1b31";c.lineWidth=3;
         c.font="bold 17px Arial";c.textAlign="center";
-        const label="合并 ↑ "+e.level+" 级";
+        const label=tr("合并 ↑ "+e.level+" 级");
         c.strokeText(label,0,0);c.fillText(label,0,0);
         c.restore();
       }
@@ -391,6 +458,8 @@
         c.fillRect(e.tx-2,-elevation(e.ty)-33-age*22,4,14);
       }
       if(e.type==="death" || e.type==="hit") {
+        // LAN frames retain deaths even when trimming duplicate impacts.
+        if(e.charge){Art.chargeCloud(c,e,age,elevation(e.y),Sim.catalog[e.id]?.ramRadius);continue;}
         if(e.radius){explosion(e,age);continue;}
         const death=e.type==="death";
         const effect=Sim.catalog[e.id]?.effect;
@@ -923,20 +992,20 @@
       c.save();c.translate(x,y-height-32);
       c.fillStyle="#04222bf2";c.fillRect(-19,-10,38,20);
       c.fillStyle="#88ffe0";c.font="bold 13px system-ui";c.textAlign="center";
-      c.fillText("掩护",0,4);
+      c.fillText(tr("掩护"),0,4,36);
       c.fillRect(-19,8,38*(u.coverUntil-s.time)/Sim.ESCORT.seconds,2);
       c.restore();
     }
-    if(u.line || u.level>0) {
-      const sealed=u.line>s.teams[u.side].line;
-      const ink=u.line?(sealed?"#a4c7f0":color[team]):"#ffdd82";
-      const label=u.line?["","Ⅰ","Ⅱ","Ⅲ"][u.line]:"Lv."+u.level;
-      const w=u.line?20:34, cy=y-height-21;
+    if(u.line || u.outpost || u.level>0) {
+      const sealed=u.line && (u.line>s.teams[u.side].line || s.teams[u.side].forward || u.sealed);
+      const ink=u.line || u.outpost?(sealed?"#a4c7f0":color[team]):"#ffdd82";
+      const label=u.line?["","Ⅰ","Ⅱ","Ⅲ"][u.line]:u.outpost?"哨":"Lv."+u.level;
+      const w=u.line || u.outpost?20:34, cy=y-height-21;
       c.save();c.translate(x,cy);
       c.fillStyle="#051122dd";c.fillRect(-w/2,-8,w,16);
       c.strokeStyle=ink;c.lineWidth=.9;c.strokeRect(-w/2,-8,w,16);
       c.fillStyle=ink;c.font="bold 12px Arial";c.textAlign="center";
-      c.fillText(label,0,4);
+      c.fillText(tr(label),0,4,w-2);
       if(sealed)symbol("shield",w/2+7,0,ink,8);
       c.restore();
     }
@@ -985,37 +1054,42 @@
     }
   }
 
-  // Project fixed sector signs into the world. Destroyed lines keep their
-  // location in the landscape, so a retreating column can orient itself.
+  // World signs and the navigation panel read the same public control state.
   function sectors(s,side,t,half) {
     const width=Sim.SCREEN;
     if(s.sandbox || !width)return;
     const first=Math.max(0,Math.floor((pan-half-80)/width));
-    const last=Math.min(12,Math.floor((pan+half+80)/width));
+    const end=Sim.SECTORS-1;
+    const last=Math.min(end,Math.floor((pan+half+80)/width));
     for(let i=first;i<=last;i++) {
-      const rank=Math.min(i,12-i), team=i>6?1:0;
-      const line=rank<=4 && !(rank%2) ? 3-rank/2 : 0;
-      const lost=line && line<s.teams[side^team].line;
-      const ink=line&&!lost?color[team]:"#b3c7db";
+      const {kind,line,owner,towers}=Sim.sectorStatus(s,side,i);
+      const held=kind==="fixed" || kind==="outpost", team=owner===side?0:1;
+      const ink=owner!==null?color[team]:kind==="contested"?"#ffd180":"#b3c7db";
       const center=(i+.5)*width;
-      const x=line?center+(team?1:-1)*297:center;
-      const h=line?110:69;
-      const sign=line?(team?"敌方":"我方")+["","一线","二线","三线"][line]+(lost?" · 失守":""):
-        rank===6?"中立区":rank===5?(team?"东部":"西部")+"旷野":"缓冲区 "+String(i+1).padStart(2,"0");
+      const x=line?center+(team?1:-1)*297:kind==="base"?center:center-247;
+      const h=held?110:78;
+      const tag=line?["","一线","二线","三线"][line]:
+        ({outpost:"前哨防线",base:"基地",empty:"无人空地",occupied:"驻军",contested:"交火区"})[kind];
+      let sign=(owner===null?"":team?"敌方":"我方")+tag;
+      if(!held && kind!=="base" && kind!=="contested" && s.teams[side].buildEdge>=i*width)
+        sign+=" · "+towers+"/3";
+      if(s.teams[side].paved[i])sign+=" · 已通行";
+      sign=tr(sign);
       c.save();c.translate(x,0);
-      c.globalAlpha=lost?.5:.8;
+      c.globalAlpha=.84;
       stroke(-8,0,-2,-h,"#122338",3);stroke(8,0,2,-h,"#122338",3);
       for(let j=0;j<4;j++) {
         const a=j*h/4,b=a+h/4;
         stroke(-8+j*1.5,-a,6.5-j*1.5,-b,"#122338",1.5);
         stroke(8-j*1.5,-a,-6.5+j*1.5,-b,"#122338",1.5);
       }
-      const w=lost?104:74;
+      c.font="bold 13px sans-serif";
+      const w=Math.max(74,c.measureText(sign).width+17);
       c.fillStyle="#0a1b30";c.fillRect(-w/2,-h-21,w,22);
       stroke(-w/2,-h-21,w/2,-h-21,ink,1.5);
       c.fillStyle=ink;c.font="bold 13px sans-serif";c.textAlign="center";
       c.fillText(sign,0,-h-5);
-      if(line && !lost) {
+      if(held) {
         stroke(0,-h-22,0,-h-34,"#0a1b30",2);
         glow(c,0,-h-34,8+3*cos(t*4),ink+"ba");disk(c,0,-h-34,2,ink);
       }
@@ -1043,17 +1117,63 @@
         c.fillStyle="#071b2bec";c.fillRect(gap.left-2,-126,116,25);
         c.textAlign="left";c.font="bold 14px sans-serif";
         c.fillStyle=progress>=1?color[0]:"#ffd180";
-        c.fillText(progress>=1?"驻留已完成":"驻留计时起点",gap.left+6,-109);
+        c.fillText(tr(progress>=1?"驻留已完成":"驻留计时起点"),gap.left+6,-109,105);
         stroke(gap.left-2,-100,gap.left+114,-100,"#49607b",2);
         if(progress)stroke(gap.left-2,-100,gap.left-2+116*progress,-100,c.fillStyle,3);
       }
       c.fillStyle="#071b2bec";
       c.fillRect(x-2,-146,116,25);
       c.textAlign="left"; c.font="bold 14px sans-serif";c.fillStyle=ink;
-      c.fillText(done?"路线已探明":gap.required+"% · "+(reached?"已到达":"推进目标"),x+6,-129);
+      c.fillText(tr(done?"路线已探明":gap.required+"% · "+(reached?"已到达":"推进目标")),x+6,-129,105);
       stroke(x-2,-121,x+114,-121,"#49607b",2);
       if(me.scoutReach[i])stroke(x-2,-121,x-2+116*me.scoutReach[i]/gap.required,-121,ink,3);
       c.restore();
+    }
+  }
+
+  // Wings are combat effects for input purposes. Keep them outside the unit
+  // list used for picking, formations and selection bounds.
+  function carrierWings(s,side,t,half) {
+    if(!s.wings?.length)return;
+    const overlap=s.wings.length>24?new Set():null;
+    for(const u of s.wings) {
+      const x=local(u.x,side);
+      if(u.hp<=0 || Math.abs(x-pan)>half+32 || !Sim.visible(s,side,u))continue;
+      const y=-elevation(u.y), team=u.side^side, dir=side?-u.dir:u.dir;
+      if(overlap) {
+        const key=[team,dir,u.back,Math.round(x/5),Math.round(y/4)].join("/");
+        if(overlap.has(key))continue;
+        overlap.add(key);
+      }
+      c.save();
+      c.translate(x,y);
+      c.scale(dir,1);
+      stroke(-7,-5,-25,-4,u.back?"#94caffbf":"#ffe9b69c",1.6);
+      Art.draw(c,"drone",0,28,t+u.uid*.52,true,0,true);
+      disk(c,2,-4,1.9,color[team]);
+      c.restore();
+    }
+  }
+
+  // A separate strip below the hull leaves health, shield and order markers
+  // clear. Slots in flight are still owned, so only real losses start a refill.
+  function hangarStock(u,x,y) {
+    const {droneCap,droneBuild}=Sim.catalog.carrier;
+    const left=x-droneCap*6, top=y+8;
+    const total=u.drones+u.inFlight;
+    c.fillStyle="#041323ee";
+    c.fillRect(left-1,top-2,droneCap*12+2,10);
+    for(let i=0;i<droneCap;i++){
+      const a=left+1+i*12;
+      c.fillStyle=i<u.drones?color[0]:"#34485e";
+      c.fillRect(a,top,10,6);
+      if(i>=u.drones && i<total){
+        stroke(a+1,top+5,a+5,top+1,"#9fceff",2);
+        stroke(a+5,top+1,a+9,top+5,"#9fceff",2);
+      }else if(i===total && u.rebuild>0){
+        c.fillStyle="#ffce63";
+        c.fillRect(a,top,10*limit(u.rebuild/droneBuild,0,1),6);
+      }
     }
   }
 
@@ -1066,12 +1186,16 @@
     c.translate(-pan,0);
     const map=x=>local(x,side);
     const half=viewport()/2;
-    sectors(s,side,t,half);
     for(const b of fogBands(s,side))fog(b.left,b.right,t);
+    sectors(s,side,t,half);
     scoutingMarks(s,side,half);
     const aim=aimField(s,side,preview,scale);
-    const active=s.teams[side].repair;
-    const repairing=active?.end>s.time?new Set(active.ids):null;
+    const {repair,earlierRepairs}=s.teams[side];
+    const repairing=repair?.end>s.time?new Map():null;
+    if(repairing) {
+      for(const area of earlierRepairs || [])for(const id of area.ids)repairing.set(id,area);
+      for(const id of repair.ids)repairing.set(id,repair);
+    }
     const picked=squad?.box?Sim.groupIds(s,side,inBox(s,side,squad.box)):squad?.ids;
     // Draw shorter buildings in front of taller ones, then troops. A chosen
     // building comes forward so the player can identify the exact demolition target.
@@ -1132,13 +1256,14 @@
         glow(c,x,-30,70,"#67ffddc2");
       }
     }
+    const aircraft=troops.length>24?new Set():null;
     for(const u of units) {
       const x=map(u.x);
       const b=u.id==="base";
       if(b && (Math.abs(x-pan)>half+450 || !Sim.visible(s,side,u)))continue;
       const team=u.side^side;
       const height=heightOf(u);
-      const bob=u.y?sin(t*2.1+u.uid)*3:0;
+      const bob=u.y && !u.ramming?sin(t*2.1+u.uid)*3:0;
       const y=-elevation(u.y)+bob;
       if(b) {
         c.save();
@@ -1156,6 +1281,15 @@
         u.cooldown>0&&!d?.automatic?Math.max(0,1-((d?.reload||.8)-u.cooldown)*7):0;
       const barrelAngle=burst && turrets[u.id]?firingAngle(burst):undefined;
       const pullingBack=u.retreating && (team || (u.destination!==undefined && map(u.destination)<x));
+      if(aircraft && (d?.flyby || d?.rammer) && !u.parachute && u.uid!==selected){
+        const key=[team,u.id,pullingBack,!!u.holding,Math.round(x/5),Math.round(y/7),
+          u.ramming?Math.round((u.diveAngle||0)*8):""].join("/");
+        if(aircraft.has(key)){
+          markers(u,x,y,height,team,s,t,picked?.includes(u.uid));
+          continue;
+        }
+        aircraft.add(key);
+      }
       if(d?.flyby && !u.holding)engineTrail(x,y,pullingBack?1-team:team,u.id,t);
       if(!team && u.destination!==undefined && !u.retreating){
         const dest=map(u.destination);
@@ -1174,7 +1308,9 @@
         Art.draw(c,u.id,team,d.width+(active?4:1.6),t+u.uid*.52,false,0,true,active?color[0]:"#325268",barrelAngle);
         c.restore();
       }
-      drawAt(x,y,u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),barrelAngle,burst?.barrel);
+      if(d?.rammer && u.ramming)divingJet(u,x,y,team,t+u.uid*.52,Math.min(1,flash));
+      else drawAt(x,y,u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),barrelAngle,burst?.barrel,
+        team?undefined:u.drones);
       if(reverse)c.restore();
       if(!b)markers(u,x,y,height,team,s,t,u.uid===selected || picked?.includes(u.uid));
       if(u.burnUntil>s.time) {
@@ -1196,7 +1332,7 @@
         c.fillRect(x-15,cy+1,30*u.hp/u.maxHp,3);
       }
       if(!b && (aim || !team && (repairing || u.repairUntil>s.time))) {
-        aimMarker(s,u,x,y,height,aim,!team && repairing?.has(u.uid)?active:null,team);
+        aimMarker(s,u,x,y,height,aim,!team && repairing?.get(u.uid),team);
       }
       if(!team && u.retreating) {
         const cy=y-height-16-(u.hp<u.maxHp?6:0);
@@ -1225,10 +1361,16 @@
         }
       }
     }
+    carrierWings(s,side,t,half);
+    for(const u of units) {
+      if(u.id==="carrier" && u.side===side && u.drones!=null)
+        hangarStock(u,map(u.x),-elevation(u.y)+sin(t*2.1+u.uid)*3);
+    }
     construction(s,side,plan);
     reinforcements(s,side,t,preview);
     if(aim)aimBounds(s,side,aim);
     for(const team of s.teams) {
+      if(team.earlierStrikes)for(const pass of team.earlierStrikes)strikePass(pass,s.time-pass.start,team.side^side);
       if(team.strike)strikePass(team.strike,s.time-team.strike.start,team.side^side);
     }
     if(side) {c.translate(Sim.WIDTH,0); c.scale(-1,1);}
@@ -1261,7 +1403,12 @@
     x.restore();
   }
 
+  // Static layers lose their pixels on a graphics reset even if the
+  // viewport never changes. Rebuild them on the next rendered frame.
+  function restoreScene(){scene=null;}
   title();
-  addEventListener("resize",()=>{scene=null;});
+  document.querySelector("#title").addEventListener?.("contextrestored",title);
+  canvas.addEventListener?.("contextrestored",restoreScene);
+  addEventListener("resize",restoreScene);
   globalThis.Renderer={frame,icon,magnify,drag,center,worldAt,hitSite,pickBuildings,pickUnit,inBox};
 })();

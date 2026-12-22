@@ -96,7 +96,7 @@ function useFieldItem(p,kind,pads){
 const seekerCooldown=18;
 function activateBarrage(p){
   if(!p.hp||p.signatureCd>0||p.emitter)return;
-  const kind=signatureKinds[p.frame];p.signatureCd=barragePods[kind].cooldown;
+  const kind=signatureKinds[p.frame];p.signatureCd=barragePods[kind].cooldown;p.grazeUsed=0;
   const tier=fieldWeaponTier();
   const sizeTier=Math.min(tier,6);
   if(kind==="sweepWall"){

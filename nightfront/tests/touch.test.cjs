@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const scripts = ["tactics.js", "sim.js", "review.js", "game.js"].map(file =>
+const scripts = ["tactics.js", "sim.js", "review.js", "tutorial.js", "game.js"].map(file =>
   new vm.Script(fs.readFileSync(path.join(__dirname, "../app/src/main/assets", file), "utf8"), { filename: file }));
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
@@ -153,11 +153,229 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       assert.equal($("#info").hidden,true);
     }
   }
-  return { $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, queue: state.teams[0].queue, back: game.goBack,
+  return { $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, tutorial:game.Tutorial, queue: state.teams[0].queue, back: game.goBack,
     holdInfo,
     read, worldAt, advance: seconds => game.Sim.step(state, seconds), difficulties: game.Sim.difficulties,
     troops: state.units.slice(0, 3), wall: state.units.find(u => u.id === "wall") };
 }
+
+test("solo modifiers persist across launches and appear only on results even after disabling",()=>{
+  const storage=new Map();
+  const b=battlefield(false,{storage,fresh:true});
+  b.action("home");
+  b.action("settings");
+  assert.equal(b.$("#dialog").innerHTML.match(/aria-checked="false"/g).length,5);
+  assert.match(b.$("#dialog").innerHTML,/无限兵力.*卡死.*崩溃/);
+  b.control({mod:"gold"});
+  b.control({mod:"cooldown"});
+  b.back();
+  assert.equal(b.$("#overlay").hidden,true);
+  const c=battlefield(false,{storage,fresh:true});
+  const {$,action,control,read,back}=c;
+  c.touch($("#difficulties").children[4],[[340,140]]);
+  const {state}=read();
+  assert.equal(state.difficulty,4);
+  assert.equal($("#gold").textContent,"∞");
+  assert.equal($("#modBadge").hidden,false);
+  action("compareEconomy");
+  assert.equal($("#ownGold").textContent,"∞");
+  assert.equal($("#foeGold").textContent,500);
+  control({tab:"elite"});
+  const card=$("#cards").children.find(b=>b.dataset.id==="apocalypse");
+  for(let i=0;i<3;i++)c.touch(card,[[25,430]]);
+  assert.deepEqual(Array.from(state.teams[0].queue,q=>q.id),Array(3).fill("apocalypse"));
+  action("pause");action("settings");control({mod:"gold"});
+  assert.equal($("#gold").textContent,500);
+  assert.equal($("#modBadge").hidden,false);
+  control({mod:"cooldown"});
+  assert.equal($("#modBadge").hidden,true);
+  action("settingsDone");
+  assert.match($("#dialog").innerHTML,/战斗暂停/);
+  assert.equal(c.sim.buyCooldown(state,0,"apocalypse"),30);
+  back();
+  state.teams[1].hp=0;
+  state.winner=0;
+  read();
+  assert.match($("#dialog").innerHTML,/战斗胜利.*噩梦.*不保存复盘.*已使用修改器.*无限金币.*生产无冷却/);
+  assert.doesNotMatch($("#dialog").innerHTML,/瞬间生产|无限能量|无修改通关|data-action="review"/);
+  assert.equal(storage.has("nightfront.reports.v1"),false);
+});
+
+test("instant production clears a full queue, unlimited skills ignore energy, all four are disclosed together",()=>{
+  const storage=new Map([["nightfront.freeGold","1"],["nightfront.noCooldown","1"]]);
+  const b=battlefield(false,{storage,fresh:true});
+  const {$,action,control,read,back}=b;
+  const {state}=read(), team=state.teams[0];
+  control({tab:"elite"});
+  const tank=$("#cards").children.find(card=>card.dataset.id==="apocalypse");
+  for(let i=0;i<b.sim.MAX_QUEUE;i++)b.touch(tank,[[30,420]]);
+  assert.equal(team.queue.length,b.sim.MAX_QUEUE);
+  action("pause");action("settings");
+  control({mod:"instant"});
+  assert.equal(team.queue.length,0);
+  assert.equal($("#productionRate").textContent,"即时");
+  assert.equal(team.stats.trained,b.sim.MAX_QUEUE);
+  assert.equal($("#strike b").textContent,"0/100");
+  control({mod:"skills"});
+  assert.equal($("#strike b").textContent,"∞");
+  assert.equal($("#energyHelp").hidden,true);
+  assert.equal($("#freeSkillHelp").hidden,false);
+  back();back();
+  b.touch(tank,[[30,420]]);
+  assert.equal(team.stats.trained,b.sim.MAX_QUEUE+1);
+  action("skills");
+  control({spell:"haste"});control({spell:"haste"});
+  assert.equal(team.stats.skills.haste,2);
+  assert.equal(team.energy,0);
+  state.teams[0].hp=0;
+  state.winner=1;
+  read();
+  assert.match($("#dialog").innerHTML,/基地陷落.*无限金币.*生产无冷却.*瞬间生产.*技能无限能量、无冷却/);
+  assert.doesNotMatch($("#dialog").innerHTML,/data-action="review"|无修改通关/);
+  assert.equal(storage.has("nightfront.reports.v1"),false);
+  const next=battlefield(false,{storage,fresh:true});
+  assert.equal(next.$("#strike b").textContent,"∞");
+  assert.equal(next.$("#productionRate").textContent,"即时");
+});
+
+for(const [mod,label] of [["gold","无限金币"],["cooldown","生产无冷却"],["instant","瞬间生产"],["skills","技能无限能量、无冷却"],["army","无限兵力"]])
+test("using only "+mod+" preserves the previous debrief and does not mark the next game",()=>{
+  const storage=new Map(), b=battlefield(false,{storage,fresh:true});
+  const {$,action,control,back,read}=b;
+  const win=()=>{
+    action("attack");
+    const {state}=read();
+    state.teams[1].hp=0;state.winner=0;
+    read();
+    return $("#dialog").innerHTML;
+  };
+  assert.match(win(),/无修改通关.*data-action="review"/);
+  const saved=storage.get("nightfront.reports.v1");
+  assert.equal(JSON.parse(saved).length,1);
+  action("solo");action("pause");action("settings");
+  control({mod});control({mod});back();back();
+  b.touch($("#difficulties").children[4],[[340,140]]);
+  const marked=win();
+  assert.ok(marked.includes(label));
+  assert.equal(marked.match(/<span>/g).length,1);
+  assert.doesNotMatch(marked,/无修改通关|data-action="review"/);
+  assert.equal(storage.get("nightfront.reports.v1"),saved);
+  action("home");action("review");
+  assert.match($("#dialog").innerHTML,/1 \/ 1/);
+  back();action("solo");
+  assert.match(win(),/无修改通关.*data-action="review"/);
+  assert.equal(JSON.parse(storage.get("nightfront.reports.v1")).length,2);
+});
+
+test("unlimited army has a local warning, persists and restores the cap without removing deployed units",()=>{
+  const storage=new Map([["nightfront.freeGold","1"],["nightfront.noCooldown","1"],["nightfront.instant","1"]]);
+  const b=battlefield(false,{storage,fresh:true});
+  b.action("pause");b.action("settings");b.control({mod:"army"});
+  assert.equal(b.$("#armyCount").textContent,"3/∞");
+  const c=battlefield(false,{storage,fresh:true});
+  c.control({tab:"elite"});
+  const tank=c.$("#cards").children.find(card=>card.dataset.id==="apocalypse");
+  for(let i=0;i<120;i++)c.touch(tank,[[30,420]]);
+  assert.equal(c.$("#armyCount").textContent,"123/∞");
+  c.action("pause");c.action("settings");c.control({mod:"army"});
+  assert.equal(c.$("#armyCount").textContent,"123/120");
+  c.back();c.back();c.touch(tank,[[30,420]]);
+  assert.equal(c.$("#armyCount").textContent,"123/120");
+  assert.match(c.$("#toast").textContent,/兵力/);
+});
+
+test("saved solo preferences never reach a LAN room or its menu",()=>{
+  for(const guest of [true,"host"]){
+    const storage=new Map([["nightfront.freeGold","1"],["nightfront.noCooldown","1"],["nightfront.freeSkills","1"],["nightfront.instant","1"],["nightfront.unlimitedArmy","1"]]);
+    const b=battlefield(guest,{storage,fresh:guest==="host"});
+    b.action("pause");
+    assert.doesNotMatch(b.$("#dialog").innerHTML,/data-action="settings"/);
+    b.action("settings");b.control({mod:"gold"});
+    const {state}=b.read();
+    assert.equal(state.modifiers,undefined);
+    assert.notEqual(b.$("#gold").textContent,"∞");
+    assert.notEqual(b.$("#strike b").textContent,"∞");
+    assert.notEqual(b.$("#productionRate").textContent,"即时");
+    assert.match(b.$("#armyCount").textContent,/\/120$/);
+    assert.equal(b.$("#modBadge").hidden,true);
+    if(guest===true){
+      b.room.finish();
+      assert.match(b.$("#dialog").innerHTML,/data-action="review"/);
+      assert.doesNotMatch(b.$("#dialog").innerHTML,/已使用修改器|无修改通关/);
+      assert.equal(JSON.parse(storage.get("nightfront.reports.v1")).length,1);
+    }
+  }
+});
+
+test("formation shortcut shows the complete build list and resumes the selected lesson",()=>{
+  const b=battlefield(false,{fresh:true}),{$,action,tutorial}=b;
+  const frames=[];
+  tutorial.create=()=> (index,time,list=false)=>frames.push([index,list]);
+  action("home");action("tutorial");action("lessonNext");
+  action("lessonTactics");
+  const first=tutorial.tacticsStart;
+  assert.equal(tutorial.steps.length-first,6);
+  assert.equal($(".lessonProgress strong").textContent,"01 / 06");
+  action("lessonRoster");
+  assert.deepEqual(frames.at(-1),[first,true]);
+  action("lessonRoster");
+  assert.deepEqual(frames.at(-1),[first,false]);
+  action("lessonNext");action("lessonBasics");
+  assert.deepEqual(frames.at(-1),[1,false]);
+  action("lessonTactics");
+  assert.deepEqual(frames.at(-1),[first+1,false]);
+  action("back");
+  assert.equal($("#overlay").hidden,true);
+});
+
+test("tutorial steps loop independently, exit at any step and return to a fresh menu",()=>{
+  const b=battlefield(false,{fresh:true}), {$,action,read,tutorial}=b;
+  const frames=[];
+  tutorial.create=canvas=>{
+    assert.equal(canvas,$("#demo"));
+    return (index,time)=>frames.push({index,time});
+  };
+  action("home");
+  action("tutorial");
+  assert.equal($('[data-action="lessonPrev"]').disabled,true);
+  action("lessonNext");
+  read();
+  assert.equal(frames.at(-1).index,1);
+  assert.ok(frames.at(-1).time>0);
+  action("lessonPrev");
+  assert.equal(frames.at(-1).index,0);
+  action("lessonNext");
+  b.back();
+  const count=frames.length;
+  read();
+  assert.equal(frames.length,count);
+  assert.equal($("#overlay").hidden,true);
+  assert.equal($("#home").hidden,false);
+  action("tutorial");
+  action("back");
+  assert.equal($("#overlay").hidden,true);
+  action("tutorial");
+  for (const [index,step] of tutorial.steps.entries()) {
+    assert.equal($("#match").hidden,true);
+    assert.equal(frames.at(-1).index,index);
+    assert.equal($(".lessonText h3").textContent,step.title);
+    assert.equal($(".lessonText p").textContent,step.action);
+    assert.equal($('[data-action="lessonNext"]').textContent,index===tutorial.steps.length-1?"完成教程":"下一步");
+    action("lessonNext");
+  }
+  assert.equal($("#overlay").hidden,true);
+  action("solo");
+  assert.equal(read().state.time,0);
+});
+
+test("each open sector is directly accessible from the battlefield menu",()=>{
+  const b=battlefield(false,{fresh:true});
+  for (const i of b.sim.OPEN_SECTORS) {
+    b.action("navigate");
+    b.control({sector:i===7?"middle":"gap"+i});
+    assert.equal(b.worldAt(500),(i+.5)*b.sim.SCREEN);
+  }
+});
 
 function joinFullMatch(game, action) {
   const sim = game.Sim, host = sim.create({ ai: false, seed: 45 });
@@ -397,9 +615,10 @@ test("the home manual and two-sided comparison open before any battle is played"
   b.action("home");
   b.action("guide");
   assert.match(dialog.innerHTML,/战区/);
-  assert.match(dialog.innerHTML,/全军出击.*自爆队跟随.*不会自动冲锋/);
+  assert.match(dialog.innerHTML,/主力出击.*自爆队跟随.*不会自动冲锋/);
   assert.match(dialog.innerHTML,/坦克后方.*「掩护」.*自爆冲锋/);
   assert.match(dialog.innerHTML,/待命数按编队计/);
+  assert.match(dialog.innerHTML,/神风战机.*机炮可扫射空地目标，包括掠袭机.*50%.*战斗机和轰炸机不受爆炸影响/);
   b.control({manual:"fronts"});
   assert.match(dialog.innerHTML,/主战、重坦或天启向固定塔开炮.*280.*40%/);
   assert.match(dialog.innerHTML,/磁轨炮.*100%、65%、35%.*消耗 2 格/);
@@ -456,6 +675,8 @@ test("weapon comparisons and held cards agree on bursts, salvos, passes and seco
     breaker:["穿透 3 格","100% / 65% / 35%","天启各耗 2 格"],
     bomber:["64 × 6 枚 / 架次","投弹间隔 0.1秒","离场整备 5秒"],
     fighter:["连射间隔 0.12秒","离场整备 4.2秒"],
+    kamikaze:["空地","连射间隔 0.12秒","撞击 220 / 被击落 110","机炮对空 52 / 爆炸 95"],
+    carrier:["载机 4 × 28 耐久 · 兵力 3","返舰回满耐久"],
     bunker:["连射间隔 0.1秒"],tower:["连射间隔 0.1秒"],
     flakTower:["连射间隔 0.1秒","掠袭 175"],flak:["地 247 / 空 348","掠袭 220"],
     laser:["连续锁定最高 3 倍"],tesla:["连锁至多 3 个","每跳 75%"],
@@ -469,9 +690,13 @@ test("weapon comparisons and held cards agree on bursts, salvos, passes and seco
       assert.doesNotMatch(html,/undefined|NaN/);
       if(id==="bomber") assert.doesNotMatch(html,/12\.5|末发后装填/);
       if(id==="apocalypse") assert.doesNotMatch(html,/末发后装填/);
+      if(id==="kamikaze") assert.doesNotMatch(html,/自爆一次|贴塔|离场整备|坦克可掩护/);
       if(id==="bastion") assert.doesNotMatch(html,/每管独立装填/);
       if(id==="battery"||id==="volley") assert.doesNotMatch(html,/末发后装填/);
     }
+  }
+  for (const id of ["kamikaze","fighter","bomber"]) {
+    assert.ok(field.holdInfo(id).includes("移速 "+field.sim.catalog[id].speed));
   }
   const fortress=field.holdInfo("fortress");
   assert.match(fortress,/主炮 · 仅对地.*单发伤害 113.*射击间隔 2\.4秒/);

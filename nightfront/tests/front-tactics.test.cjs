@@ -118,7 +118,8 @@ test("breaches immediately relocate the supply drop to each successive empty gap
     const s = Sim.create({ ai:false, seed:45 });
     step(s,13);
     assert.equal(s.supply.x,WIDTH/2);
-    for (const [i,gap] of [3.5,1.5,.4].entries()) {
+    for (const [i,front] of Sim.LINES.entries()) {
+      const gap=i===Sim.LINES.length-1 ? .4 : Math.floor(front/SCREEN)-.5;
       const line = s.units.filter(u=>u.side===side && u.line===i+1);
       assert.ok(line.length);
       for (const u of line) u.hp=0;
@@ -243,7 +244,8 @@ test("the final line can stop a mass demolition rush without human orders or rei
     s.teams[0].scoutReach=Sim.GAPS.map(g=>g.required);
     const guns=s.units.length;
     assert.ok(guns>=3);
-    for(let i=0;i<72;i++)place(s,0,id,WIDTH-1400-i*36,{guard:false,cooldown:0});
+    const start=WIDTH-Sim.LINES[2]-700;
+    for(let i=0;i<72;i++)place(s,0,id,start-i*36,{guard:false,cooldown:0});
     step(s,24);
     assert.equal(s.teams[1].line,3);
     assert.equal(s.teams[1].hp,s.teams[1].maxHp);

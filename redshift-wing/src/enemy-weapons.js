@@ -114,7 +114,7 @@ function advanceCombo(e,dt){
     const travel=Math.min(c.remaining,(c.age-Math.max(previous,c.delay))*speed);
     c.remaining-=travel;
     e.x+=Math.cos(c.angle)*travel;e.y+=Math.sin(c.angle)*travel;
-    if(c.remaining<=0||players.some(p=>p.hp&&near(e,p,e.r+7))){
+    if(c.remaining<=0||players.some(p=>p.hp&&near(e,p,e.r+hitRadius(p)))){
       const radius=e.heavy?84:60;
       rings.push({x:e.x,y:e.y,radius,color:"#ff784a",life:.55});
       spark(e.x,e.y,"#ff9862",20);Sound.effect("burst");
@@ -354,12 +354,47 @@ function advanceBeam(e, dt) {
   for(const p of players){
     const hit=b.rays.some(ray=>{
       const dx=p.x-ray.x,dy=p.y-ray.y;
-      return dx*ray.dx+dy*ray.dy>=0&&Math.abs(dx*ray.dy-dy*ray.dx)<=14;
+      return dx*ray.dx+dy*ray.dy>=0&&Math.abs(dx*ray.dy-dy*ray.dx)<=6.5+hitRadius(p);
     });
     if(hit)incomingHit(p,e.boss,damage*wingPower(e));
   }
 }
 
+const grazeWindow=3;
+function awardGraze(p){
+  const chain=p.grazeChain??={count:0,points:0,saved:0};
+  chain.left=grazeWindow;
+  chain.count++;
+  p.bestGraze=Math.max(p.bestGraze,chain.count);
+  // Tenths keep every score integral, including at fractional multipliers.
+  chain.tenths=Math.min(50,10+chain.count-1);
+  const points=chain.tenths*(level+1);
+  const cap=barragePods[signatureKinds[p.frame]].cooldown*.3;
+  const saved=Math.min(.1,p.signatureCd,Math.max(0,cap-p.grazeUsed));
+  p.signatureCd-=saved;p.grazeUsed+=saved;p.grazeSaved+=saved;
+  p.grazes++;p.grazeScore+=points;score+=points;
+  chain.points+=points;chain.saved+=saved;
+}
+// Sweep relative motion so a bullet crossing the core between frames cannot earn a graze.
+function checkPass(b,p,startX,startY,radius){
+  const x=startX-(p.prevX??p.x),y=startY-(p.prevY??p.y);
+  const endX=b.x-p.x,endY=b.y-p.y;
+  const dx=endX-x,dy=endY-y;
+  const t=clamp(-(x*dx+y*dy)/(dx*dx+dy*dy||1),0,1);
+  const distanceSq=(x+t*dx)**2+(y+t*dy)**2;
+  if(distanceSq<(radius+hitRadius(p))**2)return true;
+  const seat=1<<p.i;
+  if(b.grazed&seat)return false;
+  const outer=radius+frames[p.frame].grazeRadius;
+  if(distanceSq>=outer*outer)return false;
+  // Wait until the round leaves the wing. Protected passes cannot be cashed in later.
+  if(p.guard>0||p.invincible>0)b.grazed|=seat;
+  else if(endX*endX+endY*endY>=outer*outer){
+    b.grazed|=seat;
+    awardGraze(p);
+  }
+  return false;
+}
 function advanceHostile(b, dt) {
   if(b.kind==="hostileMine"){
     b.age+=dt;
@@ -382,9 +417,11 @@ function advanceHostile(b, dt) {
     b.vx = 210*Math.cos(b.heading);
     b.vy = 210*Math.sin(b.heading);
   }
+  const startX=b.x,startY=b.y;
   b.x += b.vx*dt;
   b.y += b.vy*dt;
-  const p = players.find(p=>p.hp && near(p,b,(b.kind==="bossOrb"?7:12)-(p.frame===0?2:0)));
+  const projectileRadius=b.kind==="bossOrb"?2:7;
+  const p=players.find(p=>p.hp&&checkPass(b,p,startX,startY,projectileRadius));
   if(p){
     if(b.echo)hitEcho(p);
     else incomingHit(p,b.boss,b.power);

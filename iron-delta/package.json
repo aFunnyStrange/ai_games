@@ -1,15 +1,16 @@
 {
   "name": "iron-delta",
   "version": "1.0.0",
-  "description": "",
+  "description": "钢铁三角洲 · 局域网坦克对战",
+  "private": true,
   "main": "server.js",
   "scripts": {
     "test": "node --test",
     "start": "node server.js"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "aFunnyStrange",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "dependencies": {
     "qrcode": "^1.5.4",

@@ -1160,3 +1160,155 @@ test("wing shield rolls are independent and survive transfusion without rerollin
     assert.equal(bossShieldLabel(a),"");assert(bossShieldLabel(b).includes("开盾"));
   `);
 });
+
+test("keyboard pilots focus independently while moving and firing skills",()=>{
+  game(0,0)(`
+    for(const [left,right] of [["ShiftLeft","ShiftRight"],["KeyG","Period"]]){
+      keys.clear();keys.add("KeyD");keys.add("ArrowRight");keys.add(left);
+      const a=other.x,b=p.x;
+      movePlayer(other,.1,[]);movePlayer(p,.1,[]);
+      assert.equal(other.x-a,12);assert.equal(p.x-b,40);
+      assert(other.focused&&!p.focused);
+      keys.add(right);keys.add("Comma");keys.add("KeyH");
+      movePlayer(other,.1,[]);movePlayer(p,.1,[]);
+      assert(p.focused&&other.focused);assert.equal(p.x-b,56);
+      assert(p.signatureCd>0&&other.signatureCd>0);
+      keys.delete(left);movePlayer(other,.1,[]);movePlayer(p,.1,[]);
+      assert(!other.focused&&p.focused);assert.equal(other.x-a,54);
+      keys.delete(right);movePlayer(p,.1,[]);assert(!p.focused);
+      assert.equal(p.x-b,112);
+    }
+  `);
+});
+
+test("solo focus aliases, controller LB and controller seat isolation",()=>{
+  game(1,0)(`
+    keyboardCount=1;
+    for(const key of ["ShiftLeft","ShiftRight","KeyG","Period"]){
+      keys.add(key);assert(controls(other,[])[3]);keys.clear();
+    }
+    const pad={axes:[1,1],buttons:Array.from({length:16},()=>({pressed:false}))};
+    pad.buttons[4].pressed=true;
+    assert(controls(other,[pad])[3]);
+    padSlots.push(0);
+    assert(!controls(other,[pad])[3]);
+    const x=p.x,y=p.y;equipMagazine(p,"overdrive");movePlayer(p,.1,[pad]);
+    assert(p.focused);
+    assert(Math.abs(Math.hypot(p.x-x,p.y-y)-12*guns[1].boost.thrust)<1e-6);
+    movePlayer(p,.1,[]);assert(!p.focused);
+  `);
+});
+
+for(const frame of [0,1,2])test("focus shows a fixed collision radius for orbs and laser edges: "+frame,()=>{
+  game(frame,0)(`
+    for(const focus of [true,false]){
+      keys.clear();if(focus)keys.add("ShiftRight");
+      movePlayer(p,.01,[]);assert.equal(p.focused,focus);
+      const r=modelIndex===0?3:5;assert.equal(hitRadius(p),r);
+      p.hp=100;p.armor=p.guard=0;
+      const orb={kind:"bossOrb",x:p.x+r+2.1,y:p.y,vx:0,vy:0};
+      assert(advanceHostile(orb,0));orb.x-=.2;assert(!advanceHostile(orb,0));
+      const e=target(p.x,100);e.pattern=["laser"];enemyVolley(e,p);
+      const start=p.x;p.guard=0;p.x+=r+6.6;
+      advanceBeam(e,1.51);assert.equal(p.hp,99);
+      p.x-=.2;advanceBeam(e,.01);assert.equal(p.hp,98);p.x=start;
+    }
+  `);
+});
+
+for(const frame of [0,1,2])test("graze on exit only, once per bullet and pilot: "+frame,()=>{
+  game(frame,0)(`
+    p.guard=other.guard=0;other.x=p.x+100;
+    p.signatureCd=4;other.signatureCd=5;p.seekerCd=17;
+    const orb={kind:"bossOrb",x:p.x-40,y:p.y+13,vx:100,vy:0};
+    assert(advanceHostile(orb,.4));assert.equal(score,0);
+    assert(advanceHostile(orb,.4));assert.equal(p.grazes,1);assert.equal(score,10);
+    assert.equal(p.signatureCd,3.9);assert.equal(p.seekerCd,17);assert.equal(other.signatureCd,5);
+    other.focused=true;
+    assert(advanceHostile(orb,1));assert.equal(other.grazes,1);assert.equal(score,20);
+    orb.vx=-100;assert(advanceHostile(orb,1.8));assert.equal(score,20);
+    assert.equal(other.signatureCd,4.9);assert.equal(p.hp,p.maxHp);
+  `);
+});
+
+test("approaching, colliding, protected and distant bullets do not grant grazes",()=>{
+  game(1,0)(`
+    p.guard=0;
+    function round(offset=0){return {kind:"bossOrb",x:p.x-40,y:p.y+offset,vx:200,vy:0};}
+    const direct=round();
+    advanceHostile(direct,.12);assert.equal(p.grazes,0);
+    assert(!advanceHostile(direct,.08));assert(p.hp<p.maxHp);
+    advanceHostile(round(15),.4);
+    p.guard=0;p.invincible=2;advanceHostile(round(15),.4);
+    p.invincible=0;advanceHostile(round(28),.4);
+    p.shield=true;assert(!advanceHostile(round(),.4));assert(!p.shield);
+    assert.equal(p.grazes,0);assert.equal(score,0);
+    p.guard=0;const mine={kind:"hostileMine",x:p.x+15,y:p.y,radius:10,age:1.49};
+    assert(!advanceHostile(mine,.02));assert.equal(score,0);
+  `);
+});
+
+test("graze score updates records and results, per-cast cooldown savings are capped",()=>{
+  game(2,0)(`
+    mission="endless";prepareLevel(29);p.guard=0;p.fire=10;
+    function pass(){return {kind:"bossOrb",x:p.x+15,y:p.y+23,vx:0,vy:200};}
+    hazards=[pass()];update(.05,[]);
+    assert.equal(p.grazes,1);assert.equal(score,300);assert.equal(best.endless,300);
+    assert.equal(p.signatureCd,0);assert.equal(p.grazeSaved,0);
+    activateBarrage(p);
+    for(let i=0;i<60;i++)advanceHostile(pass(),.05);
+    assert(Math.abs(p.signatureCd-6.3)<1e-7);assert.equal(p.grazes,61);
+    assert.equal(p.seekerCd,18);
+    p.signatureCd=0;activateBarrage(p);assert.equal(p.grazeUsed,0);
+    advanceHostile(pass(),.05);assert.equal(p.signatureCd,8.9);
+    finish(false);assert($("resultInfo").textContent.includes("擦弹 62 次"));
+    start();assert.equal(players[1].grazes,0);assert.equal(score,0);
+  `);
+});
+
+test("a moving pilot crossing a missile uses relative motion for both damage and graze",()=>{
+  game(0,0)(`
+    p.guard=0;p.x=400;p.prevX=340;p.prevY=p.y;
+    const missile=y=>({kind:"missile",x:370,y,heading:0,initial:0,tracking:false,target:p});
+    assert(advanceHostile(missile(p.y+16),.01));assert.equal(p.grazes,1);
+    assert(!advanceHostile(missile(p.y),.01));assert(p.hp<p.maxHp);assert.equal(p.grazes,1);
+  `);
+});
+
+test("graze chain refreshes through exactly three seconds and expires on combat time",()=>{
+  game(0,0)(`
+    mission="endless";prepareLevel(5);p.guard=0;
+    awardGraze(p);assert.equal(score,60);
+    for(let i=0;i<180;i++)movePlayer(p,1/60,[]);
+    awardGraze(p);assert.equal(score,126);
+    movePlayer(p,2.9,[]);awardGraze(p);
+    assert.equal(p.grazeChain.count,3);assert.equal(p.grazeChain.points,198);
+    movePlayer(p,3.01,[]);assert.equal(p.grazeChain,null);
+    awardGraze(p);assert.equal(score,258);assert.equal(p.grazeChain.count,1);
+    finish(false);assert($("resultInfo").textContent.includes("最高连擦 3"));
+    start();assert.equal(players[1].bestGraze,0);assert(!players[1].grazeChain);
+  `);
+});
+
+test("hits and shield blocks break only the affected pilot's chain",()=>{
+  game(1,0)(`
+    p.guard=other.guard=0;
+    awardGraze(p);awardGraze(other);awardGraze(p);
+    assert.equal(score,31);hit(p,1);assert(!p.grazeChain);assert.equal(p.bestGraze,2);
+    awardGraze(other);assert.equal(other.grazeChain.count,2);assert.equal(score,42);
+    other.shield=true;hit(other,1);assert(!other.grazeChain);
+    p.guard=0;awardGraze(p);assert.equal(p.grazeChain.tenths,10);
+    hitEcho(p);assert(!p.grazeChain);assert.equal(score,52);
+  `);
+});
+
+test("graze multiplier caps at five and never multiplies cooldown savings",()=>{
+  game(0,0)(`
+    p.signatureCd=16;p.seekerCd=18;
+    for(let i=0;i<42;i++)awardGraze(p);
+    assert.equal(p.grazeChain.tenths,50);
+    assert.equal(score,1280);assert.equal(p.grazeScore,score);
+    assert(Math.abs(p.signatureCd-11.8)<1e-6);assert.equal(p.seekerCd,18);
+    assert.equal(p.bestGraze,42);
+  `);
+});

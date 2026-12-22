@@ -126,7 +126,11 @@ function rank(d) {
 function place(sim,s,side,template,scenario) {
   const squad = new Map(), lanes = [[],[]];
   for (const source of template) {
-    const u = {...source,uid:s.nextUid++,side};
+    // Independent barrel timers and any future per-unit state must start
+    // fresh in every matchup, regardless of the worker's previous battle.
+    const u = structuredClone(source);
+    u.uid=s.nextUid++;
+    u.side=side;
     if (u.squadId) {
       if (!squad.has(u.squadId)) squad.set(u.squadId,u.uid);
       u.squadId = squad.get(u.squadId);
@@ -363,5 +367,6 @@ async function main() {
   else print(result);
 }
 
-if (!isMainThread) parentPort.postMessage(run(workerData));
+module.exports={proposals,produce,place,empty,saving,windowSeconds,budget,seed};
+if (require.main===module && !isMainThread) parentPort.postMessage(run(workerData));
 else if (require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});

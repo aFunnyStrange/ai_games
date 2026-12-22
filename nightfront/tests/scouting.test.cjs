@@ -34,8 +34,8 @@ for(const side of [0,1])for(const i of [0,1]){
   const label=" side "+side+" gap "+i;
   test("any point in the open sector counts, only eligible troops contribute"+label,()=>{
     const {s,team,gap,add,point}=exercise(side,i);
-    assert.equal(gap.left,(9+i*2)*1040);
-    assert.equal(gap.mark-gap.left,624);
+    assert.equal(gap.left,sim.WIDTH-Math.floor(sim.LINES[i]/sim.SCREEN)*sim.SCREEN);
+    assert.equal(gap.mark-gap.left,.6*sim.SCREEN);
     assert.equal(gap.required,60);
     assert.equal(gap.seconds,i?30:45);
     const a=add("rifle",gap.left-1);
@@ -196,7 +196,8 @@ test("clearing the first route neither pre-fills the second nor opens scouting b
 
 test("home sectors, neutral ground and fast passes remain unaffected",()=>{
   const {s,team,gap,add,point}=exercise(1,0);
-  const units=[add("tank",1.65*1040),add("tank",3.65*1040),add("tank",6.4*1040),add("fighter",gap.mark)];
+  const units=sim.GAPS.map(g=>add("tank",sim.WIDTH-g.left-.35*sim.SCREEN));
+  units.push(add("tank",sim.WIDTH/2-.1*sim.SCREEN),add("fighter",gap.mark));
   const start=units.map(u=>point(u.x));
   for(const u of units)delete u.guard;
   sim.step(s,.2);

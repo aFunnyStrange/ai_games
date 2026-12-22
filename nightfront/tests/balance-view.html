@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜幕战线 · 平衡试验场</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07111f;color:#ecf4fc;font:15px/1.58 system-ui,"Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1170px;margin:auto;padding:32px clamp(14px,4vw,52px) 64px}b,em{color:#ffcd74;font-style:normal}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:22px}
+header span,small{font:600 12px/1.6 system-ui;letter-spacing:.15em;color:#88a6c4}h1{font-size:clamp(26px,4vw,38px);margin:6px 0;line-height:1.2}header b{font-size:clamp(24px,4vw,38px);display:block}
+nav{display:flex;overflow:auto;gap:20px;border-bottom:1px solid #314258}button,select{font:inherit;color:inherit;cursor:pointer}
+button{padding:9px 1px;flex:none;background:none;border:0;border-bottom:3px solid transparent;color:#aac3da}button[aria-pressed=true]{color:#ffd589;border-color:#ffc259}button:hover{color:white}
+section{margin-top:24px}h2{font-size:21px;margin:0}p{color:#adc2d5;max-width:78ch;margin:6px 0 14px}select{border:1px solid #45627f;background:#0d2137;padding:8px;border-radius:4px;max-width:100%}
+caption{text-align:left;padding-bottom:12px;color:#96b1cc}.sheet{overflow:auto;border:1px solid #253d55;margin:15px 0 24px;border-radius:7px}
+table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;font-size:14px}td,th{padding:9px 14px;text-align:right;border-bottom:1px solid #1b3146}th{color:#94aeca;background:#122640;font-size:13px}
+td{background:#0c192a}td:first-child,th:first-child{text-align:left;position:sticky;left:0;z-index:1}tr:hover td{background-color:#162b42}
+.pos{color:#70e6c3}.neg{color:#ff9282}.dim{color:#9aaec1}td.meter{min-width:142px;background-image:linear-gradient(to right,#3dd5b02b var(--pc),transparent var(--pc))}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}.tag{display:inline-block;margin:3px 4px 3px 0;color:#bddeeb;padding:4px 9px;background:#142940;border-radius:3px;font-size:13px}
+aside{border-left:3px solid #52d3b1;padding:11px 15px;background:#122837;color:#dbf6f1;margin:18px 0}
+footer{border-top:1px solid #203748;margin-top:24px;padding-top:16px;color:#7894ae;font-size:13px}
+@media(max-width:650px){main{padding-top:18px}body{font-size:14px}td,th{padding:8px}header{gap:10px}header span{font-size:10px}header>div:last-child{min-width:85px;text-align:right}}
+</style>
+<main><header><div><span>NIGHTFRONT　/　1.4.0</span><h1>夜幕战线 · 平衡试验场</h1></div><div><b id="count"></b><span>去重后场次</span></div></header>
+<nav></nav><section></section><footer>离线报告　·　按最新一轮模拟计数，同一组常规野战只计一次。对阵数据由游戏战斗逻辑结算，固定场景的结果不能推算真人胜率。宽表可横向滑动。</footer></main>
+<script>
+const D=/*DATA*/null;
+const $=s=>document.querySelector(s), put=html=>$("section").innerHTML=html;
+const total=Object.values(D.stats).reduce((a,b)=>a+b,0),n=id=>D.names[id]||id;
+$("#count").textContent=total.toLocaleString("en-US");
+const table=(cols,rows)=>'<div class="sheet"><table><thead><tr>'+cols.split(" ").map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(t=>typeof t==="string"&&t.startsWith("<td")?t:"<td>"+t+"</td>").join("")+"</tr>").join("")+'</tbody></table></div>';
+const sign=x=>'<span class="'+(x<0?'neg':'pos')+'">'+(Math.round(x)>0?'+':'')+Math.round(x)+'</span>';
+const meter=x=>'<td class="meter" style="--pc:'+Math.min(100,Math.max(0,x*100))+'%">'+(x*100).toFixed(1)+'%</td>';
+const rec=u=>[u.wins,u.losses,u.draws,u.unresolved].join(" / ");
+const picker=(arr,id,fn)=>{
+ $("#options").innerHTML=arr.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join("");
+ $("#options").value=id;$("#options").onchange=e=>fn(e.target.value);fn(id);
+};
+const heading=(title,body,select)=>'<h2>'+title+'</h2><p>'+body+'</p>'+(select?'<div class="tools"><label for="options">'+select+'</label><select id="options"></select></div><div id="results"></div>':'');
+function combinations(){
+ put(heading("自爆军团能否持续推进？","20 套编组两两交战，共 "+D.stats.field+" 场。每方有 1,450 金和 32 秒生产时间，受队列与卡片冷却限制。按阵距 240 和 600、紧凑与展开、左右换边各测一次。","查看编组"));
+ picker([["all","全部编组"],...D.summary.map(u=>[u.id,u.name])],"all",id=>{
+ const all=id==="all", plan=D.plans.find(p=>p.id===id), arr=all?D.summary.map(u=>[u.name,u]):D.pairs.filter(pair=>pair.some(u=>u.id===id)).map(pair=>[pair.find(u=>u.id!==id).name,pair.find(u=>u.id===id)]);
+ arr.sort((a,b)=>all?b[1].wins-a[1].wins:a[1].netTrade-b[1].netTrade);
+ $("#results").innerHTML=(all?'<aside>切换编组可查出厂顺序和各个对手。全表按胜场排序，单队视图按净换兵从低到高排列。</aside>':plan.deployed.map(u=>'<span class="tag">'+n(u)+'</span>').join(""))+
+ table((all?"编组":"对手")+" 己方出厂成本 胜/负/同归/未决 净换兵 实伤 爆炸伤害 接触/被毁 剩余价值",arr.map(([label,u])=>[label,u.fielded,rec(u),sign(u.netTrade),Math.round(u.damage),Math.round(u.blast),u.contacts+" / "+u.intercepts,Math.round(u.remaining)]))+
+ '<p>24 秒后双方仍有火力记未决，双方火力同时耗尽记同归。净换兵按敌方损失减己方损失计算，幸存者按剩余耐久折价，自爆计全损。接触和被毁按每名自爆兵、每辆自爆车、每架神风战机分开计。除胜负场次外均为每场均值。</p>';
+ });
+}
+function guards(){
+ put(heading("防御建筑与破线","按 600 金预算取最接近的整单数量，距离 400、700，各交换一次左右。列表只列能还击的建筑，按防守侧剩余耐久比例排序。","来袭兵种")+'<h2>三道固定防线 · 单波冲击</h2><p>清除驻军，保留整道预设防御塔。每线各 8 场，按造成的实际耐久损失占该线总耐久的比例比较。</p>'+
+ table("编组 一线损失 二线损失 三线损失 完整破线数",D.forts.filter(r=>r.line===1).map(r=>{const a=D.forts.filter(p=>p.id===r.id).sort((a,b)=>a.line-b.line);return [r.name,...a.map(p=>meter(p.damage/p.fortHP)),a.reduce((s,p)=>s+p.breaches,0)+" / 24"]})));
+ picker([...new Set(D.towers.map(r=>r.enemy))].map(id=>[id,n(id)]),"sapper",id=>{
+ $("#results").innerHTML=table("防守建筑 塔阵成本 来袭成本 防守剩余耐久 守方输出 守方受损",D.towers.filter(r=>r.enemy===id&&r.canHit).sort((a,b)=>b.remaining-a.remaining).map(r=>[n(r.tower),r.price,r.enemyPrice,meter(r.remaining),Math.round(r.damage),Math.round(r.received)]));
+ });
+}
+function flights(){
+ put(heading("高速冲锋与防空站位","每组 6 局。来袭距离 620、1,030 和 1,510，左右互换。首塔在天启前 220 或后 110，塔距 110。神风战机耐久 155，面板移速 345。","选取情景"));
+ picker([["3前","三机 · 防空在前"],["3后","三机 · 防空在后"],["1前","单机 · 防空在前"],["1后","单机 · 防空在后"]],"3前",id=>{
+ $("#results").innerHTML=table("拦截编组 击落/起飞 击落比例 机炮实伤 爆炸实伤 天启损失",D.air.filter(r=>r.size+""+r.formation.slice(-1)===id).sort((a,b)=>b.lost-a.lost||a.objective-b.objective).map(r=>[r.defense,r.lost+" / "+r.launched,meter(r.lost/r.launched),r.gun,r.blast,r.objective]))+'<p>撞上前排防空塔时，后方天启可能毫发无损。被击落后仍会原地爆炸，所以拦截数与保护效果要一起看。伤害为每局平均值。</p>';
+ });
+}
+function one(){
+ put(heading("兵种对阵","40 种机动单位两两对战，共 "+D.stats.duel+" 场。每对按整班取共同预算的 94%～100%，起始距离 180 和 480，左右互换。开战时已经部署，医疗兵搭配机枪兵，维修飞艇搭配直升机。","己方单位"));
+ picker(D.subs.map(u=>[u.id,n(u.id)]),"sapper",id=>{
+ const rows=D.duel.filter(p=>p.a===id||p.b===id).map(p=>{
+ const a=p.a===id?"A":"B",b=a==="A"?"B":"A";
+ return {foe:n(p[b.toLowerCase()]),their:p["remaining"+b]/p["price"+b],own:p["remaining"+a]/p["price"+a],cost:p["price"+a],enemy:p["price"+b],
+ rec:[p["wins"+a],p["wins"+b],p.draws,p.unresolved].join(" / "),damage:p["damage"+a]};
+ });
+ $("#results").innerHTML=table("对手 己方/对手成本 己方实伤 己方剩余 对手剩余 胜/负/同归/未决",rows.sort((a,b)=>(a.own-a.their)-(b.own-b.their)).map(r=>[r.foe,r.cost+" / "+r.enemy,Math.round(r.damage),meter(r.own),meter(r.their),r.rec]))+'<p>按己方相对剩余价值由低到高排序。剩余按单位价格和耐久折算。25 秒仍有双方火力记未决。自爆单位命中后自身消耗，读表时同时看对手剩余。</p>';
+ });
+}
+function seats(){
+ put(heading("混编里换一张卡","两套固定班底分别更换空余位置，对上 5 套常见编组，每种单位 80 场。按净剩余价值的变化排序。标准替补按顺序尝试购买主战坦克、火箭兵、机枪兵、突击兵。")+
+ table("替补 平均出厂成本 比标准替补多赢 比标准净剩余 比留空净剩余 新增同类实伤",D.subs.slice().sort((a,b)=>b.deltaMargin-a.deltaMargin).map(r=>[n(r.id),Math.round(r.slotFielded),sign(r.deltaWins),sign(r.deltaMargin),sign(r.addedMargin),Math.round(r.addedTypeDamage)]))+
+ "<p>净剩余为己方战后价值减敌方战后价值。替补要按整单购买，冷却或剩余预算会影响出厂数量。不同阵容中的收益可能相反。</p>");
+}
+const planNames={ground:"纯地面自爆",swarm:"地空自爆",escort:"坦克跟进自爆",balanced:"均衡混编",steel:"重装空地",airarmor:"坦克飞机速推",assault:"集结进攻",casual:"休闲操作",combined:"多兵种协同",expansion:"占地扩产",fallback:"冷却补位",random:"随机生产"};
+const outcomes={win:"玩家胜",loss:"电脑胜",draw:"同归",timeout:"未决"};
+const fmt=s=>Math.floor(s/60)+"分"+String(s%60).padStart(2,"0")+"秒";
+const result=x=>'<span class="'+(x==="win"?"pos":x==="loss"?"neg":"dim")+'">'+outcomes[x]+'</span>';
+function ai(){
+ const levels=D.levels.map((name,i)=>{
+ const a=D.games.filter(g=>g.level===i),end=a.filter(g=>g.result!=="timeout"),won=a.filter(g=>g.result==="win").length;
+ return [name,a.length,won,a.filter(g=>g.result==="loss").length,a.length-end.length,fmt(Math.round(end.reduce((s,g)=>s+g.duration,0)/Math.max(end.length,1))),a.filter(g=>g.first?.[1]===1).length];
+ });
+ put(heading("整局人机 · 调整前后","同一开局下，5 档各跑 7 种常规打法和 5 种专项打法。每局最多 30 分钟，均时剔除未决。表中「玩家」为自动下单的脚本。")+
+ table("难度 整局 玩家胜 电脑胜 未决 平均用时 玩家先破线",levels)+
+ '<aside>额外换两个开局复测，独立于上表。噩梦对 7 种常规打法，玩家脚本 '+D.extra.filter(r=>r.result==="win").length+' 胜 / '+D.extra.filter(r=>r.result==="loss").length+' 负 / '+D.extra.filter(r=>r.result==="timeout").length+' 未决。均衡混编和重装空地各测两局，玩家对困难 '+D.check.filter(r=>r.level===2 && r.result==="win").length+' 胜，对精英 '+D.check.filter(r=>r.level===3 && r.result==="win").length+' 胜。</aside>'+
+ heading("逐局复测","调整涉及防空塔连续损失后的补防方式，以及噩梦对成群自爆车、神风战机的识别。价格、生产速度和初始资源一致。","难度"));
+ picker(D.levels.map((n,i)=>[i,n]),4,i=>{
+ const rows=D.games.filter(g=>g.level==i);
+ $("#results").innerHTML=table("玩家脚本 调整前 调整后 原时长 现时长 先破线方 电脑防空塔订单",rows.map(g=>[planNames[g.id],result(g.before),result(g.result),fmt(g.previousTime),fmt(g.duration),g.first?(g.first[1]===1?"玩家":"电脑"):"—",g.spared==null?"—":g.previousOrders+" → "+g.orders]))+
+ "<p>专项脚本共用经济开局，每秒最多下达一条命令。防空塔订单仅在这 5 种打法中逐单记录。常规脚本和专项脚本使用各自的下单逻辑。</p>"+
+ (i>=2?'<h2>追加开局</h2>'+table("开局编号 脚本 结果 用时",D.extra.concat(D.check).filter(r=>r.level==i).map(g=>[g.seed,planNames[g.id],result(g.result),fmt(g.duration)])):"");
+ });
+}
+const pages=[["混编交锋",combinations],["兵种对阵",one],["防线克制",guards],["神风拦截",flights],["替补价值",seats],["人机难度",ai]];
+for(const [title,show] of pages){
+ const tab=document.createElement("button");tab.textContent=title;
+ tab.onclick=()=>{for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",b===tab);show()};
+ $("nav").append(tab);
+}
+$("nav button").click();
+</script></html>

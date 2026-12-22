@@ -11,13 +11,14 @@ const match = () => Sim.create({ai:false,seed:182});
 
 test("three mirrored mixed batteries protect both headquarters in order", () => {
   const s = match();
-  assert.equal(WIDTH,13*SCREEN);
+  assert.equal(WIDTH,15*SCREEN);
+  assert.deepEqual(LINES.map(x=>Math.floor(x/SCREEN)),[5,3,1]);
   assert.equal(Sim.MAX_ARMY,120);
   for (const side of [0,1]) {
     const own = s.units.filter(u => u.side===side);
     assert.equal(s.teams[side].hp,7600);
     assert.equal(Sim.front(s,side),at(side,LINES[0]));
-    assert.ok(own.filter(u=>!u.line).every(u=>at(side,u.x)>SCREEN*4));
+    assert.ok(own.filter(u=>!u.line).every(u=>at(side,u.x)>Math.floor(LINES[0]/SCREEN)*SCREEN));
     assert.ok(s.teams[side].sightBands.every(b=>Number.isFinite(b.left+b.right)));
     for (let i=0;i<3;i++) {
       const row = own.filter(u=>u.line===i+1);
@@ -46,11 +47,42 @@ test("three mirrored mixed batteries protect both headquarters in order", () => 
     assert.equal(hq.hp,hq.maxHp);
     if(next)assert.equal(next.hp,next.maxHp);
     assert.ok(s.supply);
-    assert.equal(s.supply.x,at(1,SCREEN*[3.5,1.5,.4][line-1]));
+    const gap=Sim.GAPS[line-1];
+    assert.equal(s.supply.x,gap ? (gap.left+gap.right)/2 : at(1,SCREEN*.4));
   }
   shot(hq);
   step(s,frame);
   assert.ok(hq.hp<hq.maxHp);
+});
+
+test("the enlarged final line fits more guns than either forward battery even with rear industry",()=>{
+  const s=match();
+  for (const side of [0,1]) for (const id of ["mine","factory"])
+    assert.equal(command(s,side,{type:"buy",id}),"");
+  step(s,catalog.mine.time+catalog.factory.time);
+  const capacity=(side,i)=>{
+    const front=LINES[i], end=front+(Sim.BUILD_MAX-LINES[0]);
+    const start=i===2 ? Sim.BUILD_MIN : Sim.sectorAt(front)*SCREEN;
+    let count=0;
+    for (let x=start;x<=end;) {
+      if (Sim.reason(s,side,"tower",x)) x++;
+      else {
+        count++;
+        x+=Sim.spacing("tower","tower");
+      }
+    }
+    return count;
+  };
+  for (const side of [0,1]) {
+    for (const id of ["mine","factory"])
+      assert.ok(s.units.some(u=>u.side===side && u.id===id && u.slot<SCREEN));
+    const slots=LINES.map((_,i)=>capacity(side,i));
+    assert.ok(slots[2]>Math.max(slots[0],slots[1]));
+    for (const u of s.units) if (u.side===side && u.line<3) u.hp=0;
+    step(s,frame);
+    assert.equal(s.teams[side].line,3);
+    assert.equal(capacity(side,2),slots[2]);
+  }
 });
 
 test("a mixed fixed gun retains its air envelope without hitting a tank at the same distance",()=>{
@@ -79,7 +111,7 @@ test("automatic consolidation moves to free rear ground and never double-counts 
   for(const id of ["mine","factory"]) {
     for(let n=1;n<=16;n++) {
       for(const side of [0,1]) {
-        const position=Sim.previewSite(s,side,id,4740);
+        const position=Sim.previewSite(s,side,id,LINES[0]-120);
         assert.equal(command(s,side,{type:"buy",id,position}),"");
       }
       step(s,Math.max(catalog[id].cooldown,catalog[id].time));

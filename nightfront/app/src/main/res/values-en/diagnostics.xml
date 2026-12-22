@@ -1,0 +1,11 @@
+<resources>
+    <string name="recovery_title">The game display stopped</string>
+    <string name="recovery_detail">This match cannot resume. Export the logs to help diagnose what happened.</string>
+    <string name="recovery_home">Main menu</string>
+    <string name="export_logs">Export logs</string>
+    <string name="export_permission">Allow storage access in app settings to save logs in Downloads, then try again.</string>
+    <string name="export_storage">Could not save to Downloads. Check the available space and try again.</string>
+    <string name="export_busy">Logs are still being written. Please try again shortly.</string>
+    <string name="export_ok">Logs saved</string>
+    <string name="export_failed">Export failed</string>
+</resources>

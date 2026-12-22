@@ -1,0 +1,9 @@
+/dist/
+/.release-work/
+.DS_Store
+Thumbs.db
+*.log
+*.keystore
+*.jks
+.env
+.env.*

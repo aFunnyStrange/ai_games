@@ -583,6 +583,21 @@ test("the iron curtain protects the actual incoming raid instead of distant high
   }
 });
 
+test("a veteran shields against a real incoming dive but ignores a parked jet", () => {
+  for (const active of [false,true]) {
+    const s = decision(3,66);
+    const column = [1570,1600].map(x => guard(s,"tank",1,local(1,x)));
+    const jet = guard(s,"kamikaze",0,local(1,1750));
+    Object.assign(jet,{ramming:active,holding:!active,moving:active,guard:false});
+    updateVision(s);
+    assert.ok(visible(s,1,jet));
+    step(s,1/30);
+    const shield = s.teams[1].shield;
+    assert.equal(!!shield,active);
+    if (shield) assert.ok(column.every(u=>shield.ids.includes(u.uid)));
+  }
+});
+
 test("EMP targets guns in reach of an ally, ignoring the unengaged rear column", () => {
   const s = decision(3, 80);
   guard(s,"tank",1,local(1,1400));

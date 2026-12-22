@@ -499,6 +499,36 @@
     muzzle(c, flash, 64, 20, 12);
   }
 
+  function kamikaze(c, color, time, move, flash) {
+    // Forward-swept fins and a hollow annular tail distinguish the unmanned
+    // airframe even at card size, where all illuminated detail is disabled.
+    shape(c, 'M15 10L28 0H36L29 10ZM15 16L28 26H36L29 16Z');
+    shape(c, 'M1 13A10 10 0 1 1 21 13A10 10 0 1 1 1 13Z M5 13A6 6 0 1 1 17 13A6 6 0 1 1 5 13Z', 'evenodd');
+    shape(c, 'M14 10L34 8H40L60 13 40 18H33L14 16Z M4 11H12L18 13 12 15H4Z M36 9L41 5H45L43 10Z');
+    shape(c, 'M41 15L45 19H49V18H53V16H44Z');
+    if (color) {
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = 1.9;
+      const angle = time * (move ? 12 : 2.4);
+      for (const a of [angle, angle + Math.PI]) {
+        c.beginPath(); c.arc(11, 13, 8, a, a + 2.44); c.stroke();
+      }
+      c.fillStyle = '#ffb44c';
+      shape(c, 'M23 15L26 10H29L26 15ZM28 15L31 10H34L31 15Z');
+      if (move) {
+        const jet = -10 - 2 * sin(59 * time);
+        c.fillStyle = '#ff9933';
+        c.beginPath(); c.moveTo(2, 10); c.lineTo(jet, 13); c.lineTo(2, 16); c.fill();
+        c.fillStyle = '#fff3b5';
+        shape(c, 'M2 11L-6 13 2 15Z');
+      }
+      c.restore();
+    }
+    light(c, color, 43, 12.5, 1.3, .78 + .22 * sin(time * 18));
+    muzzle(c, flash, 53, 17, 12);
+  }
+
   function bomber(c, color, time, move, flash) {
     // Heavy high-wing bomber with a glazed nose, paired engine pods and
     // a bomb bay whose doors open around the release point at (52,23).
@@ -1162,7 +1192,7 @@
     if (flash) light(c, '#ffc66a', 89, 54, 4 * flash);
   }
 
-  function carrier(c, color, time, move, flash) {
+  function carrier(c, color, time, move, flash, deck = 4) {
     // An uninterrupted flight deck runs past an offset command island.
     shape(c, 'M2 25H152L147 30H61L49 35H23L5 29ZM14 35H78L94 30H105V44H95L88 48H35L31 44H14Z');
     shape(c, 'M19 26V18H25L23 12H20V9H45V13H41L44 23H56V26Z M27 11H32V15H27Z M34 11H39V15H34Z', 'evenodd');
@@ -1170,10 +1200,12 @@
     stroke(c, 1.4, 32, 6, 32, 0);
     stroke(c, 1, 36, 7, 36, 3, 41, 3);
     rail(c, 4, 25, 15, 4);
-    // Drones waiting on the catapult.
-    for (const x of [76, 109]) {
+    // Icons and enemy ships use a fixed silhouette. Only the owning side
+    // receives the actual number waiting on the flight deck.
+    for (let i = 0; i < 4 && i < deck; i++) {
       c.save();
-      c.translate(x, 21);
+      c.translate(65 + i * 23, 22);
+      c.scale(.78, .78);
       shape(c, 'M-12 -6H-9L-5 -2H5L13 1 3 2H-10Z M-4 0H-2V4H-4ZM5 0H7V4H5Z');
       c.fillRect(-3, -3.5, 4, 2);
       light(c, color, -8, -.2, 1);
@@ -1820,6 +1852,7 @@
     scout: [58, 36, scout], apc: [68, 37, apc], tank: [80, 40, tank],
     flak: [68, 44, flak], howitzer: [84, 49, howitzer], behemoth: [90, 48, behemoth],
     drone: [46, 20, drone], heli: [78, 31, heli], fighter: [74, 28, fighter],
+    kamikaze: [60, 26, kamikaze],
     bomber: [88, 31, bomber], gunship: [90, 36, gunship], airship: [100, 36, airship],
     mine: [60, 56, mine], factory: [64, 56, factory], bunker: [60, 30, bunker],
     tower: [54, 76, tower], sam: [60, 50, sam], cannon: [66, 40, cannon],
@@ -1847,7 +1880,7 @@
   }
 
   function draw(c, id, side, size = widths[id], phase = 0, move = false, flash = 0,
-                silhouette = false, ink = '#03060d', aim = undefined, barrel = 0) {
+                silhouette = false, ink = '#03060d', aim = undefined, barrel = 0, deck = undefined) {
     const [w, h, render] = models[id];
     // A plain silhouette can also be an animated rim behind another model.
     const color = silhouette ? null : side === 0 ? '#52f5d0' : '#ff6a58';
@@ -1858,10 +1891,253 @@
     c.lineCap = 'butt';
     c.lineJoin = 'miter';
     if (render === soldier) soldier(c, id, color, phase, move, flash, size >= 112);
+    else if (render === carrier) carrier(c, color, phase, move, flash, deck);
     else render(c, color, phase, move, flash, size >= 112,
       Number.isFinite(aim) ? aim : undefined, barrel);
     c.restore();
   }
 
-  globalThis.Art = Object.freeze({ draw, widths: Object.freeze(widths), ratios: Object.freeze(ratios) });
+  // A small atlas of turbulent billows. Sample the same relief under four
+  // temperatures so cooling doesn't replace a puff with a different shape.
+  const puffSize=88;
+  const clamp01=n=>Math.min(1,Math.max(0,n));
+  const smooth=n=>{const x=clamp01(n);return x*x*(3-2*x);};
+  const smokeFrames=[];
+  let billows;
+  function* smokeAtlas() {
+    const sheet=globalThis.document?.createElement?.("canvas");
+    if(!sheet)return null;
+    const n=puffSize;
+    sheet.width=n*4;sheet.height=n*2;
+    const g=sheet.getContext("2d");
+    const image=g?.createImageData?.(sheet.width,sheet.height);
+    if(!image?.data)return null;
+    const palette=[
+      [0x11131f,0x242633,0x454453,0x696675,0xb2a9a4],
+      [0x151421,0x36212a,0x60302c,0xb45731,0xffb668],
+      [0x3b1c25,0x832917,0xdb4812,0xff9726,0xffe299],
+      [0xb3390f,0xfc7617,0xffc541,0xffefa5,0xfffdeb]
+    ];
+    // Stable, tileable noise. Turbulence distorts both the silhouette and
+    // the surface normals that catch the moonlight above the fire.
+    const noise=new Float32Array(4096);
+    let seed=471;
+    for(let i=0;i<noise.length;i++){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      noise[i]=seed/2147483648-1;
+    }
+    const sample=(x,y)=>noise[(x&63)+((y&63)<<6)];
+    function field(x,y) {
+      const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
+      return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)
+        +(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v;
+    }
+    const height=new Float32Array(n*n);
+    for(let row=0;row<2;row++){
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        if(x===0 && y%4===0)yield;
+        const u=(x+.5)*2/n-1,v=(y+.5)*2/n-1;
+        let a=u*2.65+row*17,b=v*2.65+9;
+        const dx=field(a,b),dy=field(a+16,b+31);
+        a+=dx*.22;b+=dy*.22;
+        const f=field(a,b)*.29+field(a*2,b*2)*.13+field(a*4,b*4)*.058+
+          field(a*8,b*8)*.021+field(a*16,b*16)*.009;
+        const d=1-u*u-v*v;
+        height[y*n+x]=d-.28+f*.88;
+      }
+      for(let y=2;y<n-2;y++)for(let x=2;x<n-2;x++){
+        if(x===2 && y%4===0)yield;
+        const i=y*n+x,h=height[i];
+        if(h<=0)continue;
+        const dx=(height[i+2]-height[i-2])*3.25,dy=(height[i+2*n]-height[i-2*n])*3.25;
+        const lighting=(.85*dy+.52*dx)/Math.sqrt(1+dx*dx+dy*dy);
+        const shade=clamp01(.24+.4*h+.49*lighting);
+        const k=Math.min(3,Math.floor(shade*4)),f=shade*4-k;
+        const alpha=255*smooth(h/.43)*smooth((n/2-Math.max(Math.abs(x-n/2),Math.abs(y-n/2)))/7);
+        for(let t=0;t<4;t++){
+          const p=4*((y+row*n)*sheet.width+x+t*n);
+          const a=palette[t][k],b=palette[t][k+1];
+          for(let j=0;j<3;j++){
+            const shift=16-8*j;
+            image.data[p+j]=((a>>shift)&255)*(1-f)+((b>>shift)&255)*f;
+          }
+          image.data[p+3]=alpha;
+        }
+      }
+    }
+    g.putImageData(image,0,0);
+    return sheet;
+  }
+
+  // Prepare the noise texture over several idle slices on the menu. Keep the
+  // animation frames lazy, and finish synchronously if a blast occurs first.
+  const atlasJob=smokeAtlas();
+  function prepareSmoke(deadline) {
+    const until=deadline?performance.now()+2:Infinity;
+    while(billows===undefined) {
+      const next=atlasJob.next();
+      if(next.done)billows=next.value;
+      else if(deadline && (performance.now()>=until || deadline.timeRemaining()<2)){
+        requestIdleCallback(prepareSmoke);
+        return;
+      }
+    }
+  }
+  globalThis.requestIdleCallback?.(prepareSmoke);
+
+  function puff(c,x,y,w,h,turn,heat,opacity,variant) {
+    if(opacity<=.005)return;
+    const tone=clamp01(heat)*3,base=Math.floor(tone),mix=tone-base;
+    c.save();
+    c.translate(x,y);
+    c.rotate(turn);
+    c.globalAlpha*=clamp01(opacity);
+    if(billows) {
+      const r=(variant&1)*puffSize;
+      c.drawImage(billows,base*puffSize,r,puffSize,puffSize,-w,-h,2*w,2*h);
+      if(mix>.01){
+        c.globalAlpha*=mix;
+        c.drawImage(billows,(base+1)*puffSize,r,puffSize,puffSize,-w,-h,2*w,2*h);
+      }
+    } else {
+      c.fillStyle=["#494555","#893827","#f9791b","#ffe28d"][Math.round(tone)];
+      c.beginPath();c.ellipse(0,0,w*.8,h*.8,0,0,TAU);c.fill();
+    }
+    c.restore();
+  }
+
+  function mushroom(c,t) {
+    const rise=1-Math.exp(-3.8*t);
+    const bloom=1-Math.exp(-6.5*t);
+    const w=10+32*bloom+5*t,h=7+58*rise+t*16;
+    const roll=t*5.4,drift=7*t*t;
+    const heat=1-smooth((t-.09)/.63);
+    // The stem accelerates upward. Faster gas in the middle feeds the
+    // rolling underside of the cap, cooler wisps peel off at the sides.
+    for(let i=0;i<17;i++){
+      const p=(i/17+t*1.1)%1, phase=i*2.4+roll;
+      const r=5+6*bloom+11*(2*p-1)**2;
+      const x=p*drift+sin(phase)*r*.47+2*sin(p*9+t*7);
+      const y=-p*h-4;
+      const light=heat*(.5+.22*cos(phase)+.16*p);
+      const alpha=smooth(p*9)*smooth((1-p)*7)*(1-smooth((t-.53)/.43)*(1-p));
+      puff(c,x,y,r,r*1.24,phase*.54,light,alpha,i);
+    }
+    if(heat>.04)for(let i=0;i<6;i++){
+      const p=(i/6+t*1.55)%1;
+      puff(c,p*drift+sin(i*4+t*10)*3,-p*h-6,4+3*heat,9+p*8,sin(roll+i)*.27,
+        heat*.82+.18,heat*smooth(p*8)*smooth((1-p)*5),i);
+    }
+
+    // A boiling central dome with an outward-rolling torus. Start at the
+    // far rim so lobes along the near edge cast a ragged shadow on the fire.
+    const cap=-h;
+    puff(c,drift,cap-w*.13,w*1.07,w*.66,-.06,heat*.7,1,0);
+    for(let i=0;i<15;i++){
+      const a=i*2.4,r=w*(.23+.12*sin(i*29)+.16);
+      const x=drift+w*cos(a)*.61;
+      const y=cap-w*(.1+.34*Math.abs(sin(a)))+w*.08*cos(roll+i*4);
+      puff(c,x,y,r,r*.93,a+sin(a)*roll*.38,heat*(.42+.32*cos(i*9-roll)),.92,i);
+    }
+    for(let i=0;i<22;i++){
+      const a=TAU*(i+.31)/22+Math.PI;
+      const spin=roll+i*.87;
+      const band=w*(.67+.13*sin(spin));
+      const r=w*(.32+.07*sin(i*4.58)+.02*cos(spin));
+      const x=drift+cos(a)*band;
+      const y=cap+w*(.05+.14*sin(a)+.14*cos(spin));
+      const light=heat*(.49+.27*cos(spin)+.1*sin(a));
+      puff(c,x,y,r*1.25,r,cos(a)*roll*.68+i*.73,light,.95,i);
+    }
+    for(let i=0;i<9;i++){
+      const p=(i-4)/4, a=i*2.1+roll;
+      const x=drift+w*(p*.72+.035*sin(a)),y=cap+w*(.22-.13*p*p+.055*cos(a));
+      puff(c,x,y,w*.25,w*.18,p*roll*.4,heat*(.86+.12*sin(a)),.9-.48*Math.abs(p),i);
+    }
+    if(heat>.02) {
+      c.save();
+      c.globalCompositeOperation="lighter";
+      c.globalAlpha*=.55*heat;
+      Scenery.glow(c,drift,cap+w*.2,w*.82,"#ff7823");
+      c.restore();
+    }
+  }
+
+  // All simultaneous blasts share at most 29 lazily drawn 30 Hz frames
+  // (under 9 MiB of pixels). Shock waves, embers and dust remain per event.
+  function cloudFrame(age) {
+    const index=Math.floor(age*30+.00001);
+    if(smokeFrames[index])return smokeFrames[index];
+    if(billows===undefined)prepareSmoke();
+    if(!billows)return null;
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=280;
+    const ctx=canvas.getContext("2d");
+    ctx.setTransform(2,0,0,2,140,240);
+    mushroom(ctx,index/30);
+    smokeFrames[index]=canvas;
+    return canvas;
+  }
+
+  function chargeCloud(c,e,age,altitude=e.y,radius=95) {
+    if(age<0 || age>=.96)return;
+    const {glow}=Scenery;
+    const jet=e.ram || e.id==="kamikaze";
+    const airborne=jet && altitude>18;
+    const size=jet?radius/81:e.id==="ram"?1.18:1;
+    const frame=cloudFrame(age);
+    const fade=1-smooth((age-.45)/.51);
+    const seed=e.seq??0;
+    c.save();
+    c.translate(e.x,jet?-altitude:-2);
+    c.scale(size,size);
+    if(age<.33) {
+      const p=age/.33,r=81*(1-(1-p)**3);
+      c.globalAlpha=(1-p)**2;
+      glow(c,0,-9,68,"#ff9623");
+      c.beginPath();c.ellipse(0,0,r,2+(airborne?.61:.11)*r,0,0,TAU);
+      c.strokeStyle="#ffe29c";c.lineWidth=1.2+2*(1-p);c.stroke();
+    }
+    c.globalAlpha=fade;
+    if(!airborne)for(let i=-5;i<=5;i++){
+      const p=i/5,r=1-Math.exp(-age*7);
+      const x=p*(12+45*r),y=-3-r*(4+3*sin(i+seed));
+      puff(c,x,y,9+10*r,6+4*r,p*.23,Math.max(0,.74-1.6*age)-Math.abs(p)*.4,.73,i+seed);
+    }
+    c.save();
+    c.scale(seed%2?1:-1,1);
+    if(frame)c.drawImage(frame,-70,-120,140,140);
+    else mushroom(c,age);
+    c.restore();
+
+    // The initial incandescent core collapses into the darkening column.
+    if(age<.24) {
+      const flash=1-smooth(age/.24),r=11+16*sin(Math.PI*age/.24);
+      c.save();
+      c.globalAlpha=flash;
+      glow(c,0,-10,r*2.1,"#ffb52b");
+      c.globalCompositeOperation="lighter";
+      glow(c,0,-10,r*1.08,"#fff6cb");
+      for(let i=0;i<3;i++){
+        const a=seed+i*TAU/3;
+        puff(c,r*.25*cos(a),-11+r*.21*sin(a),r*.76,r*.58,a,1,.74,i);
+      }
+      c.restore();
+    }
+    // Fragments cool and fall under gravity. Airbursts eject in all
+    // directions. Dust and ground strikes end at the road.
+    for(let i=0;i<15;i++){
+      const a=airborne?seed+i*2.4:Math.PI*(i+.45)/15;
+      const speed=100+55*sin(seed+i*7.1),t=age;
+      const x=cos(a)*speed*t,y=-sin(a)*speed*t+116*t*t;
+      if(y>(airborne?altitude/size:2))continue;
+      const tail=.041*(1-t);
+      c.globalAlpha=fade*(.72+.28*sin(i+age*39));
+      c.strokeStyle=i%3?"#ffae4a":"#fff4b7";
+      stroke(c,1.6-t,x-cos(a)*speed*tail,y+(sin(a)*speed-t*232)*tail,x,y);
+    }
+    c.restore();
+  }
+
+  globalThis.Art = Object.freeze({ draw, chargeCloud, widths: Object.freeze(widths), ratios: Object.freeze(ratios) });
 })();

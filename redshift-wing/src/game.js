@@ -7,7 +7,12 @@ let stage=0,score=0,elapsed=0,spawnIn=0,wave=0,bossSent=false,beatIn=0,time=0,no
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
 const scoreText=()=>String(score).padStart(6,"0");
-const keyboardMaps=[["KeyA","KeyD","KeyW","KeyS","KeyH"],["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Comma"]];
+const keyboardMaps=[
+  ["KeyA","KeyD","KeyW","KeyS","KeyH","ShiftLeft","KeyG"],
+  ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Comma","ShiftRight","Period"]
+];
+const focusSpeed=.4;
+function hitRadius(p){return p.frame===0?3:5;}
 const selectedFrames=[1,0,2,1];
 let supplyIn=0,level=0,pressure=sectors[0],mission="campaign",escorts=0;
 let ammoBag=[],lootBag=[],difficulty=0;
@@ -86,14 +91,17 @@ function roster(){
   $("crew").innerHTML=cards.map((p,i)=>{
     const f=frames[p.frame],tint=Art.colors[i];
     const skillKey=soloCrew()?"H、逗号或手柄 Y":i<keyboardCount?["H",","][i]:"Y";
+    const focusKey=soloCrew()?"Shift / G / 句号 / LB":i<keyboardCount?["左 Shift / G","右 Shift / 句号"][i]:"LB";
+    const focusHint="<br>按住 "+focusKey+" 精移 · 判定半径 "+hitRadius(p)+"px";
     const signature=barragePods[signatureKinds[p.frame]];
     const seekerStatus=!menu&&isLateEndless()?'<br>追踪联动'+(p.seekerCd>0?' 冷却 '+Math.ceil(p.seekerCd)+' 秒':' 就绪'):'';
+    const grazeInfo=menu?"":"<br>擦弹 "+p.grazes+" 次 · 最高 "+p.bestGraze+" 连 · 加分 "+p.grazeScore+" · 技能缩短 "+p.grazeSaved.toFixed(1)+" 秒";
     const element=elements[p.element];
     const chip=element?'<span style="color:'+element.color+'">'+element.name+' +'+coreBonus+'% · </span>':'';
     const heading='<b><span>P'+(i+1)+'</span>'+f.name+' · '+f.role+'</b>';
     const choices=frames.map((airframe,j)=>'<option value="'+j+'" '+(p.frame===j?'selected':'')+'>'+airframe.name+' · '+airframe.role+'</option>').join("");
-    const info=menu?'<canvas class="preview" width="100" height="78" aria-hidden="true"></canvas><select aria-label="P'+(i+1)+' 战机" data-seat="'+i+'">'+choices+'</select><p>生命 '+f.hull+'　装甲 '+f.armor+'（减伤 '+armorReductionPercent(f.armor)+'%）　航速 '+f.speed+'　'+f.gun+([' · 小判定穿弹',' · 命中溅射邻机',''][p.frame])+'<br>超频：'+guns[p.frame].boost.name+' · '+guns[p.frame].offsets.length+' → '+guns[p.frame].boost.offsets.length+' 发<br>'+skillKey+'　'+signature.name+' · 冷却 '+signature.cooldown+' 秒</p>':
-      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+armorCapacity(p)+'（减伤 '+armorReductionPercent(p.armor)+'%）'+shieldLabel(p)+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?chip+weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪')+seekerStatus:'失联 · 等待队友救援')+'</p>';
+    const info=menu?'<canvas class="preview" width="100" height="78" aria-hidden="true"></canvas><select aria-label="P'+(i+1)+' 战机" data-seat="'+i+'">'+choices+'</select><p>生命 '+f.hull+'　装甲 '+f.armor+'（减伤 '+armorReductionPercent(f.armor)+'%）　航速 '+f.speed+'　'+f.gun+([' · 小判定穿弹',' · 命中溅射邻机',''][p.frame])+'<br>超频：'+guns[p.frame].boost.name+' · '+guns[p.frame].offsets.length+' → '+guns[p.frame].boost.offsets.length+' 发<br>'+skillKey+'　'+signature.name+' · 冷却 '+signature.cooldown+' 秒'+focusHint+'</p>':
+      '<p class="health">生命 '+p.hp+' / '+p.maxHp+'　装甲 '+p.armor+' / '+armorCapacity(p)+'（减伤 '+armorReductionPercent(p.armor)+'%）'+shieldLabel(p)+'</p><meter min="0" max="'+p.maxHp+'" value="'+p.hp+'"></meter><p>'+(p.hp?chip+weaponName(p)+'<br>'+skillKey+'　'+signature.name+(p.signatureCd>0?' '+Math.ceil(p.signatureCd)+' 秒':' 就绪')+focusHint+seekerStatus :'失联 · 等待队友救援')+grazeInfo+'</p>';
     return '<div class="pilot" style="--tint:'+tint+'">'+heading+info+'</div>';
   }).join("");
   if(menu)document.querySelectorAll(".preview").forEach((el,i)=>Art.craft(el.getContext("2d"),50,38,1.05,.48,Art.colors[i],0,selectedFrames[i]));
@@ -119,7 +127,7 @@ function start(){
   enemies=[];shots=[];hazards=[];drops=[];sparks=[];rings=[];
   resetUpgrades();resetBarrages();prepareLevel(0);$("mission").disabled=true;ammoBag=[];lootBag=[];supplyIn=50+Math.random()*10;
   const count=keyboardCount+padSlots.length;
-  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,shieldBank:0,invincible:0,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,echoHeals:[],pendingWeapons:[],element:null,ammo:{},signatureCd:0,seekerCd:0,emitter:null,barrageHeld:false}));
+  players=Array.from({length:count},(_,i)=>({i,x:900*(i+1)/(count+1),y:470,frame:selectedFrames[i],hp:frames[selectedFrames[i]].hull,maxHp:frames[selectedFrames[i]].hull,armor:frames[selectedFrames[i]].armor,phase:0,regen:0,shield:false,shieldBank:0,invincible:0,dash:0,contacts:new Set(),fire:.15,guard:2,rescue:0,echoHeals:[],pendingWeapons:[],element:null,ammo:{},signatureCd:0,seekerCd:0,emitter:null,barrageHeld:false,focused:false,grazes:0,grazeScore:0,grazeSaved:0,grazeUsed:0,grazeChain:null,bestGraze:0}));
   $("cover").hidden=true;$("result").hidden=true;$("launch").textContent="Ⅱ　暂停飞行";$("launch").disabled=false;
   document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=true);
   $("channel").textContent="LIVE";showStage();roster();alertCrew("进入落日峡谷");
@@ -133,6 +141,7 @@ function pause(){if(mode==="play")overlay("paused","飞行暂停","编队已待�
 function resume(){if(mode!=="paused"){start();return;}mode="play";$("result").hidden=true;$("channel").textContent="LIVE";$("launch").disabled=false;keys.clear();}
 function finish(win){
   let details=(mission==="endless"?"无尽强度 ":"挑战关卡 ")+(level+1)+"　·　得分 "+scoreText()+"　·　最高分 "+best[mission];
+  details+="　·　擦弹 "+players.reduce((sum,p)=>sum+p.grazes,0)+" 次（+"+players.reduce((sum,p)=>sum+p.grazeScore,0)+" 分）　·　最高连擦 "+Math.max(...players.map(p=>p.bestGraze));
   if(mission==="campaign"){
     challengeRecords.runs++;
     if(win){
@@ -206,14 +215,14 @@ function pollPads(){
 }
 function keyboardInput(maps){
   const down=action=>maps.some(map=>keys.has(map[action]));
-  return [Number(down(1))-Number(down(0)),Number(down(3))-Number(down(2)),down(4)];
+  return [Number(down(1))-Number(down(0)),Number(down(3))-Number(down(2)),down(4),down(5)||down(6)];
 }
 function padInput(pad){
-  if(!pad)return [0,0,false];
+  if(!pad)return [0,0,false,false];
   const axis=i=>Math.abs(pad.axes[i]||0)>.18?pad.axes[i]:0;
   const pressed=i=>Boolean(pad.buttons[i]?.pressed);
   return [clamp(axis(0)+Number(pressed(15))-Number(pressed(14)),-1,1),
-    clamp(axis(1)+Number(pressed(13))-Number(pressed(12)),-1,1),pressed(3)];
+    clamp(axis(1)+Number(pressed(13))-Number(pressed(12)),-1,1),pressed(3),pressed(4)];
 }
 function controls(p,pads){
   if(!soloCrew()){
@@ -223,18 +232,25 @@ function controls(p,pads){
   const input=keyboardInput(keyboardMaps);
   for(const pad of pads){
     if(!pad)continue;
-    const [x,y,skill]=padInput(pad);
+    const [x,y,skill,focus]=padInput(pad);
     if(Math.abs(x)>Math.abs(input[0]))input[0]=x;
     if(Math.abs(y)>Math.abs(input[1]))input[1]=y;
     input[2] ||= skill;
+    input[3] ||= focus;
   }
   return input;
 }
 function movePlayer(p,dt,pads){
   if(!p.hp)return;
+  if(p.grazeChain){
+    p.grazeChain.left-=dt;
+    if(p.grazeChain.left < -1e-8)p.grazeChain=null;
+  }
   p.invincible=p.invincible>dt+1e-8?p.invincible-dt:0;
   advanceEchoHeals(p,dt);
-  let [dx,dy,skill]=controls(p,pads);const len=Math.max(1,Math.hypot(dx,dy));
+  const [dx,dy,skill,focus]=controls(p,pads);
+  p.focused=focus;
+  const len=Math.max(1,Math.hypot(dx,dy));
   if(p.armor<armorCapacity(p)){
     p.regen+=dt;
     if(p.regen>=7){p.armor++;p.regen=0;spark(p.x,p.y,"#96e7b9",8);roster();}
@@ -243,7 +259,7 @@ function movePlayer(p,dt,pads){
     const travel=620*Math.min(p.dash,dt);p.dash-=dt;p.x+=p.dashX*travel;p.y+=p.dashY*travel;
     spark(p.x,p.y,"#92e8fc",1);
   }
-  const speed=frames[p.frame].speed*(Object.keys(p.ammo).length?guns[p.frame].boost.thrust:1);
+  const speed=frames[p.frame].speed*(focus?focusSpeed:1)*(Object.keys(p.ammo).length?guns[p.frame].boost.thrust:1);
   p.x=clamp(p.x+dx/len*speed*dt,20,880);p.y=clamp(p.y+dy/len*speed*dt,35,510);
   p.guard-=dt;p.phase-=dt;p.fire-=dt;
   p.signatureCd=Math.max(0,p.signatureCd-dt);
@@ -272,6 +288,7 @@ function collectShield(p){
 }
 function hit(p,damage=1,guardTime=1.6,trueDamage=false){
   if(!p.hp||p.invincible>0||(p.guard>0&&!trueDamage))return;
+  p.grazeChain=null;
   p.regen=0;
   if(p.shield){
     p.shield=false;p.invincible=p.shieldBank;p.shieldBank=0;
@@ -442,7 +459,10 @@ function update(dt,pads){
     dropAmmo(65+Math.random()*770,-15);
     alertCrew("后勤空投 · 武器补给");
   }
-  players.forEach(p=>movePlayer(p,dt,pads));
+  for(const p of players){
+    p.prevX=p.x;p.prevY=p.y;
+    movePlayer(p,dt,pads);
+  }
   advanceGridPair(dt);
   friendlyContact();
   volleyDelay=Math.max(0,volleyDelay-dt);
@@ -486,7 +506,7 @@ function update(dt,pads){
       }
     }
     if(e.pointDefense&&e.y>10)advancePointDefense(e,dt);
-    for(const p of players)if(e.hp>0&&!e.combo?.dive&&near(e,p,e.r+7))incomingHit(p,e.boss,wingPower(e));
+    for(const p of players)if(e.hp>0&&!e.combo?.dive&&near(e,p,e.r+hitRadius(p)))incomingHit(p,e.boss,wingPower(e));
   }
   shots=shots.filter(s=>advanceShot(s,dt));
   for(const p of players){
@@ -498,7 +518,9 @@ function update(dt,pads){
     const {left,right}=gridPair;
     for(const p of players)if(p.hp&&p.x>=left.x&&p.x<=right.x&&Math.abs(p.y-left.y)<=gridHalfHeight)incomingHit(p);
   }
+  const beforeHazards=score;
   hazards=hazards.filter(b=>advanceHostile(b,dt));
+  if(score!==beforeHazards)recordScore();
   const falling=drops;drops=[];
   for(const d of falling){
     const special=barragePods[d.kind],cargo=ammoPods[d.kind]||elements[d.kind]||special;d.y+=(cargo?79:90)*dt;
@@ -531,6 +553,19 @@ function update(dt,pads){
   else if(won&&mission==="campaign"&&level===challengeStages-1)finish(true);
   else if(won)offerUpgrades();
 }
+function drawHitPoint(c,p){
+  const r=hitRadius(p);
+  c.save();c.translate(p.x,p.y);
+  c.fillStyle="#fff";c.strokeStyle="#141322";c.lineWidth=3;
+  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();c.fill();
+  c.fillStyle="#f12952";c.beginPath();c.arc(0,0,r-1.4,0,Math.PI*2);c.fill();
+  c.beginPath();
+  for(let i=0;i<4;i++){
+    c.moveTo(r+3,0);c.lineTo(r+7,0);c.rotate(Math.PI/2);
+  }
+  c.stroke();c.strokeStyle=Art.colors[p.i];c.lineWidth=1.5;c.stroke();
+  c.restore();
+}
 function draw(){
   Art.background(ctx,stage,mode==="menu",time);if(mode==="menu")return;
   for(let i=0;i<44;i++){ctx.fillStyle="#ffdfb848";ctx.fillRect((i*197)%900,(i*79+time*64)%600,2,5);}
@@ -555,7 +590,7 @@ function draw(){
   for(const p of players){const tint=Art.colors[p.i];ctx.fillStyle=tint;
     if(!p.hp){ctx.strokeStyle=tint;ctx.beginPath();ctx.arc(p.x,p.y,20,0,7);ctx.stroke();ctx.fillText("✚",p.x,p.y+4);ctx.fillText("P"+(p.i+1)+" 救援 "+Math.floor(p.rescue*100)+"%",p.x,p.y+38);continue;}
     if(p.shield||p.invincible>0){ctx.strokeStyle=p.invincible>0?"#fff092":"#81eaff";ctx.lineWidth=p.invincible>0?4:2;ctx.beginPath();ctx.ellipse(p.x,p.y,27,32,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;}
-    ctx.globalAlpha=p.guard>0&&Math.sin(time*30)>0?.55:1;Art.craft(ctx,p.x,p.y,.79,0,tint,time,p.frame);
+    ctx.globalAlpha=p.focused?.52:p.guard>0&&Math.sin(time*30)>0?.55:1;Art.craft(ctx,p.x,p.y,.79,0,tint,time,p.frame);
     if(p.phase>0){ctx.strokeStyle="#93ffed";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(p.x,p.y,24,33,0,0,7);ctx.stroke();ctx.lineWidth=1;}ctx.globalAlpha=1;
     ctx.fillStyle=tint;ctx.fillText("P"+(p.i+1),p.x,p.y+31);
     const capacity=armorCapacity(p),step=Math.min(9,60/capacity);
@@ -578,6 +613,16 @@ function draw(){
   }
   players.forEach((p,i)=>{
     const width=192,x=12+i*222,y=543,f=frames[p.frame];
+    const chain=p.grazeChain;
+    if(chain&&p.hp){
+      const top=y-(p.echoHeals.length?38:20);
+      ctx.fillStyle="#112c34ee";ctx.fillRect(x,top,width,20);
+      ctx.fillStyle=chain.left<.75?"#ff966e":chain.tenths===50?"#ffdf75":"#91ffda";
+      ctx.fillRect(x,top+18,width*Math.max(0,chain.left)/grazeWindow,2);
+      ctx.font="bold 12px sans-serif";ctx.textAlign="left";
+      const saved=chain.saved>.001?"  −"+chain.saved.toFixed(1)+"s":"";
+      ctx.fillText(chain.count+" 连擦  ×"+(chain.tenths/10).toFixed(1)+"  +"+chain.points+saved,x+6,top+13,width-12);
+    }
     if(p.echoHeals.length){
       ctx.fillStyle="#191a28ed";ctx.fillRect(x,y-18,width,18);
       ctx.fillStyle="#ffdf75";ctx.font="bold 12px sans-serif";ctx.textAlign="left";
@@ -606,6 +651,7 @@ function draw(){
   });
   ctx.textAlign="center";
   if(noticeTime>0){ctx.fillStyle="#24202fcf";ctx.fillRect(315,64,270,35);ctx.fillStyle="#ffe0a1";ctx.font="bold 18px Microsoft YaHei";ctx.fillText(notice,450,88);}
+  for(const p of players)if(p.hp&&p.focused)drawHitPoint(ctx,p);
 }
 $("collisions").onchange=()=>players.forEach(p=>p.contacts.clear());
 document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
