@@ -12,10 +12,13 @@ const {LanLink, HELLO, PORT, MAX_FRAME, localIP} = require("../pc/link.cjs");
 const LOCAL = "127.0.0.1";
 const read = file => fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 
-test("offline HTML bundles every script in order, with exact browser hashes and no requests",()=>{
+test("standalone HTML includes its license, WebRTC and all scripts with exact hashes and no external files",()=>{
   const html=standalone();
   const source=read("app/src/main/assets/index.html");
   const names=Array.from(source.matchAll(/<script src="([^"]+)"/g),m=>m[1]);
+  names.splice(names.indexOf("desktop.js"),0,"web-peer.js");
+  assert.ok(html.includes(read("../LICENSE").replace(/\r\n?/g,"\n")));
+  assert.match(html,/RTCPeerConnection/);
   const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
   assert.equal(scripts.length,names.length);
   assert.ok(names.includes("desktop.js") && !names.includes("room.js"));
@@ -24,7 +27,8 @@ test("offline HTML bundles every script in order, with exact browser hashes and 
   assert.match(html,/connect-src 'none'/);
   assert.doesNotMatch(html,/script-src[^;]*unsafe/);
   for(const [i,script] of scripts.entries()) {
-    assert.equal(script,read("app/src/main/assets/"+names[i]).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"));
+    const directory=names[i]==="web-peer.js"?"pc/":"app/src/main/assets/";
+    assert.equal(script,read(directory+names[i]).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"));
     const hash=require("node:crypto").createHash("sha256").update(script).digest("base64");
     assert.ok(html.includes("'sha256-"+hash+"'"));
   }

@@ -1,12 +1,14 @@
-# 夜幕战线 · Nightfront 1.5.0
+# 夜幕战线 · Nightfront 1.6.0
 
 支持 Android 和 PC 的横屏即时策略游戏。双方各有三道固定防线，在 15 个战区内争夺补给、修筑前哨防线，最终摧毁对方基地。提供 **63 张生产卡、6 项共享能量技能、5 档人机难度**和双人局域网对战。
 
 | 版本 | 启动方式 |
 | --- | --- |
-| [Android 调试 APK](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 下载 nightfront_v版本号.zip，解压后在 Android 8.0 及以上系统安装。调试包已签名，相同签名可覆盖旧版。 |
-| [PC 离线 HTML](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 下载 nightfront_pc_v版本号.zip，用新版 Edge 或 Chrome 打开包内的 Nightfront-PC.html 即可离线对战人机。 |
-| [Windows 联机包](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 完整解压 PC 包，双击「启动夜幕战线.cmd」或「Start Nightfront.cmd」，保留启动窗口。浏览器会自动打开，支持单机和联机，无需另装 Node.js。 |
+| [Android 调试 APK](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 下载 `nightfront_v版本号.apk`，在 Android 8.0 及以上设备直接打开安装。调试包已签名，相同签名可覆盖旧版。详见 [Android 说明](ANDROID.md)。 |
+| [PC 单文件 HTML](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 下载 `nightfront_pc_v版本号.html`，用现代桌面浏览器直接打开，可离线玩人机、同网邀请另一位 HTML 玩家对战。 |
+| [PC 扩展包](https://github.com/aFunnyStrange/ai_games/releases/tag/games) | 解压 `nightfront_pc_v版本号.zip`。与手机应用或 MCP 互联时，在解压目录用 Node.js 22+ 运行 `node pc/server.cjs`。Windows x64 也可双击「启动夜幕战线.cmd」。详见 [PC 说明](pc/README.md)。 |
+
+[1.x 更新日志](changelog/changelog_v1.md)
 
 主界面点「EN」切到英文，点「中文」切回。语言选择会保存在本机。「作战手册」「兵种对比」「战后复盘」分别用于查操作、比较两张卡和查看最近五局。PC 的设置和复盘按浏览器与网址分别保存，建议固定启动方式。
 
@@ -20,7 +22,8 @@
   - **无限兵力**解除己方兵力上限，包含空降。部队过多可能导致设备卡死或游戏崩溃。关闭后保留已有部队和订单，超员时须等空出足够名额才能继续招募。
 - **新手教程**从主界面进入。每一步都会循环示范，点「上一步」回看，点「下一步」继续。可以随时退出，观看教程不会开始比赛。
 - **人机对战**可离线游玩。新安装默认中等，会记住上次选择。开战前可切换难度，首次成功下单或下令后开始计时。左上角可暂停，右上角可在 1 倍与 2 倍速间切换。下文均按游戏内时间计算。
-- **局域网对战**支持两台手机、两台电脑或手机与电脑互联。双方使用同一版本，连入同一 Wi-Fi 或热点。一方「创建房间」，另一方「加入房间」，输入房主在游戏内显示的局域网 IPv4 地址。启动窗口中的 `127.0.0.1` 仅供本机浏览器访问。房主负责计算战斗，无需公网服务器。双方都从左向右进攻，联机菜单不会暂停比赛。保持游戏在前台，断线后重新开房。
+- **局域网对战**双方使用同一版本，连入同一 Wi-Fi 或热点。两端都直接打开 HTML 时，房主发送邀请码，来宾粘贴后生成回执发回，房主粘贴回执确认连接。手机应用和 PC 扩展包的 IP 房间通过房主显示的局域网 IPv4 地址加入。双方都点「准备」后开战。等待时可取消准备或离开，战斗计时和生产均未启动。房主负责计算战斗，无需公网服务器。双方都从左向右进攻，联机菜单不会暂停比赛。保持游戏在前台，断线后重新开房。
+- **MCP 对战**在手机或 PC 上创建局域网房间，让外部 Agent 按 [MCP 接入说明](mcp/README.md) 作为普通访客加入并准备。它占用一个 PvP 席位，按玩家视野和正常对战规则下令。MCP 不接入单机人机模式。
 - **PC 鼠标**左键拖框选择，按住 Ctrl 点选可增减编队。右键点地面移动，点敌人集火。滚轮或右键拖动平移镜头，空格跳到交火处。
 - **纯键盘**按 F3 开关键盘鼠标。方向键移动光标，按住 Shift 加速、Ctrl 微调。Enter 代替左键，反斜杠键代替右键，按住对应键再移动光标即可拖动。按 Ctrl 和 Enter 增减选择。用左右方括号平移镜头，Page Up 和 Page Down 滚动列表。移动真实鼠标退出。关闭时左右方向键直接平移镜头。在 F1 的「键盘鼠标」页可自定义。
 - **PC 快捷键**按 F、K、D、C 分别执行主力出击、掠袭出击、全军撤退、自爆冲锋。先按 G 再按 1～6 选技能。按 Q、W、E、R、T、Y、U、I、O、L 依次切换十个生产分栏，再按 1～8 选卡。按 F1 可为操作、技能和单张生产卡改键，支持搭配 Ctrl、Alt、Shift。改键时按退格清除，按 Esc 取消。
@@ -280,12 +283,12 @@ adb -s $device logcat -d -s Nightfront:I | Select-String '\[NF\]'
 
 `[NF]` 日志按游戏分钟及终局输出双方收入、产速、兵力、防线、基地耐久和胜负摘要。系统日志会滚动覆盖，详情以本机战后复盘为准。
 
-PC 版与 Android 共用 `app/src/main/assets/`。在 Windows 上安装 Node.js 和 PowerShell 7 后，按需运行以下命令。便携包会包含当前 Node.js 运行时及对应许可，详见 [PC 说明](pc/README.md)。
+PC 版与 Android 共用 `app/src/main/assets/`。生成单文件或运行 IP 联机服务只需 Node.js 22+。制作附带 Windows 运行时及对应许可的扩展包另需 Windows x64 和 PowerShell 7，详见 [PC 说明](pc/README.md)。
 
 ```powershell
 node pc/standalone.cjs                  # 仅生成 dist/Nightfront-PC.html
 node pc/server.cjs --no-open            # 源码联机调试，手动打开窗口显示的本机网址
-pwsh -NoProfile -File pc/package.ps1    # 同时生成离线 HTML 和 Windows 联机 ZIP
+pwsh -NoProfile -File pc/package.ps1    # 同时生成单文件 HTML 和扩展 ZIP
 ```
 
 ### 复测 1.4.0 平衡报告
@@ -372,7 +375,7 @@ node tests/export-review.cjs --simulate
 
 ### 局域网验证
 
-两台设备在同一网络内一方建房、一方加入，检查双方都能生产、下令和查看经济对比。若无法连接，检查局域网权限、设备隔离和 TCP 端口 38261。电脑建房时，若防火墙提示放行，请仅允许受信任的专用网络。
+两台设备在同一网络内一方建房、一方加入。先只让一方准备，检查双方仍在房间等待，可取消准备。双方都准备后，检查是否从 00:00 开始，并能生产、下令和查看经济对比。若无法连接，检查局域网权限、设备隔离和 TCP 端口 38261。电脑建房时，若防火墙提示放行，请仅允许受信任的专用网络。
 
 只有一台手机时可用电脑模拟对手。每条命令单独开房验证，地址换成房主实际的局域网 IPv4 地址。
 

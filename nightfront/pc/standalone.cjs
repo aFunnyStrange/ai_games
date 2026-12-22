@@ -1,7 +1,7 @@
 "use strict";
 
-// A double-clickable solo build. Keep script order and execution boundaries
-// identical to the Android page. No Room bridge or HTTP server is involved.
+// A double-clickable game with a browser-to-browser LAN transport.
+// Preserve each source script's execution boundary, including its CSP hash.
 const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
@@ -10,10 +10,14 @@ const assets = path.join(root,"app/src/main/assets");
 
 function standalone() {
   // HTML parsing normalizes newlines before enforcing CSP hashes.
-  const read = name => fs.readFileSync(path.join(assets,name),"utf8")
+  const read = name => fs.readFileSync(name==="web-peer.js" ? path.join(__dirname,name) : path.join(assets,name),"utf8")
     .replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
   const hashes = [];
+  const license = fs.readFileSync(path.resolve(root,"../LICENSE"),"utf8").replace(/\r\n?/g,"\n");
+  if (license.includes("--")) throw Error("License cannot be embedded as an HTML comment");
   const html = read("index.html")
+    .replace("<!doctype html>",()=> "<!doctype html>\n<!--\n"+license+"\n-->")
+    .replace('<script src="desktop.js">','<script src="web-peer.js"></script>\n  <script src="desktop.js">')
     .replace(/<link rel="stylesheet" href="([\w-]+\.css)">/g, (_,name) => {
       const css = read(name);
       if (/<\/style/i.test(css)) throw Error("Invalid inline stylesheet in " + name);

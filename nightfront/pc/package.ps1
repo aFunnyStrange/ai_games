@@ -1,4 +1,4 @@
-# Build a portable Windows folder. Only the listed assets and runtime files
+# Build an optional LAN + MCP bundle. Only the listed assets and runtime files
 # are archived, even if a previous output directory contains unrelated files.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -12,7 +12,8 @@ if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "Unexpected Node version $ver
 & $node "$PSScriptRoot/standalone.cjs"
 if ($LASTEXITCODE -ne 0) { throw 'Offline HTML build failed' }
 
-New-Item -ItemType Directory -Force -Path "$target/pc", $cache | Out-Null
+$web = 'app/src/main/assets'
+New-Item -ItemType Directory -Force -Path "$target/pc", "$target/mcp", "$target/$web", $cache | Out-Null
 $license = Join-Path (Split-Path -Parent $node) 'LICENSE'
 if (!(Test-Path -LiteralPath $license)) {
     $license = Join-Path $cache "LICENSE-node-$version.txt"
@@ -32,17 +33,20 @@ $files = @{
     'pc/link.cjs' = "$PSScriptRoot/link.cjs"
     'pc/server.cjs' = "$PSScriptRoot/server.cjs"
     'pc/room.js' = "$PSScriptRoot/room.js"
+    'mcp/server.cjs' = "$root/mcp/server.cjs"
+    'mcp/player.cjs' = "$root/mcp/player.cjs"
+    'mcp/README.md' = "$root/mcp/README.md"
     '启动夜幕战线.cmd' = "$PSScriptRoot/start.cmd"
     'Start Nightfront.cmd' = "$PSScriptRoot/start.cmd"
     '使用说明.txt' = "$PSScriptRoot/README.md"
     'README.txt' = "$PSScriptRoot/README.md"
 }
 Get-ChildItem -LiteralPath $assets -File | Where-Object { $_.Name -match '^[\w-]+\.(js|css|html)$' } | ForEach-Object {
-    $files[$_.Name] = $_.FullName
+    $files["$web/$($_.Name)"] = $_.FullName
 }
 $html = Get-Content -LiteralPath "$assets/index.html" -Encoding UTF8 -Raw
 foreach ($item in [regex]::Matches($html, '(src|href)="([^"]+)"')) {
-    if (!$files.ContainsKey($item.Groups[2].Value)) { throw "Missing resource $item" }
+    if (!$files.ContainsKey("$web/$($item.Groups[2].Value)")) { throw "Missing resource $item" }
 }
 foreach ($file in $files.GetEnumerator()) {
     Copy-Item -LiteralPath $file.Value -Destination (Join-Path $target $file.Key) -Force

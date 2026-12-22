@@ -4,7 +4,7 @@
 const net = require("node:net");
 const os = require("node:os");
 const PORT = 38261;
-const HELLO = 0x4E460009;
+const HELLO = 0x4E46000A; // Both players must ready up before the first frame.
 const MAX_FRAME = 1024 * 1024;
 const CONNECT_MS = 4500, READ_MS = 9000;
 const connectError = "连接失败，请确认同一 Wi-Fi 或热点、房主地址及游戏版本";

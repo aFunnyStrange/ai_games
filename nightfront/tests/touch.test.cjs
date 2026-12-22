@@ -9,7 +9,7 @@ const scripts = ["tactics.js", "sim.js", "review.js", "tutorial.js", "game.js"].
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
 // here, but card generation, purchase checks, selection and game state belong to the game.
-function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank" } = {}) {
+function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank", lobbyOnly = false } = {}) {
   const nodes = new Map(), drag = [], zoom = [], logs = [];
   let now = 1000, hit, state, pointerId = 0, frame, view, offset = 50;
   const $ = key => {
@@ -113,14 +113,39 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
     touch(button, [[100, 450]]);
   }
   let room;
-  if (guest === "host") {
-    const sent = [];
-    game.Room = { host() {}, close() {}, send(text) { sent.push(JSON.parse(text)); } };
-    action("lan");
-    action("host");
-    game.lanEvent("connected", "");
-    room = { sent, receive(order) { game.lanEvent("message",JSON.stringify(order)); } };
-  } else if (guest) room = joinFullMatch(game, action);
+  if (guest === "host" || lobbyOnly) {
+    const sent = [], address="192.168.4.1";
+    let active=false, closed=0, created=0;
+    const create=game.Sim.create;
+    game.Sim.create=options=>{created++;return create(options);};
+    game.Room = {
+      host(){ active=true; },
+      join(ip){ assert.equal(ip,address);active=true; },
+      close(){ if(active)closed++;active=false; },
+      send(text){ sent.push(JSON.parse(text)); }
+    };
+    function open() {
+      action("lan");
+      if(guest==="host")action("host");
+      else {
+        action("join");
+        if($("#ip").textContent!==address)for (const digit of address)action(null,digit);
+        action("connect");
+      }
+      game.lanEvent("connected",address);
+    }
+    room={sent,open,receive(order){game.lanEvent("message",JSON.stringify(order));},
+      drop(){game.lanEvent("closed","对方已离开或网络中断");},
+      get closed(){return closed;},get created(){return created;}};
+    open();
+    if(lobbyOnly)return {$,action,room,back:game.goBack,sim:game.Sim,
+      wait(ms){frame(now+=ms);},get state(){return state;}};
+    action("ready");
+    room.receive({type:"ready",ready:true});
+  } else if (guest) {
+    room = joinFullMatch(game, action);
+    frame(now+=17);
+  }
   else {
     action("solo");
     if (!fresh) {
@@ -377,6 +402,148 @@ test("each open sector is directly accessible from the battlefield menu",()=>{
   }
 });
 
+const enterRoom=role=>battlefield(role,{fresh:true,lobbyOnly:true});
+const transfer=(from,to)=>from.room.sent.splice(0).forEach(m=>to.room.receive(m));
+const readyButton='[data-action="ready"]';
+
+test("LAN waits without starting either simulation, supports cancellation and starts on host frame zero",()=>{
+  const h=enterRoom("host"), g=enterRoom(true);
+  assert.deepEqual(h.room.sent,[{type:"lobby",ready:[false,false]}]);
+  transfer(h,g);
+  for(const b of [h,g]){
+    b.wait(60_000);
+    assert.equal(b.room.closed,0);
+    assert.equal(b.room.created,0);
+    assert.equal(b.state,null);
+    assert.equal(b.$("#match").hidden,true);
+    assert.equal(b.$(readyButton).textContent,"准备");
+  }
+  h.action("ready");
+  transfer(h,g);
+  assert.equal(g.$("#hostReady").textContent,"已准备");
+  h.action("ready");
+  transfer(h,g);
+  assert.equal(g.$("#hostReady").textContent,"未准备");
+  g.action("ready");
+  g.action("ready"); // no double submission while waiting for the host's reply
+  assert.equal(g.$(readyButton).disabled,true);
+  assert.deepEqual(g.room.sent,[{type:"ready",ready:true}]);
+  transfer(g,h);
+  transfer(h,g);
+  assert.equal(g.$(readyButton).textContent,"取消准备");
+  assert.equal(h.$("#guestReady").textContent,"已准备");
+  g.wait(60_000);
+  assert.equal(g.room.closed,0);
+  g.action("ready");
+  transfer(g,h);
+  transfer(h,g);
+  assert.equal(h.$("#guestReady").textContent,"未准备");
+  assert.equal(h.room.created,0);
+  g.action("ready");
+  transfer(g,h);
+  transfer(h,g);
+  h.action("ready");
+  assert.equal(h.room.created,1);
+  assert.deepEqual(h.room.sent[0],{type:"lobby",ready:[true,true]});
+  g.room.receive(h.room.sent.shift());
+  assert.equal(g.$("#match").hidden,true);
+  assert.equal(h.room.sent.length,1);
+  assert.equal(h.room.sent[0].type,"state");
+  transfer(h,g);
+  assert.equal(g.room.created,0);
+  for(const b of [h,g]){
+    assert.equal(b.$("#match").hidden,false,b.$("#reason").textContent);
+    assert.equal(b.state.time,0);
+    assert.equal(b.state.tick,0);
+  }
+  h.wait(100);
+  transfer(h,g);
+  g.wait(100);
+  assert.ok(h.state.time>0);
+  assert.equal(g.state.time,h.state.time);
+});
+
+test("host ignores early commands, invalid ready flags and late lobby packets including from an MCP guest",()=>{
+  const h=enterRoom("host");
+  h.room.receive({type:"player",kind:"mcp"});
+  assert.equal(h.$("#guestRole").textContent,"MCP 代理");
+  h.action("ready");
+  h.room.sent.length=0;
+  for(const m of [{type:"buy",id:"mine"},{type:"lobby",ready:[true,true]},
+    {type:"ready",ready:true,side:0},{type:"ready",ready:1},{type:"ready",ready:[true,true]}]){
+    h.room.receive(m);
+  }
+  assert.equal(h.room.created,0);
+  assert.deepEqual(h.room.sent,[]);
+  h.room.receive({type:"ready",ready:true});
+  assert.deepEqual(h.room.sent.map(m=>m.type),["lobby","state"]);
+  assert.equal(h.state.teams[1].queue.length,0);
+  h.room.sent.length=0;
+  h.room.receive({type:"ready",ready:false});
+  h.room.receive({type:"buy",id:"mine"});
+  assert.equal(h.state.teams[1].queue.length,1);
+  assert.deepEqual(h.room.sent,[]);
+  h.room.receive({type:"buy",id:"mine"});
+  assert.equal(h.room.sent[0].type,"error");
+  assert.equal(h.room.created,1);
+});
+
+test("leaving, back and disconnection reset lobby state on both sides",()=>{
+  const h=enterRoom("host"),g=enterRoom(true);
+  transfer(h,g);
+  h.room.receive({type:"player",kind:"mcp"});
+  h.action("ready");
+  h.action("leaveLobby");
+  g.back();
+  for(const b of [h,g]){
+    b.room.receive({type:"ready",ready:true});
+    b.wait(10_000);
+    assert.equal(b.room.closed,1);
+    assert.equal(b.room.created,0);
+    b.room.sent.length=0;
+    b.room.open();
+  }
+  transfer(h,g);
+  for(const b of [h,g]){
+    assert.equal(b.$("#guestRole").textContent,"来宾");
+    assert.equal(b.$("#hostReady").textContent,"未准备");
+    assert.equal(b.$("#guestReady").textContent,"未准备");
+    b.room.drop();
+    assert.match(b.$("#reason").textContent,/对方已离开/);
+    assert.equal(b.room.closed,2);
+  }
+});
+
+test("guest rejects unrequested readiness, premature state, nonzero first frame and unresponsive host",()=>{
+  const h=enterRoom("host");
+  h.action("ready");
+  h.room.receive({type:"ready",ready:true});
+  const firstFrame=h.room.sent.at(-1);
+  for(const m of [{type:"lobby",ready:[false,true]},{type:"lobby",ready:[false,0]},firstFrame]){
+    const g=enterRoom(true);
+    g.room.receive({type:"lobby",ready:[false,false]});
+    g.room.receive(m);
+    assert.equal(g.room.closed,1);
+    assert.equal(g.$("#match").hidden,true);
+  }
+  const g=enterRoom(true);
+  g.room.receive({type:"lobby",ready:[true,false]});
+  g.action("ready");
+  g.room.receive({type:"lobby",ready:[true,true]});
+  g.room.receive({...firstFrame,s:{...firstFrame.s,time:0.1}});
+  assert.equal(g.room.closed,1);
+  for(const pending of [false,true]){
+    const b=enterRoom(true);
+    if(pending){
+      b.room.receive({type:"lobby",ready:[false,false]});
+      b.action("ready");
+    }
+    b.wait(8000);
+    assert.match(b.$("#reason").textContent,/超时/);
+    assert.equal(b.room.closed,1);
+  }
+});
+
 function joinFullMatch(game, action) {
   const sim = game.Sim, host = sim.create({ ai: false, seed: 45 });
   const rifle = host.units.find(u => u.id === "rifle");
@@ -416,6 +583,12 @@ function joinFullMatch(game, action) {
     close() {}, join(ip) { assert.equal(ip, address); },
     send(text) {
       const order = JSON.parse(text);
+      if(order.type==="ready") {
+        assert.equal(order.ready,true);
+        game.lanEvent("message",JSON.stringify({type:"lobby",ready:[true,true]}));
+        game.lanEvent("message",JSON.stringify({type:"state",s:sim.playerView(sim.create({ai:false}),1)}));
+        return;
+      }
       sent.push(order);
       assert.equal(sim.command(host, 1, order), "");
     },
@@ -425,6 +598,8 @@ function joinFullMatch(game, action) {
   for (const digit of address) action(null, digit);
   action("connect");
   game.lanEvent("connected", address);
+  game.lanEvent("message",JSON.stringify({type:"lobby",ready:[true,false]}));
+  action("ready");
   sync();
   return { host, sent, sync, fullCount, complete() { sim.step(host, mine.time); sync(); },
     finish() { host.teams[0].hp = 0; host.winner = 1; sync(); },

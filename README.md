@@ -4,24 +4,36 @@
 
 ## [下载游戏](https://github.com/aFunnyStrange/ai_games/releases/tag/games)
 
-在下载页的 **Assets** 中选择对应的 ZIP，完整解压后再启动。页面长期保留，每次更新只替换对应的游戏包。
+在下载页的 **Assets** 中选择对应游戏。夜幕战线的 Android 版直接安装 APK，电脑游玩优先下载单个 HTML。ZIP 需要完整解压后运行。页面长期保留，每次更新只替换对应的游戏文件。
 
 | 游戏与玩法 | 下载文件 | 如何启动 |
 | --- | --- | --- |
-| [夜幕战线](nightfront/README.md) · 横屏即时战略，五档人机与双人局域网 | `nightfront_v版本号.zip` | Android 8.0 及以上，安装包内的签名调试 APK |
-| [夜幕战线 PC](nightfront/pc/README.md) · 可与手机对战 | `nightfront_pc_v版本号.zip` | Windows x64 双击「启动夜幕战线.cmd」。单机也可直接打开 Nightfront-PC.html |
+| [夜幕战线](nightfront/README.md) · 横屏即时战略，五档人机与双人局域网 | `nightfront_v版本号.apk` | Android 8.0 及以上，下载后直接安装签名调试 APK |
+| [夜幕战线 PC 网页版](nightfront/pc/README.md) · 人机与网页间对战 | `nightfront_pc_v版本号.html` | 双击后用现代桌面浏览器打开，无需安装 Node.js |
+| [夜幕战线 PC 扩展包](nightfront/pc/README.md) · IP 联机、MCP 及同一份 HTML | `nightfront_pc_v版本号.zip` | Windows x64 可双击「启动夜幕战线.cmd」。macOS、Linux 等安装 Node.js 22+ 后在解压目录运行 `node pc/server.cjs` |
 | [钢铁三角洲](iron-delta/README.md) · 3v3 或 5v5 坦克攻防 | `iron-delta_v版本号.zip` | Windows x64 双击 start.bat，打开「同网加入」让手机扫码 |
 | [赤霞联队](redshift-wing/README.md) · 纵向弹幕射击，支持本地 1～4 人 | `redshift-wing_v版本号.zip` | 桌面浏览器打开 index.html，可用键盘或手柄 |
 
-**夜幕战线**的 PC 和手机须使用同版本。手机可以直接建房。PC 按 F1 改键，F2 设置人机修改器，F3 切换键盘鼠标。无限兵力可能导致设备卡死或游戏崩溃。
+**夜幕战线联机**请使用同版本并连接同一 Wi-Fi 或热点。双方进入房间后都点「准备」才会开战。
+
+- 两台电脑都打开 HTML 时，由房主发出邀请码，访客导入后返回回执，房主再导入回执。
+- 要与 Android 或 [MCP 玩家](nightfront/mcp/README.md) 对战，使用手机或 PC 扩展包的局域网 IP 房间。两端都能建房，MCP 作为普通访客加入。
+
+PC 按 F1 改键，F2 设置人机修改器，F3 切换键盘鼠标。无限兵力可能导致设备卡死或游戏崩溃。
 
 **钢铁三角洲**由启动游戏的电脑开服，游玩时保留窗口。两款联机游戏都只适合在可信局域网使用，无需公网服务器。
+
+## 更新日志
+
+[夜幕战线 1.x](nightfront/changelog/changelog_v1.md) · [钢铁三角洲 1.x](iron-delta/changelog/changelog_v1.md) · [赤霞联队 1.x](redshift-wing/changelog/changelog_v1.md)
+
+每款游戏按主版本保存更新日志。下载页只提供最新版，不归档历史安装包。
 
 ## 从源码运行
 
 | 目录 | 开发环境 | 快速开始 |
 | --- | --- | --- |
-| [nightfront](nightfront/) | 浏览器、Node.js 22+，Android 构建另需 JDK 17、Android SDK 34 | 在该目录运行 `node pc/server.cjs`，或用 `./gradlew :app:assembleDebug` 构建 APK |
+| [nightfront](nightfront/) | 浏览器、Node.js 22+，Android 构建另需 JDK 17、Android SDK 34 | 在该目录运行 `node pc/standalone.cjs` 生成单个 HTML，`node pc/server.cjs` 启动 IP 联机，或用 `./gradlew :app:assembleDebug` 构建 APK |
 | [iron-delta](iron-delta/) | Node.js 22+ | 在该目录依次运行 `npm ci --ignore-scripts --omit=dev`、`npm start` |
 | [redshift-wing](redshift-wing/) | 现代浏览器 | 直接打开 index.html |
 
@@ -41,7 +53,7 @@ pwsh -NoProfile -File scripts/package.ps1
 pwsh -NoProfile -File scripts/publish.ps1
 ```
 
-第一条生成根目录 `dist/` 下的四个 ZIP，第二条仅检查内容并输出 SHA-256。版本分别取自 `nightfront/app/build.gradle`、`iron-delta/package.json` 和 `redshift-wing/VERSION`。更新 Android 时同步递增 versionCode，钢铁三角洲需同步锁文件。
+第一条在根目录 `dist/` 下生成一个 APK、一个单文件 HTML 和三个 ZIP。第二条仅检查内容并输出 SHA-256，包括核对单文件 HTML 与扩展包内的副本。版本分别取自 `nightfront/app/build.gradle`、`iron-delta/package.json` 和 `redshift-wing/VERSION`。更新 Android 时同步递增 versionCode，钢铁三角洲需同步锁文件。
 
 维护者将源码推到 main 后，在进程环境中设置有效的 GH_TOKEN 或 GITHUB_TOKEN，再执行以下命令。令牌需要本仓库的 Contents 写入权限，请勿写入源码。
 
@@ -49,7 +61,9 @@ pwsh -NoProfile -File scripts/publish.ps1
 pwsh -NoProfile -File scripts/publish.ps1 -Publish
 ```
 
-单独更新一款时，打包和发布都加 `-Game nightfront`、`-Game iron-delta` 或 `-Game redshift-wing`。夜幕战线的两端一起更新。发布脚本复用唯一的 `games` Release，核对新包后移除该游戏的旧版 ZIP。固定标签保留首次发布位置，下载页指向最近一次发布的源码提交。
+更新时把版本号、日期和改动写入各游戏的 `changelog/changelog_v1.md`。同一主版本继续更新同一份文件，进入 2.x 时在同一目录新建 `changelog_v2.md`，保留 1.x 日志。
+
+单独更新一款时，打包和发布都加 `-Game nightfront`、`-Game iron-delta` 或 `-Game redshift-wing`。夜幕战线的 APK、HTML 和扩展包一起更新。发布脚本从根目录 `dist/` 读取文件，复用唯一的 `games` Release，核对新文件大小及 SHA-256 后移除该游戏对应的旧版文件。固定标签保留首次发布位置，下载页指向最近一次发布的源码提交。
 
 ## 使用与二次开发
 

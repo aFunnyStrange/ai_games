@@ -30,7 +30,7 @@ public final class LanLink implements AutoCloseable {
     }
 
     private static final int PORT = 38261;
-    private static final int HELLO = 0x4E460009; // NF, live sector ownership
+    private static final int HELLO = 0x4E46000A; // NF, two-player ready room
     private static final int CONNECT_MS = 4500;
     private static final int READ_MS = 9000;
     private static final int MAX_FRAME = 1024 * 1024;

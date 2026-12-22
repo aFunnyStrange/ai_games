@@ -231,6 +231,11 @@
       if(down || e.repeat)return;
       const target=atPoint();
       if(target.disabled)return;
+      if(target.tagName==="TEXTAREA" && id==="primary") {
+        target.focus();
+        target.select();
+        return;
+      }
       down={code:e.code,target,button:id==="primary"?0:2};
       cursor.dataset.button=down.button===0?"left":"right";
       send("pointerdown");
@@ -272,6 +277,9 @@
       }
       return;
     }
+    // Keep the native clipboard, navigation and editing keys in room codes.
+    if(e.target?.tagName==="TEXTAREA" && !virtual)return;
+    if(e.target?.tagName==="TEXTAREA" && (e.ctrlKey || e.altKey))return;
     const ids=Object.keys(keys);
     let id=ids.find(k=>keys[k]===key && !(virtual?normalOnly(k):mouseOnly(k)));
     // Explicit chords win. Otherwise keep moving and clicking when the

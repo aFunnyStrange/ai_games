@@ -2,9 +2,17 @@
 
 ## 开始游戏
 
-1. 在 Windows 上完整解压 nightfront_pc_v版本号.zip。保留 pc 文件夹和其他资源文件的相对位置。
-2. 双击「启动夜幕战线.cmd」。启动窗口会显示本机网址，默认使用 http://127.0.0.1:38260/ 并自动打开浏览器。若未自动打开，请把窗口显示的实际网址复制到新版 Edge 或 Chrome。
-3. 游戏时保留启动窗口。结束后关闭网页和启动窗口即可。若只玩单机，也可直接打开 index.html。
+直接下载 `nightfront_pc_v版本号.html`，双击用现代浏览器打开。所有资源已内嵌。人机对战可以离线游玩，两台电脑也可通过同一个 Wi-Fi 或热点直连。
+
+## 两台浏览器对战
+
+1. 双方都用浏览器打开同版本 HTML，点「局域网对战」。扩展 ZIP 中的 Nightfront-PC.html 也能用。
+2. 房主点「创建房间」，复制完整邀请码发给来宾。来宾点「加入房间」，粘贴后点「生成回执」，将回执复制发回。
+3. 房主粘贴回执再点「确认连接」。双方看到对战准备页，各自点「准备」后开战。等待中可以取消准备或退出。
+
+邀请码和回执仅用于当前连接，请只发给对手。浏览器须允许 WebRTC 数据通道。热点设备隔离或禁用局域网发现可能导致连接失败，可尝试下面的 IP 连接方式。
+
+## 操作
 
 建议一直用同一浏览器和同一启动方式。键位和复盘记录按浏览器与网址分别保存在本机。直接双击 HTML 与通过启动窗口打开的记录互相独立。
 
@@ -16,9 +24,12 @@
 
 按 F 派出主力，按 K 单独派出待命的战斗机和轰炸机。按 C 发起自爆冲锋，按 D 全军撤退并召回掠袭机。新手教程中可用左右方向键翻页，点「混编战术」查看编队示范。
 
-## 局域网对战
+## PC 扩展包 · 与 Android 或 MCP 互联
 
-- 两台电脑或电脑和 Android 手机安装同版本，连接同一 Wi-Fi 或热点。电脑用「启动夜幕战线.cmd」启动。支持电脑建房，也支持电脑加入手机房间。
+完整解压 `nightfront_pc_v版本号.zip`。macOS、Linux 或装有 Node.js 22+ 的电脑可在解压后的 Nightfront-PC 目录运行 `node pc/server.cjs`。Windows x64 也可以双击「启动夜幕战线.cmd」。如浏览器未自动打开，请复制启动窗口显示的本机网址。游戏时保留启动窗口。
+
+- 两台电脑或电脑和 Android 手机使用同版本，连接同一 Wi-Fi 或热点。支持电脑建房，也支持电脑加入手机房间。两端都用 IP 联机，双方都准备后开战。
+- 外部 Agent 用扩展包里的 mcp/server.cjs 加入手机或电脑创建的 IP 房间。配置和指令见 mcp/README.md。
 - 一方选择「局域网对战」并创建房间。另一方输入游戏房间里显示的局域网 IPv4 地址。启动窗口里的 127.0.0.1 仅供本机浏览器访问。
 - 若显示多个地址，优先选双方 Wi-Fi 或热点网段对应的地址。电脑建房时，Windows 防火墙如有提示，请只允许受信任的专用网络。无需开放公网端口。
 - 房主负责计算战局。双方需保持游戏在前台，不要最小化、切换到后台标签页或刷新网页。断线后可回到主界面重新建房。
@@ -29,9 +40,9 @@
 Windows 便携包内含 Node.js 运行时，无需另装依赖。相关许可随包放在 pc/LICENSE-node.txt。
 从源码运行时可用 node pc/server.cjs，附加 --no-open 可关闭自动打开浏览器。Windows 源码打包命令为 pwsh -NoProfile -File pc/package.ps1。
 
-## Nightfront for Windows
+## Nightfront for desktop browsers
 
-Extract the whole ZIP before playing. Double-click Start Nightfront.cmd for solo or LAN play. Keep its window open while playing. If the browser does not open, copy the local address shown in the window into Chrome or Edge. For solo play you can also open index.html directly. Use the same browser and launch method to keep your settings and battle history.
+Open nightfront_pc_vVERSION.html directly in a modern browser for offline solo play or LAN battles. For browser-to-browser play on the same Wi-Fi or hotspot, the host sends the invitation, the guest pastes it and sends back the reply, and the host pastes that reply to connect. Both players must press Ready. Use a browser that supports WebRTC and share codes only with your opponent.
 
 Press F1 to view or change controls. Left-drag to select, Ctrl-click to add or remove a squad, and right-click the ground to move or an enemy to focus fire. Scroll or right-drag to pan. Press G, then a number, to pick a skill.
 
@@ -41,4 +52,6 @@ F2 opens solo modifiers. Unlimited armies may freeze the device or crash the gam
 
 Press F to advance with the main force and K to send ready fighters and bombers. C launches the demolition teams. D orders a retreat and recalls all jets. Use the arrow keys to turn tutorial pages and open Formations to see six mixed squads in action.
 
-For LAN play, both devices need the same game version and the same local network or hotspot. A PC or Android phone can host. Use the host address on the in-game room screen. The launcher address 127.0.0.1 only works on this PC. Allow TCP 38261 on trusted private networks if prompted. Keep both games in the foreground. The Windows package includes Node.js and its license in pc/LICENSE-node.txt.
+For Android or MCP cross-play, extract the entire extension ZIP and run `node pc/server.cjs` from Nightfront-PC with Node.js 22+ on Windows, macOS or Linux. Windows x64 users can also double-click Start Nightfront.cmd to use the bundled Node.js runtime (pc/LICENSE-node.txt). Keep the terminal open and use the address it prints if the browser does not open automatically.
+
+Both devices need the same game version and local network. A PC or Android phone can host. Use the IP address on the room screen. The browser address 127.0.0.1 only works on this PC. Allow TCP 38261 on trusted private networks if prompted. Keep both games in the foreground. To join as an MCP guest, see mcp/README.md.

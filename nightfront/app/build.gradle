@@ -2,16 +2,28 @@ plugins {
     id 'com.android.application' version '8.2.2'
 }
 
+// A standalone APK must carry the same notices as the desktop download.
+def noticesDir = layout.buildDirectory.dir('generated/nightfrontNotices')
+def syncNotices = tasks.register('syncNotices', Sync) {
+    from(rootProject.file('../LICENSE'))
+    from(rootProject.file('ANDROID.md'))
+    into(noticesDir)
+}
+tasks.matching { it.name == 'preBuild' }.configureEach {
+    dependsOn(syncNotices)
+}
+
 android {
     namespace 'com.nightfront.game'
     compileSdk 34
+    sourceSets.main.assets.srcDir(noticesDir)
 
     defaultConfig {
         applicationId 'com.nightfront.game'
         minSdk 26
         targetSdk 34
-        versionCode 18
-        versionName '1.5.0'
+        versionCode 19
+        versionName '1.6.0'
     }
 
     compileOptions {

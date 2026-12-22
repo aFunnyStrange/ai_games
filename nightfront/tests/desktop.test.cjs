@@ -11,7 +11,7 @@ const scripts = ["tactics.js", "sim.js", "tutorial.js", "desktop.js", "game.js"]
 
 // Exercise both the key dispatcher and the game handlers. Stub only presentation,
 // hit testing and browser services; orders still go through the real simulator.
-function desktop(storage = new Map()) {
+function desktop(storage = new Map(), services = {}) {
   const nodes = new Map(), orders = [], panning = [];
   const events={},pending=new Map(),timers=new Map();
   let state,hit,now=100,ready=false,nextId=1,offset=0;
@@ -29,6 +29,7 @@ function desktop(storage = new Map()) {
   function element(tag) {
     const classes = new Set(), events = {}, attributes=new Map();
     return {
+      isConnected:true,value:"",focus(){this.focused=true;},select(){this.selected=true;},
       dataset: {}, hidden: true, children: [], style: {setProperty() {}}, offsetWidth: 100,
       classList: {add: k => classes.add(k), remove: k => classes.delete(k), contains: k => classes.has(k),
         toggle: (k, flag) => flag ? classes.add(k) : classes.delete(k)},
@@ -74,9 +75,10 @@ function desktop(storage = new Map()) {
       key === "[data-spell]" ? $("#spells").children : panels[key] || [],
   });
   const game = vm.createContext({
+    ...services,
     document, innerWidth: 1000, innerHeight: 500, performance: {now: () => now},
     setTimeout(cb,delay) {timers.set(nextId,{cb,at:now+delay});return nextId++;}, clearTimeout(id) {timers.delete(id);},
-    requestAnimationFrame(cb) {if(ready)pending.set(nextId,cb);return nextId++;},cancelAnimationFrame(id){pending.delete(id);},
+    requestAnimationFrame(cb) {if(ready || services.WebPeer)pending.set(nextId,cb);return nextId++;},cancelAnimationFrame(id){pending.delete(id);},
     PointerEvent:class {constructor(type,args){Object.assign(this,args,{type,isTrusted:false});}},
     getComputedStyle:node=>node.style,
     addEventListener(type, fn) {events[type]=fn;},
@@ -117,6 +119,15 @@ function desktop(storage = new Map()) {
     $("#field").onpointerup({...e, clientX: end, clientY: end === x ? 200 : 300});
   }
   return {$, Sim:game.Sim,press,lift,tap,point,click,mouse,orders,panning,frame,toggle,events,
+    lanEvent:game.lanEvent,
+    hostRoom(){
+      const sent=[];
+      game.Room={desktop:true,host(){},close(){},send(text){sent.push(JSON.parse(text));}};
+      click({action:"lan"});
+      click({action:"host"});
+      game.lanEvent("connected","");
+      return {sent,receive:msg=>game.lanEvent("message",JSON.stringify(msg))};
+    },
     hit(node){hit=node;},button(data){return Object.assign(element("button"),{dataset:data});},
     get state(){return state;},offset(dx){offset=dx;},start(){click({action:"solo"});return state;}};
 }
@@ -126,6 +137,137 @@ test("the Android bridge leaves keyboard mouse input disabled",()=>{
   env.window=env;
   vm.runInContext(read("desktop.js"),env);
   assert.equal(env.Desktop,undefined);
+});
+
+function webRoom(host,clipboard) {
+  const calls=[],sent=[];
+  const WebPeer={desktop:true,host(){calls.push("host");},close(){calls.push("close");},
+    join(code){calls.push(["join",code]);},answer(code){calls.push(["answer",code]);},
+    send(text){sent.push(JSON.parse(text));}};
+  const g=desktop(new Map(),{WebPeer,navigator:{clipboard}});
+  const action=action=>g.click({action});
+  action("lan");
+  assert.match(g.$("#dialog").innerHTML,/浏览器直连/);
+  action(host?"host":"join");
+  return {...g,action,calls,sent,WebPeer,receive:m=>g.lanEvent("message",JSON.stringify(m))};
+}
+
+test("standalone browsers exchange codes at their own pace and then use the normal ready lobby",async()=>{
+  let copied="";
+  const h=webRoom(true,{async writeText(value){copied=value;}}),g=webRoom(false);
+  assert.deepEqual(h.calls,["close","host"]);
+  assert.equal(h.$("#peerIn").disabled,true);
+  h.lanEvent("offer","NF10.O.test");
+  assert.equal(h.$("#peerIn").disabled,false);
+  h.action("copyCode");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(copied,"NF10.O.test");
+  assert.equal(h.$('[data-action="copyCode"]').textContent,"已复制");
+  g.action("submitCode");
+  assert.match(g.$("#peerStatus").textContent,/先粘贴/);
+  g.$("#peerIn").value=" "+copied+"\n";
+  g.action("submitCode");
+  g.action("submitCode");
+  assert.deepEqual(g.calls,["close",["join",copied]]);
+  g.lanEvent("answer","NF10.A.test");
+  g.action("copyCode");
+  assert.equal(g.$("#peerOut").selected,true);
+  assert.match(g.$("#peerStatus").textContent,/Ctrl\+C/);
+  for(const browser of [h,g]){
+    browser.frame(60000);
+    assert.equal(browser.$("#match").hidden,true);
+    assert.deepEqual(browser.sent,[]);
+    assert.equal(browser.calls.length,2);
+  }
+  h.$("#peerIn").value=g.$("#peerOut").value;
+  h.action("submitCode");
+  assert.deepEqual(h.calls.at(-1),["answer","NF10.A.test"]);
+  h.lanEvent("connected","");
+  g.lanEvent("connected","");
+  g.receive(h.sent.shift());
+  g.action("ready");
+  h.receive(g.sent.shift());
+  h.action("ready");
+  h.sent.forEach(g.receive);
+  assert.equal(g.$("#match").hidden,false);
+  assert.equal(h.$("#match").hidden,false);
+});
+
+test("browser room text fields retain native editing and Escape closes the peer",()=>{
+  const g=webRoom(false), target={tagName:"TEXTAREA"};
+  assert.equal(g.press("KeyV",{target,ctrlKey:true}),false);
+  assert.equal(g.press("F3",{target}),false);
+  assert.equal(g.press("ArrowLeft",{target}),false);
+  g.$("#peerIn").value="NF10.O.test";
+  g.action("submitCode");
+  assert.equal(g.press("Escape",{target}),true);
+  assert.equal(g.calls.at(-1),"close");
+  g.lanEvent("answer","late");
+  assert.equal(g.$("#peerOut").value,"");
+  assert.match(g.$("#dialog").innerHTML,/浏览器直连/);
+});
+
+test("browser connection errors and a missing first lobby can be retried",()=>{
+  for(const connected of [true,false]) {
+    const g=webRoom(false);
+    g.$("#peerIn").value="NF10.O.test";
+    g.action("submitCode");
+    if(connected){
+      g.lanEvent("answer","NF10.A.test");
+      g.lanEvent("connected","");
+      g.frame(8000);
+      assert.match(g.$("#reason").textContent,/超时/);
+    }else{
+      g.lanEvent("error","邀请码或回执无效，请双方重新创建连接。");
+      assert.match(g.$("#reason").textContent,/邀请码/);
+    }
+    assert.equal(g.calls.at(-1),"close");
+    g.action("join");
+    assert.equal(g.$("#peerIn").disabled,false);
+  }
+});
+
+test("a browser send failure can close a room during ready or combat",()=>{
+  for(const combat of [false,true]){
+    const h=webRoom(true);
+    h.lanEvent("connected","");
+    h.receive({type:"ready",ready:true});
+    if(combat)h.action("ready");
+    h.WebPeer.send=()=>h.lanEvent("closed","传输拥堵，请重新连接");
+    if(combat)h.frame(100);
+    else h.action("ready");
+    assert.equal(h.$("#match").hidden,true);
+    assert.match(h.$("#reason").textContent,/传输拥堵/);
+  }
+});
+
+test("native IP room takes priority over WebPeer and a missing bridge suggests the standalone HTML",()=>{
+  const g=desktop(new Map(),{WebPeer:{desktop:true},Room:{desktop:true,close(){}}});
+  g.click({action:"lan"});
+  g.click({action:"join"});
+  assert.match(g.$("#dialog").innerHTML,/房主的局域网地址/);
+  const missing=desktop();
+  missing.click({action:"lan"});
+  assert.match(missing.$("#dialog").innerHTML,/独立 HTML/);
+});
+
+test("keyboard pointer can ready and unready in the LAN lobby before battle controls activate",()=>{
+  const g=desktop(), room=g.hostRoom();
+  g.tap("F3");
+  g.hit(g.button({action:"ready"}));
+  g.tap("Enter");
+  assert.deepEqual(room.sent.at(-1),{type:"lobby",ready:[true,false]});
+  g.tap("Enter");
+  assert.deepEqual(room.sent.at(-1),{type:"lobby",ready:[false,false]});
+  g.tap("Digit1");
+  g.tap("KeyA");
+  assert.equal(g.$("#match").hidden,true);
+  assert.deepEqual(g.orders,[]);
+  room.receive({type:"ready",ready:true});
+  g.tap("Enter");
+  assert.equal(g.$("#match").hidden,false);
+  assert.equal(room.sent.at(-1).type,"state");
+  assert.equal(room.sent.at(-1).s.time,0);
 });
 
 test("keyboard pointer opens a game from the menu and pans independently of the cursor",()=>{

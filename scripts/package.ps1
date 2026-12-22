@@ -20,23 +20,11 @@ if ($Game -in 'all','nightfront') {
         & .\gradlew.bat @flags :app:assembleDebug
         if ($LASTEXITCODE) { throw 'Failed to build Android APK' }
         & ./pc/package.ps1
+        Copy-Item -LiteralPath 'dist/Nightfront-PC.html' -Destination "$dist/nightfront_pc_v$version.html" -Force
         Copy-Item -LiteralPath 'dist/Nightfront-PC.zip' -Destination "$dist/nightfront_pc_v$version.zip" -Force
         Copy-Item -LiteralPath 'app/build/outputs/apk/debug/app-debug.apk' -Destination 'dist/Nightfront-debug.apk' -Force
-        $files = @{
-            'Nightfront-debug.apk' = 'dist/Nightfront-debug.apk'
-            'README.md' = 'ANDROID.md'
-            'LICENSE' = '../LICENSE'
-        }
-        $name = "$dist/nightfront_v$version.zip"
-        $tmp = "$name.$([guid]::NewGuid()).partial"
-        $archive = [IO.Compression.ZipFile]::Open($tmp,'Create')
-        try {
-            foreach ($entry in $files.GetEnumerator()) {
-                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $archive,(Resolve-Path -LiteralPath $entry.Value).Path,"nightfront/$($entry.Key)")
-            }
-        } finally { $archive.Dispose() }
-        Move-Item -LiteralPath $tmp -Destination $name -Force
+        # Preserve the APK exactly as signed by the Android build.
+        Copy-Item -LiteralPath 'dist/Nightfront-debug.apk' -Destination "$dist/nightfront_v$version.apk" -Force
     } finally { Pop-Location }
 }
 if ($Game -eq 'all') {

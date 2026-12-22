@@ -1,12 +1,15 @@
 # 夜幕战线 · Android
 
-解压后在 Android 8.0 及以上设备安装 Nightfront-debug.apk。这是签名调试包，同签名的旧版可以直接覆盖。安装前请确认来源，下载页列有压缩包的 SHA-256。
+在 Android 8.0 及以上设备下载 nightfront_v版本号.apk，直接打开安装。这是签名调试包，同签名的旧版可以直接覆盖。安装前请确认来源，下载页列有 APK 文件的 SHA-256。
 
-打开「新手教程」可学习镜头移动、拖放建筑和混编。局域网对战时让两台设备连接同一个 Wi-Fi 或热点，使用同版本。一方建房，另一方输入房间显示的 IPv4 地址。手机可直接当房主，也可加入 Windows 主机。
+打开「新手教程」可学习镜头移动、拖放建筑和混编。局域网对战时让两台设备连接同一个 Wi-Fi 或热点，使用同版本。一方建房，另一方输入房间显示的 IPv4 地址。双方都点「准备」后才会开战。在等待对方时可以取消准备或离开房间。
+
+手机可直接当房主，也可加入另一部手机或 PC 扩展包创建的 IP 房间。独立 HTML 的邀请码用于浏览器之间对战。要与外部 Agent 对战，请在手机或 PC 扩展包上建房，让 MCP 玩家作为普通访客加入。
+接入说明 https://github.com/aFunnyStrange/ai_games/blob/main/nightfront/mcp/README.md
 
 主界面齿轮和人机暂停菜单提供五个可选修改器，仅对人机玩家生效。无限兵力可能导致设备卡死或崩溃，请谨慎开启。本局只要开启过任一项，结算时就会列出使用记录并跳过战后复盘。
 
 遇到异常，重新进入主界面选择「导出日志」，弹窗会给出下载目录中的实际文件路径。
 
 游戏与反馈 https://github.com/aFunnyStrange/ai_games
-非商业使用与署名条款见随包的 LICENSE。
+非商业使用与署名条款见 APK 内的 assets/LICENSE 或 https://github.com/aFunnyStrange/ai_games/blob/main/LICENSE 。

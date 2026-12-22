@@ -26,7 +26,7 @@ const dense = args.includes("--dense");
 const territory = args.includes("--territory");
 const [portText = "38262", ip = "127.0.0.1"] = args.filter(a => !a.startsWith("--"));
 const port = Number(portText);
-const hello = 0x4E460009;
+const { HELLO:hello } = require("../pc/link.cjs");
 assert(Number.isInteger(port) && port > 0 && port < 65536, "Invalid port");
 assert(net.isIPv4(ip) && /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip),
   "Use loopback or a private IPv4 address");
@@ -526,6 +526,8 @@ function expand(send, finish) {
 
 function simulateHost(send, finish) {
   const s = sim.create({ ai:false, sandbox:args.includes("--repair") });
+  if (args.includes("--repair") || args.includes("--overtime"))
+    send({type:"state",s:sim.playerView(s,1)});
   let attackAt, pursuit = false;
   let repairCheck;
   if (args.includes("--repair")) {
@@ -619,7 +621,7 @@ function simulateHost(send, finish) {
   }
   return {
     receive(command) {
-      assert(["buy", "attack", "charge", "sell", "strike", "move", "skill"].includes(command.type), "Unknown command");
+      assert(["buy", "attack", "charge", "retreat", "sell", "strike", "move", "skill"].includes(command.type), "Unknown command");
       const reason = sim.command(s, 1, command);
       if (!reason && command.type === "skill" && command.id === "repair") repairCheck?.start();
       if (!reason && args.includes("--counter") && command.type === "buy" && command.id === "tank" && attackAt === undefined) {
@@ -669,7 +671,24 @@ function connect(socket) {
         console.log("Connected as", host ? "host" : "guest");
         const guest = dense ? denseMines : defend ? defendFront : territory ? expand :
           raid ? airRaid : strike ? frontline : orders ? squadOrders : observeGuest;
-        session = (host ? simulateHost : guest)(send, finish);
+        // The test peer readies only its own seat. Start scenario timeouts
+        // after the human has pressed Ready, not during the lobby.
+        if (host) send({type:"lobby",ready:[true,false]});
+        let requested=false;
+        session = {close(){},receive(message){
+          if(host) {
+            if(message.type!=="ready" || message.ready!==true)return;
+            send({type:"lobby",ready:[true,true]});
+            session=simulateHost(send,finish);
+          } else if(message.type==="lobby") {
+            if(!requested)send({type:"ready",ready:true});
+            requested=true;
+          } else {
+            assert(requested && message.type==="state", "Expected lobby before first state");
+            session=guest(send,finish);
+            session.receive(message);
+          }
+        }};
         heartbeat = setInterval(() => socket.write(word(0)), 2000);
       }
       while (pending.length >= 4) {

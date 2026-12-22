@@ -9,7 +9,7 @@ const {spawn} = require("node:child_process");
 const {LanLink, MAX_FRAME} = require("./link.cjs");
 
 const root = path.resolve(__dirname, "..");
-const assets = fs.existsSync(path.join(root, "index.html")) ? root : path.join(root, "app/src/main/assets");
+const assets = path.join(root, "app/src/main/assets");
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 38260;
 const mime = {".js":"application/javascript", ".css":"text/css", ".html":"text/html"};

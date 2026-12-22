@@ -37,10 +37,13 @@
   const updateSound = () => all(".sound").forEach(n=>n.innerHTML=icon(Sfx.enabled()?"sound":"mute"));
   updateSound();
   const desktop=window.Desktop;
+  const browserRoom=!window.Room && window.WebPeer;
+  if(browserRoom)window.Room=browserRoom;
   $("#exportLogs").hidden=typeof window.Room?.exportLogs!=="function";
   $("#keyboard").hidden=!desktop;
 
   let s=null, side=0, mode="home", page="", started=false, paused=false, finished=false;
+  let lobby=null;
   let lesson=null;
   let speed=1, lastSeq=0, queueKey="", ip="", toastTimer, hideZoom, selected=null;
   let plan=null,tracking=null,chargePending=false,retreatPending=false,raidPending=false,routeIndex=-1;
@@ -667,6 +670,7 @@
     gesture=lastTap=null;
     cancelSelection();
     dismiss();
+    lobby=null;
     mode=which;
     side=which==="guest"?1:0;
     s=state||Sim.create(solo()?{difficulty}:{ai:false});
@@ -703,6 +707,7 @@
     cancelSelection();
     window.Room?.close();
     s=null; mode="home"; paused=false; finished=false;
+    lobby=null;
     $("#toast").hidden=true;
     $("#match").hidden=true;$("#home").hidden=false;
     dismiss();
@@ -778,6 +783,7 @@
         if(action.type==="charge")chargePending=true;
         if(action.type==="retreat")retreatPending=true;
         Room.send(JSON.stringify(action));
+        if(!s)return; // A browser send error can close the room synchronously.
       }
     } else error=Sim.command(s,side,action);
     window.Diagnostics?.order(action,error);
@@ -807,19 +813,93 @@
 
   function lan() {
     window.Room?.close();
+    lobby=null;
     mode="home";
-    if(!window.Room)return modal("lan","局域网对战","<p>请先解压 PC 联机包，双击「启动夜幕战线.cmd」。</p><p>单文件 HTML 可离线玩人机对战。</p>"+row(option("back","返回",true)));
+    if(!window.Room)return modal("lan","局域网对战","<p>请打开独立 HTML 或 PC 扩展包开始联机。</p>"+row(option("back","返回",true)));
+    if(browserRoom)return modal("lan","局域网对战",
+      '<div class="peerIntro">'+icon("wifi")+'<b>浏览器直连</b></div>'+
+      '<p>双方在同一 Wi-Fi 或热点下打开同版本 HTML。房主发送邀请码，来宾发回回执。</p>'+
+      '<p class="peerNote">要通过 IP 连接手机应用或接入 MCP，请使用 PC 扩展包。</p>'+
+      row(option("join","加入房间"),option("host","创建房间",true)));
     modal("lan","局域网对战","<p>电脑和手机均可创建或加入房间。两台设备请使用同一版本，连入同一局域网或热点。</p><p>一人创建房间，另一人输入房主显示的地址加入。</p>"+
       row(option("join","加入房间"),option("host","创建房间",true)));
+  }
+  // In the standalone browser build the two players exchange codes by hand.
+  // The normal lobby and its response timeout start only once the link is open.
+  function codeRoom(hosting) {
+    const step=(number,out,label,action,title)=>'<section><label for="'+(out?"peerOut":"peerIn")+'"><b>'+number+
+      '</b>'+label+'</label><textarea id="'+(out?"peerOut":"peerIn")+'" autocomplete="off" autocapitalize="off" '+
+      'spellcheck="false" maxlength="32768"'+(out?" readonly":"")+'></textarea>'+option(action,title,!out)+'</section>';
+    const send=step(hosting?1:2,true,hosting?"发送邀请码给来宾":"发送回执给房主","copyCode",hosting?"复制邀请码":"复制回执");
+    const receive=step(hosting?2:1,false,hosting?"粘贴来宾回执":"粘贴房主邀请码","submitCode",hosting?"确认连接":"生成回执");
+    modal(hosting?"webHost":"webJoin",hosting?"创建房间":"加入房间",
+      '<div id="webRoom">'+(hosting?send+receive:receive+send)+'</div>'+
+      '<div class="peerFooter"><div id="peerStatus" role="status"></div>'+option("back","退出房间")+'</div>',false);
+    $('[data-action="copyCode"]').disabled=true;
+    $('[data-action="submitCode"]').disabled=hosting;
+    $("#peerIn").disabled=hosting;
+    $("#peerStatus").textContent=hosting?"正在生成邀请码…":"粘贴完整邀请码，再生成回执。";
+  }
+  function showCode(code,hosting) {
+    $("#peerOut").value=code;
+    $('[data-action="copyCode"]').disabled=false;
+    if(hosting) {
+      $("#peerIn").disabled=false;
+      $('[data-action="submitCode"]').disabled=false;
+    }
+    $("#peerStatus").textContent=hosting?"请发送邀请码，等待来宾回执。":"请发回回执，等待房主连接。";
+  }
+  async function copyCode() {
+    const field=$("#peerOut"), button=$('[data-action="copyCode"]');
+    if(!field?.value)return;
+    let copied=false;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      copied=true;
+    } catch {
+      // Local files and embedded browsers can lack Clipboard API access.
+      if(!field.isConnected)return;
+      field.focus();
+      field.select();
+      try {copied=document.execCommand("copy");} catch {}
+    }
+    if(!field.isConnected)return;
+    if(copied)button.textContent="已复制";
+    else $("#peerStatus").textContent="已选中，请用 Ctrl+C 或 ⌘C 复制。";
+  }
+  function submitCode() {
+    const hosting=page==="webHost";
+    if(!browserRoom || (!hosting && page!=="webJoin"))return;
+    const field=$("#peerIn");
+    if(field.disabled)return;
+    const code=field.value.trim();
+    if(!code) {
+      $("#peerStatus").textContent=hosting?"请先粘贴回执。":"请先粘贴邀请码。";
+      field.focus();
+      return;
+    }
+    field.disabled=true;
+    $('[data-action="submitCode"]').disabled=true;
+    $("#peerStatus").textContent=hosting?"正在连接…":"正在生成回执…";
+    if(hosting)Room.answer(code);
+    else {
+      mode="webJoining";
+      Room.join(code);
+    }
   }
   function host() {
     if(!window.Room)return toast("请使用联机启动程序");
     mode="hosting";
-    modal("hosting","等待对手","<p>请对方在「加入房间」中输入以下地址</p><div id='address'>正在创建房间…</div><p>两端保持前台，连接后自动开战</p>"+row(option("back","取消等待")));
+    if(browserRoom) {
+      codeRoom(true);
+      return Room.host();
+    }
+    modal("hosting","等待对手","<p>请对方在「加入房间」中输入以下地址</p><div id='address'>正在创建房间…</div><p>请保持游戏在前台，双方准备后开战。</p>"+row(option("back","取消等待")));
     Room.host();
   }
   function join() {
     mode="home";
+    if(browserRoom)return codeRoom(false);
     const keys=["1","2","3","4","5","6","7","8","9",".","0","⌫"];
     const pad=keys.map(k=>'<button data-key="'+k+'">'+k+'</button>').join("");
     modal("join","加入房间",'<div id="dial"><div id="pad">'+pad+'</div><div><p>房主的局域网地址</p><div id="ip"></div>'+option("connect","连接",true)+"</div></div>");
@@ -836,10 +916,74 @@
   }
   function disconnect(reason) {
     if(mode==="home" || solo() || finished)return;
-    const retry=mode==="joining"?"join":"lan";
+    const retry=mode==="joining" || mode==="webJoining" || mode==="guestLobby"?"join":"lan";
     home();
     modal("dropped","连接已中断","<p id='reason'></p>"+row(option("home","主界面"),option(retry,"重新连接",true)));
     $("#reason").textContent=reason;
+  }
+  // The host owns both ready flags. No simulation, build queue, fog state
+  // or battle timer exists until both players agree to start.
+  function openLobby(mine,ready) {
+    mode=mine?"guestLobby":"hostLobby";
+    lobby={mine,ready,pending:null,mcpGuest:false};
+    const seat=(role,index)=>'<div class="seat '+(mine===index?"local":"remote")+'">'+
+      '<div><b id="'+role+'Role">'+(index?"来宾":"房主")+'</b><small>'+(mine===index?"我方":"对手")+'</small></div>'+
+      '<strong id="'+role+'Ready"></strong></div>';
+    modal("lobby","对战准备",
+      '<div id="lobby">'+seat("host",0)+icon("battle")+seat("guest",1)+'</div>'+
+      '<p id="lobbyHint" aria-live="polite"></p>'+
+      row(option("leaveLobby","退出房间"),option("ready","准备",true)),false);
+    lobbyHud();
+  }
+  function lobbyHud() {
+    const {mine,ready,pending}=lobby;
+    const starting=ready.every(Boolean);
+    $("#guestRole").textContent=lobby.mcpGuest?"MCP 代理":"来宾";
+    ["#hostReady","#guestReady"].forEach((key,i)=>{
+      const status=$(key);
+      status.textContent=ready[i]?"已准备":"未准备";
+      status.classList.toggle("confirmed",ready[i]);
+    });
+    const button=$('[data-action="ready"]');
+    button.disabled=starting || pending!==null;
+    button.setAttribute("aria-pressed",String(ready[mine]));
+    button.textContent=starting?"即将开战":pending!==null?"确认中…":ready[mine]?"取消准备":"准备";
+    $("#lobbyHint").textContent=starting?"双方已准备，正在进入战场…":
+      pending!==null?"正在同步准备状态…":ready[mine]?"等待对方准备。":
+      ready[1-mine]?"对方已准备，点击准备立即开战。":"双方准备后开战，等待期间不计时。";
+  }
+  function broadcastLobby() {
+    Room.send(JSON.stringify({type:"lobby",ready:lobby.ready}));
+    if(!lobby)return;
+    if(!lobby.ready.every(Boolean))return lobbyHud();
+    start("host");
+    sendState();
+  }
+  function toggleReady() {
+    if(page!=="lobby" || !lobby || lobby.pending!==null || lobby.ready.every(Boolean))return;
+    if(mode==="hostLobby") {
+      lobby.ready[0]=!lobby.ready[0];
+      broadcastLobby();
+    } else {
+      lobby.pending=!lobby.ready[1];
+      lastReceive=performance.now();
+      lobbyHud();
+      Room.send(JSON.stringify({type:"ready",ready:lobby.pending}));
+    }
+  }
+  function receiveLobby(ready) {
+    if(!Array.isArray(ready) || ready.length!==2 || ready.some(v=>typeof v!=="boolean"))
+      return disconnect("无法读取对战数据，请重新连接");
+    // The host can acknowledge a request, never make the guest ready by itself.
+    const previous=lobby?.ready[1]??false;
+    if(ready[1]!==previous && ready[1]!==lobby?.pending)
+      return disconnect("无法读取对战数据，请重新连接");
+    if(!lobby)return openLobby(1,ready);
+    if(lobby.ready.every(Boolean))return;
+    if(ready[1]===lobby.pending || ready.every(Boolean))lobby.pending=null;
+    lobby.ready=ready;
+    if(ready.every(Boolean))lastReceive=performance.now();
+    lobbyHud();
   }
   function sendState() {
     Room.send(JSON.stringify({type:"state",s:Sim.playerView(s,1)}));
@@ -871,30 +1015,55 @@
   }
   window.lanEvent=(type,data)=>{
     if(mode==="home" || solo() || finished)return;
+    if(browserRoom) {
+      if(type==="offer" && page==="webHost")return showCode(data,true);
+      if(type==="answer" && page==="webJoin")return showCode(data,false);
+      if(type==="connected" && mode==="webJoining") {
+        mode="joining";
+        lastReceive=performance.now();
+        $("#peerStatus").textContent="正在连接…";
+        return;
+      }
+    }
     if(type==="hosting" && page==="hosting") {
       $("#address").textContent=data?data.split(",").join("　"):"未检测到地址，请检查 Wi-Fi 或热点";
     }
     if(type==="error"||type==="closed")return disconnect(data);
-    if(type==="connected" && mode==="hosting") {start("host");sendState();}
+    if(type==="connected" && mode==="hosting") {
+      openLobby(0,[false,false]);
+      return broadcastLobby();
+    }
     if(type!=="message")return;
     try {
       const m=JSON.parse(data);
-      if(mode==="host") {
+      if(mode==="hostLobby") {
+        if(m.type==="player" && m.kind==="mcp") {
+          lobby.mcpGuest=true;
+          lobbyHud();
+        }
+        if(m.type!=="ready" || typeof m.ready!=="boolean" || Object.keys(m).length!==2)return;
+        if(m.ready===lobby.ready[1])return;
+        lobby.ready[1]=m.ready;
+        broadcastLobby();
+      } else if(mode==="joining" || mode==="guestLobby") {
+        if(m.type==="lobby")return receiveLobby(m.ready);
+        if(!lobby?.ready.every(Boolean) || m.type!=="state" || !validState(m.s) ||
+           m.s.time!==0 || m.s.tick!==0 || m.s.winner!==null)return disconnect("对方游戏版本不兼容");
+        start("guest",m.s);
+      } else if(mode==="host") {
         if(!["attack","retreat","charge","buy","sell","strike","move","skill"].includes(m.type))return;
         const error=Sim.command(s,1,m);
         if(error)Room.send(JSON.stringify({type:"error",error}));
-      } else if(mode==="guest" || mode==="joining") {
+      } else if(mode==="guest") {
+        if(m.type==="lobby" || m.type==="ready")return;
         if(m.type==="error"){
           if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
           return toast(String(m.error).slice(0,38));
         }
         if(m.type!=="state" || !validState(m.s))return disconnect("对方游戏版本不兼容");
-        if(mode==="joining")start("guest",m.s);
-        else {
-          s=m.s;
-          window.Diagnostics?.update(s);
-          if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
-        }
+        s=m.s;
+        window.Diagnostics?.update(s);
+        if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
         lastReceive=performance.now();
         if(s.winner!==null){hud();results();}
       }
@@ -909,7 +1078,7 @@
     if(page==="compare" && returnGuide)return guide();
     if(page==="review" && finished)return results(true);
     if((page==="guide" || page==="bindings" || page==="settings") && s)return pause();
-    if(page==="hosting" || page==="join")return lan();
+    if(["hosting","join","webHost","webJoin","lobby"].includes(page))return lan();
     if(page==="joining"){Room.close();return join();}
     if(page==="result" || page==="dropped")return home();
     if(showing()){dismiss();paused=false;now=performance.now();return;}
@@ -937,6 +1106,7 @@
   };
   const actions={
     settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
+    ready:toggleReady,leaveLobby:lan,copyCode,submitCode,
     language:()=>Locale.toggle(),
     bindings(){
       if(s && solo())paused=true;
@@ -1622,7 +1792,9 @@
       return;
     }
     animation+=dt*(s?speed:1);
-    if((mode==="joining"||mode==="guest") && timestamp-lastReceive>7500)return disconnect("等待房主响应超时");
+    const awaitingHost=mode==="joining" || mode==="guest" ||
+      (mode==="guestLobby" && (lobby.pending!==null || lobby.ready.every(Boolean)));
+    if(awaitingHost && timestamp-lastReceive>7500)return disconnect("等待房主响应超时");
     if(s && started) {
       if(side===0) {
         Sim.step(s,dt*speed);
@@ -1635,7 +1807,10 @@
         if(!jet || jet.returning)tracking=null;
         else Renderer.center((side?Sim.WIDTH-jet.x:jet.x)+102);
       }
-      if(mode==="host" && (timestamp-lastSend>=62 || s.winner!==null))sendState();
+      if(mode==="host" && (timestamp-lastSend>=62 || s.winner!==null)) {
+        sendState();
+        if(!s)return;
+      }
       const tick=Math.floor(s.time*10);
       if(tick!==uiTick){
         hud();uiTick=tick;
