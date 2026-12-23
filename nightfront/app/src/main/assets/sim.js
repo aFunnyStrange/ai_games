@@ -31,11 +31,18 @@
   const BUILD_MIN = 230;
   const BUILD_MAX = LINES[0] + 190;
   const OVERTIME = 780;
+  const SIEGE = Object.freeze({seconds:900, income:1.25, production:1.2, cooldown:.8, damage:1.15});
+  const cooldownFor = (s,side,seconds) => s.attacker===side ? Math.round(seconds*SIEGE.cooldown*FPS)/FPS : seconds;
+  const incomeOf = (s,side,m,f) => Math.round(incomeFor(m,f)*(s.attacker===side?SIEGE.income:1));
+  function siegeInfo(attacker,side,time=0){
+    return attacker===0 || attacker===1 ? {role:attacker===side?"attack":"defend",
+      remaining:Math.max(0,Math.ceil(SIEGE.seconds-time)),attackBonuses:SIEGE} : {};
+  }
   const MAX_QUEUE = 6;
   const MAX_ARMY = 120;
   const MAX_INDUSTRY_LEVEL = 3;
   const ESCORT = { radius:280, seconds:3, damage:.4 };
-  const SONIC_INTERCEPT = {radius:192, seconds:1.2};
+  const SONIC_INTERCEPT = {radius:192, seconds:1.3};
   const STRIKE_WIDTH = SCREEN;
   const STRIKE_BOMBS = 13;
   const catalog = Object.create(null);
@@ -261,6 +268,10 @@
   const mirror = (side, x) => side === 0 ? x : WIDTH - x;
   const economy = id => !!catalog[id].income;
   const targetClass = u => u.parachute ? "air" : u.id === "base" ? "build" : def(u).kind;
+  // Depth is a ground formation slot, never a flight altitude. Keep
+  // demolition vehicles on their separate escort/charge orders.
+  const armored = d => d.kind==="armor" && d.speed && !d.altitude && !d.suicide;
+  const rankLane = (u,height) => u.file ? -u.file : Math.round(u.y/height);
   const escortTank = u => u.id === "tank" || u.id === "apocalypse" || u.id === "behemoth";
 
   // The commander changes its decisions, never the team's production or combat rules.
@@ -272,7 +283,7 @@
     { name: "噩梦", hint: "对比经济与战损，九成决策选择当前评分最高的战术", first: .5, wave: 30, interval: 11, think: .5 },
   ];
 
-  function create({ ai = true, difficulty = 1, seed = Date.now(), sandbox = false } = {}) {
+  function create({ ai = true, difficulty = 1, seed = Date.now(), sandbox = false, attacker = null } = {}) {
     const level = Number.isInteger(difficulty) && difficulties[difficulty] ? difficulty : 1;
     const config = difficulties[level];
     const s = {
@@ -281,6 +292,7 @@
       teams: [], units: [], wings: [], shots: [], events: [], nextUid: 1, seq: 0,
       sandbox, history: [], milestones: [], control:Array(SECTORS).fill(0),
     };
+    if(!sandbox && (attacker===0 || attacker===1))s.attacker=attacker;
     for (const side of [0, 1]) {
       s.teams.push({
         uid: -1 - side, id: "base", side, x: mirror(side, 95), y: 0, vision: 0, sightBands: [],
@@ -289,10 +301,27 @@
         towerCounts:Array(SECTORS).fill(0), garrisons:{}, stand:0,
         kills: 0, queue: [], buyReady: {}, energy: 0, strikeReadyAt: 0, strike: null,
       });
+      if(side===s.attacker){
+        // The attacker's team record holds production and orders only.
+        // Its entry point is neither a combat unit nor a destructible HQ.
+        const t=s.teams[side];
+        t.entry=true;
+        t.buildEdge=6*SCREEN;
+        t.line=4;
+        t.stats.peakArmy=0;
+        refreshEconomy(s,side);
+        continue;
+      }
       if (!sandbox) {
         fortify(s, side);
       }
       for (const id of ["tank", "rifle", "rifle"]) spawn(s, side, id);
+    }
+    if(s.attacker!==undefined){
+      const guard=s.teams[1-s.attacker];
+      guard.scouting=GAPS.map(g=>g.ticks);
+      guard.scoutReach=GAPS.map(g=>g.required);
+      milestone(s,s.attacker,"限时进攻");
     }
     Tactics.init(s);
     if (!sandbox) advanceLines(s);
@@ -350,7 +379,7 @@
     const economy = economySnapshot(s);
     return { time:s.time, teams:s.teams.map((t,i) => {
       const { spent, losses, damage } = t.stats;
-      return { ...economy[i], spent, losses, damage, hp:t.hp, kills:t.kills,
+      return { ...economy[i], spent, losses, damage, hp:t.entry?0:t.hp, kills:t.kills,
         army:armyCount(s,i), edge:t.buildEdge, line:t.line };
     }) };
   }
@@ -374,6 +403,7 @@
       dealtValueByUnit:{...t.stats.dealtValueByUnit}, lostValueByUnit:{...t.stats.lostValueByUnit},
       repairsByUnit:{...t.stats.repairsByUnit}
     })) };
+    if(s.attacker!==undefined)result.attacker=s.attacker;
     if (s.usedModifiers) result.modifiers = {...s.usedModifiers};
     return result;
   }
@@ -381,8 +411,8 @@
   // Positive identifiers are the original batteries. Negative identifiers
   // distinguish field fortifications without changing fixed-line objectives.
   const activeLine = t => t.forward ? -t.forward : t.line;
-  const defensePoint = t => t.forward ? t.outposts[t.forward] : LINES[t.line-1];
-  const protectedTarget = (s,u) => (u.id === "base" ? 4 : u.line || 0) >
+  const defensePoint = t => t.forward ? t.outposts[t.forward] : t.entry ? Math.min(t.buildEdge-160,LINES[0]) : LINES[t.line-1];
+  const protectedTarget = (s,u) => (u.id==="base" && s.attacker===u.side) || (u.id === "base" ? 4 : u.line || 0) >
     (s.teams[u.side].forward ? 0 : s.teams[u.side].line);
 
   function recharge(team, points) {
@@ -414,6 +444,7 @@
   function deal(s, shot, u, damage) {
     if (protectedTarget(s,u) || u.returning || damage <= 0 || u.hp <= 0) return 0;
     startPass(u);
+    if(s.attacker!==undefined && shot.side===s.attacker && catalog[shot.id]?.speed)damage=Math.round(damage*SIEGE.damage);
     if (u.id!=="base" && shot.id!=="base" && shot.id!=="strike" && shot.side!==u.side) {
       const source=s.teams[shot.side], target=s.teams[u.side];
       if(source.combatSupply)damage=Tactics.combatModifier(s,source,"assault",shot.fixedTower,damage);
@@ -503,6 +534,8 @@
   function sectorStatus(s,side,i) {
     const world=mapSector(side,i), towers=outpostCount(s,side,i);
     const line=fixedLine(s,world);
+    if(s.attacker!==undefined && world===mapSector(s.attacker,0))
+      return {kind:"entry",owner:s.attacker,line:0,towers};
     if (!world || world===SECTORS-1 || line)
       return {kind:line?"fixed":"base",owner:world<SECTORS/2?0:1,line,towers};
     const control=s.control[world];
@@ -657,6 +690,9 @@
         if (!mobile(q.id)) occupied[team.side] = Math.max(occupied[team.side], q.position);
       }
     }
+    // An attacker cannot lose the deployment strip. Reserve a border
+    // between the strip and the furthest possible defender construction.
+    if(s.attacker!==undefined)occupied[s.attacker]=Math.max(occupied[s.attacker],SCREEN);
     const reach = column.map((x, side) => Math.max(0, Math.min(Math.floor(x),
       Math.floor(WIDTH - borderGap - Math.max(BUILD_MIN, occupied[1 - side])))));
     for (const t of s.teams) {
@@ -766,7 +802,7 @@
   // never advance the strike line. The returned interval is always in world space.
   function front(s, side) {
     let front = 0;
-    let fallback = mirror(side, s.teams[side].x);
+    let fallback = side===s.attacker ? defensePoint(s.teams[side]) : mirror(side, s.teams[side].x);
     for (const u of s.units) {
       if (u.side !== side || u.y || u.hp <= 0) continue;
       const x = mirror(side, u.x);
@@ -851,7 +887,7 @@
       if (error) return error;
       const team = s.teams[side];
       if (!freeSkills(s, side)) team.energy = 0;
-      team.strikeReadyAt = (s.tick + 40 * FPS) / FPS;
+      team.strikeReadyAt = (s.tick + cooldownFor(s,side,40)*FPS) / FPS;
       if (team.strike) (team.earlierStrikes ??= []).push(team.strike);
       team.strike = { start: s.time, ...strikeZone(s, side) };
       team.stats.skills.strike = (team.stats.skills.strike || 0) + 1;
@@ -871,7 +907,7 @@
       stats.spent += paid;
       stats.orders[id] = (stats.orders[id] || 0) + 1;
       if (stats.orders[id] === 1) milestone(s,side,"首次生产" + catalog[id].name);
-      team.buyReady[id] = (s.tick + catalog[id].cooldown * FPS) / FPS;
+      team.buyReady[id] = (s.tick + cooldownFor(s,side,catalog[id].cooldown) * FPS) / FPS;
       team.queue.push(order);
       if (mobile(id)) stats.peakArmy = Math.max(stats.peakArmy,armyCount(s,side));
       if (!mobile(id)) clearSite(s, side, order);
@@ -891,7 +927,7 @@
         if (dropId != null) team.retreatDropId = dropId;
         withdraw(s,side,troops);
         const line = team.line;
-        milestone(s,side,team.forward ? "全军撤回前哨防线" : line > 3 ? "全军撤回基地" : "全军撤回第 " + line + " 道防线");
+        milestone(s,side,team.forward ? "全军撤回前哨防线" : team.entry ? "全军撤回集结点" : line > 3 ? "全军撤回基地" : "全军撤回第 " + line + " 道防线");
       }
       return "";
     }
@@ -975,7 +1011,7 @@
         else if (!u.returning) u.destination=mirror(side,Math.min(mirror(side,u.x),staging(s,side)+210));
         continue;
       }
-      const lane = Math.round(u.y / 60);
+      const lane = rankLane(u,60);
       if (!ranks.has(lane)) ranks.set(lane,[]);
       ranks.get(lane).push(u);
     }
@@ -984,7 +1020,7 @@
         mirror(side,a.x)-mirror(side,b.x));
       const span = rank.reduce((n,u) => n+def(u).width+6,0);
       const scale = Math.min(1,(front-130)/span,720/span);
-      let x = front-span*scale;
+      let x = front-span*scale-Math.min((rank[0].file||0)*18,Math.max(0,front-span*scale-95));
       for (const u of rank) {
         const width = (def(u).width+6)*scale;
         u.destination = mirror(side,x+width/2);
@@ -1044,7 +1080,7 @@
       if (!moving && def(u).rammer) u.ramming=true;
       if (target !== undefined) u.focusUid = target;
       if (moving) {
-        const lane = Math.round(u.y / 60);
+        const lane = rankLane(u,60);
         if (!ranks.has(lane)) ranks.set(lane, []);
         ranks.get(lane).push(u);
       }
@@ -1057,7 +1093,7 @@
       const widths = rank.map(u => def(u).width + 5);
       const span = widths.reduce((a,b) => a+b, 0);
       const scale = Math.min(1, 620 / span);
-      let pos = Math.max(90, Math.min(WIDTH - 90 - span * scale, action.position - span * scale / 2));
+      let pos = Math.max(90, Math.min(WIDTH - 90 - span * scale, action.position - (ranks.size > 1 ? (rank[0].file||0)*18 : 0) - span * scale / 2));
       rank.forEach((u,i) => {
         u.destination = mirror(side, pos + widths[i] * scale / 2);
         pos += widths[i] * scale;
@@ -1077,6 +1113,7 @@
     }
     for (const ally of s.units) {
       if (ally === u || ally.returning || ally.side !== u.side || !mobile(ally.id)) continue;
+      if ((ally.file||0)!==(u.file||0))continue;
       if (Math.abs(ally.y - u.y) >= (def(ally).group === "fleet" || def(u).group === "fleet" ? 54 : 32)) continue;
       obstacles.push({ x: mirror(u.side, ally.station ?? ally.x),
         radius: (def(u).width + def(ally).width) / 2 + 8, weight: 100 });
@@ -1090,8 +1127,9 @@
     // Keep new defenders inside the last foothold. A full squad or a large
     // aircraft may have to share space when the enemy reaches the HQ.
     const start = atHQ ? mirror(u.side,team.x) : rear ? Math.max(122,anchor - 300) : anchor + 190;
-    const end = atHQ ? Math.min(team.buildEdge,345) : rear ? anchor + 320 :
+    const limit = atHQ ? Math.min(team.buildEdge,345) : rear ? anchor + 320 :
       team.forward ? Math.min(team.buildEdge,anchor+890) : anchor + 890;
+    const end=team.entry?Math.min(team.buildEdge,limit):limit;
     const extent = Math.min(def(u).width / 2 + padding, (end - start) / 2);
     for (let x = start + extent; x <= end - extent; x += 3) {
       let score = Math.abs(x - preferred);
@@ -1141,16 +1179,16 @@
         if (u.id==="factory") u.rateBonus=0;
         continue;
       }
-      const old = incomeFor(mines,factories);
+      const old = incomeOf(s,side,mines,factories);
       if (u.id === "mine") mines += u.stacks || 1;
       else {
         const prior=rateFor(factories);
         factories += u.stacks || 1;
-        u.rateBonus=rateFor(factories)-prior;
+        u.rateBonus=(rateFor(factories)-prior)*(side===s.attacker?SIEGE.production:1);
       }
-      u.income = incomeFor(mines,factories) - old;
+      u.income = incomeOf(s,side,mines,factories) - old;
     }
-    team.income = incomeFor(mines,factories);
+    team.income = incomeOf(s,side,mines,factories);
     team.stats.peakIncome = Math.max(team.stats.peakIncome,team.income);
   }
 
@@ -1205,6 +1243,14 @@
       uid: s.nextUid++, side, id, x: 0, y: d.altitude, hp: d.hp, maxHp: d.hp,
       cooldown: .25, holding, moving: false,
     };
+    if(armored(d)){
+      const sizes=[0,0,0];
+      for(const v of s.units)if(v.side===side && v.hp>0 && armored(def(v)) &&
+          !!def(v).arc===!!d.arc && (v.holding || Math.abs(mirror(side,v.x)-s.teams[side].buildEdge)<400))
+        sizes[v.file||0]+=v.id===id?4:1;
+      const file=sizes.indexOf(Math.min(...sizes));
+      if(file)u.file=file;
+    }
     if(d.droneCap)Object.assign(u,{drones:d.droneCap,inFlight:0,rebuild:0});
     if (!mobile(id)) {
       if (paid !== undefined) u.costBasis = paid;
@@ -1212,7 +1258,7 @@
       u.x = mirror(side, position);
       if (economy(id)) { u.level=0; u.stacks=1; }
     } else if (holding) {
-      u.x = reservePosition(s, u, position ?? (staging(s,side) + (d.flyby ? 240 : targetClass(u) === "inf" ? 488 : 400)));
+      u.x = reservePosition(s, u, position ?? (staging(s,side) + (d.flyby ? 240 : targetClass(u) === "inf" ? 488 : 400) - (u.file||0)*18));
       // Opening garrisons stay at home. Reinforcements defend automatically
       // without spending their first player-directed deployment bonus.
       if (reinforcement && !d.flyby && !d.suicide) u.post = u.x;
@@ -1231,7 +1277,7 @@
     const lines = new Map();
     for (const u of s.units) {
       if (u.side !== team.side || u.post === undefined) continue;
-      const lane = Math.round(u.y / 64);
+      const lane = rankLane(u,64);
       if (!lines.has(lane)) lines.set(lane, []);
       lines.get(lane).push(u);
     }
@@ -1241,25 +1287,26 @@
     const depth = d => d.droneCap ? 240 : d.heal ? 105 : d.arc || d.range >= 300 ? 125 : d.kind === "inf" && d.range > 140 ? 32 : 0;
     for (const [lane, units] of lines) {
       units.sort((a,b) => depth(def(a)) - depth(def(b)) || unitKey(a) - unitKey(b) || b.uid - a.uid);
-      let rear = edge;
+      const front=edge+Math.min(0,lane)*18;
+      let rear = front;
       for (const u of units) {
         const d = def(u);
-        let x = Math.min(rear, edge - depth(d)) - d.width / 2;
-        if (!lane) {
+        let x = Math.min(rear, front - depth(d)) - d.width / 2;
+        if (lane<=0) {
           for (const site of ground) {
             const distance = (catalog[site.id].width + d.width) / 2 + 5;
             if (Math.abs(x - site.position) < distance) x = site.position - distance;
           }
         }
         u.post = mirror(team.side, x);
-        rear = x - d.width / 2 - 6;
+        rear = armored(d)?x-d.width*.13:x-d.width/2-6;
       }
       // A dense line may share ground with fortifications. Compress the
       // formation instead of sending its rear ranks off the map.
       const space = Math.min(s.sandbox ? 590 : 880, edge - 165);
       if (edge - rear > space) {
         const scale = space / units.reduce((sum, u) => sum + def(u).width + 6, 0);
-        rear = edge;
+        rear = front;
         for (const u of units) {
           const width = (def(u).width + 6) * Math.min(1, scale);
           u.post = mirror(team.side, rear - width / 2);
@@ -1274,7 +1321,7 @@
     for (const u of s.units) {
       if (u.side === side && u.hp > 0 && u.id === "factory" && !(u.empUntil > s.time)) factories += u.stacks || 1;
     }
-    return rateFor(factories);
+    return rateFor(factories)*(s.attacker===side?SIEGE.production:1);
   }
 
   function production(s, team) {
@@ -1371,10 +1418,13 @@
       if (ally.side !== u.side || ally.parachute || ally.motherUid || ally.holding || ally.guard || ally.destination !== undefined ||
           !mobile(ally.id) || def(ally).flyby || def(ally).rammer) continue;
       if (Math.abs(ally.y - u.y) >= (def(ally).group === "fleet" || d.group === "fleet" ? 54 : 32)) continue;
+      if ((ally.file||0)!==(u.file||0))continue;
       if (def(ally).heal && ally.id !== u.id) continue;
+      if (armored(d) && d.speed>def(ally).speed)continue;
       const gap = (ally.x - u.x) * (u.side ? -1 : 1);
       const packed = d.squad > 3 && u.squadId != null && u.squadId === ally.squadId;
-      if (gap <= 0 || gap >= closest || gap >= (d.width + def(ally).width) * (packed ? .3 : .45)) continue;
+      const spacing=armored(d) && armored(def(ally)) ? .23 : packed ? .3 : .45;
+      if (gap <= 0 || gap >= closest || gap >= (d.width + def(ally).width)*spacing) continue;
       nearest = ally;
       closest = gap;
     }
@@ -1491,7 +1541,8 @@
     // Store the firing platform separately from the muzzle. A fast aircraft can
     // cross overhead between the moment of firing and the predicted intercept.
     const traceEnd = d.penetration ? groundRay(s,u.side,u.x,tx,d.penetration) : tx;
-    emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration, focus: u.focus || 0, automatic: !!d.automatic,
+    emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration,
+      ...(u.file?{file:u.file}:{}),...(victim.file?{targetFile:victim.file}:{}), focus: u.focus || 0, automatic: !!d.automatic,
       ...(d.rammer ? {diveAngle:u.diveAngle || 0} : {}),
       ...(d.independentBarrels ? { barrel: u.round } : {}),
       ...(d.arc ? { arc: Math.min(d.arc, Math.abs(tx-x) * .48) } : {}),
@@ -1731,6 +1782,12 @@
     if (u.salvo && !disabled) barrage(s, u, d);
     const pass = leader && leader.id !== u.id && (!leader.moving || d.speed > def(leader).speed + 14);
     u.moving = !victim && !u.salvo && (!leader || pass) && !u.holding && !u.guard && !!d.speed;
+    // The near files close a fraction of a hull while firing, giving
+    // equal-range vehicles a staggered silhouette without adding reach.
+    if(victim && !u.holding && !u.guard && !u.salvo && !leader && armored(d) && !d.arc && !victim.y &&
+        (u.file||0)<2 && (victim.x-u.x)*(u.side?-1:1) > (d.groundRange||d.range)-(2-(u.file||0))*17 &&
+        vicinity(u,130).some(v=>v.side===u.side && v.file>(u.file||0) && !v.holding && Math.abs(v.x-u.x)<130))
+      u.moving=true;
     // Close on a designated target even when another enemy crosses the path.
     if (u.focusUid && !u.salvo && victim?.uid !== u.focusUid) {
       const goal = s.units.find(v => v.uid === u.focusUid);
@@ -1918,6 +1975,17 @@
     }
   }
 
+  // Density and distance are independent. Infantry cannot absorb the
+  // vehicle allowance, nor can a cheap wall protect a cluster of troops.
+  const chargeEdgeLoss = .48;
+  const blastRanks={
+    armor:[1,.80,.64,.50,.38,.28,.20,.14],
+    inf:[1,1,1,.90,.80,.70,.60,.50,.40,.32,.25,.20,.16,.12,.10],
+    build:[1,1,1,1,.75,.55,.40,.30,.20,.10],
+    air:[1,1,.85,.70,.55,.40,.30,.20]
+  };
+  const explosive=d=>!!(d.blast || d.rammer || d.id==="bomber" || d.id==="zeppelin" ||
+    (d.splash && (!d.effect || d.effect==="missile")));
   function resolve(s, shot) {
     const d = weapon(shot);
     // The fixed garrison already has a line-specific multiplier. Wind down
@@ -1960,6 +2028,13 @@
         shot.burst.targets++;
       }
     }
+    const ranked=shot.burst?.ram || (!d.rammer && explosive(d));
+    const wave=ranked?[]:null;
+    function splash(u,amount,distance){
+      if(!ranked)return applyHit(u,amount);
+      if(u.hp<=0 || u.returning || protectedTarget(s,u) || (shot.burst?.ram && def(u).flyby))return;
+      wave.push({u,amount,distance});
+    }
     if (shot.burst?.ram) {
       // Measure from the aircraft's actual position, including altitude.
       // A high-altitude interception must not project a blast onto the road.
@@ -1970,7 +2045,7 @@
         const distance=u.uid===shot.ramUid ? 0 : Math.hypot(u.x-shot.x,ramHeight(u)-shot.y);
         if(distance>d.ramRadius)continue;
         const edge=Math.max(0,distance-d.ramRange)/(d.ramRadius-d.ramRange);
-        applyHit(u,power*(1-.75*edge));
+        splash(u,power*(1-.75*edge),distance);
       }
     } else if (d.blast) {
       // A single explosion is evaluated at impact, even if its original
@@ -1981,19 +2056,19 @@
         if (distance > 1) continue;
         const core = d.suicide ? d.range / d.splash : .2;
         const falloff = Math.max(0, distance - core) / (1 - core);
-        const edgeLoss = d.suicide && def(u).speed ? .48 : .75;
-        applyHit(u, power * (1 - falloff * edgeLoss));
+        const edgeLoss = d.suicide && def(u).speed ? chargeEdgeLoss : .75;
+        splash(u, power * (1 - falloff * edgeLoss),distance);
       }
     } else if (shot.id === "bomber" || shot.id === "zeppelin") {
       for (const u of [...s.units, hq]) {
         if (u.side === shot.side || u.y) continue;
         const distance = Math.abs(u.x - shot.x);
         const center = Math.max(20, Math.min(40, def(u).width / 3));
-        if (distance <= d.splash) applyHit(u, power * (distance <= center ? 1 : .5));
+        if (distance <= d.splash) splash(u, power * (distance <= center ? 1 : .5),distance);
       }
     } else {
       const direct = shot.uid < 0 ? hq : s.units.find(u => u.uid === shot.uid);
-      if (direct) applyHit(direct, power);
+      if (direct) splash(direct,power,-1);
       const radius = d.splash || (shot.air && d.airSplash);
       if (radius) {
         for (const u of s.units) {
@@ -2005,11 +2080,23 @@
           // without extending its ordinary blast against the escort.
           const disrupt = shot.fixedTower && d.effect==="sonic" && def(u).suicide && !underCover(s,u);
           if (Math.abs(u.x - shot.x) <= (flak ? d.flakRadius : disrupt ? SONIC_INTERCEPT.radius : radius))
-            applyHit(u, power * (flak && d.flakPower || .5));
+            splash(u, power * (flak && d.flakPower || .5),Math.abs(u.x-shot.x));
         }
       }
       if (shot.jumps) chain(s, shot, d);
       if (d.effect === "prism" && !shot.reflected) refract(s, shot, d);
+    }
+    if(wave?.length){
+      // Shells land at fixed coordinates. A moving former target gets
+      // priority only on a tie, never ahead of the hull at ground zero.
+      const primary=shot.ramUid ?? shot.uid;
+      wave.sort((a,b)=>a.distance-b.distance || Number(b.u.uid===primary)-Number(a.u.uid===primary) ||
+        a.u.uid-b.u.uid);
+      const counts={armor:0,inf:0,build:0,air:0};
+      for(const {u,amount} of wave){
+        const kind=targetClass(u),factor=blastRanks[kind][counts[kind]++];
+        if(factor)applyHit(u,amount*factor);
+      }
     }
     emit(s, "hit", shot, shot.x, shot.y, hit);
   }
@@ -2032,6 +2119,13 @@
     if (leftDown) return 1;
     if (rightDown) return 0;
     return null;
+  }
+
+  function outcome(s){
+    if(s.attacker===undefined)return baseOutcome(s.teams);
+    const defender=1-s.attacker;
+    if(s.teams[defender].hp<=0)return s.attacker;
+    return s.time>=SIEGE.seconds ? defender : null;
   }
 
   function resolveArrivals(s) {
@@ -2068,7 +2162,7 @@
       if (baseOutcome(s.teams) !== null) break;
     }
     if (arrivals.length) s.blasts = null;
-    s.winner = baseOutcome(s.teams);
+    s.winner = outcome(s);
     if (s.winner === null) return;
     for (const team of s.teams) {
       if (team.hp > 0) continue;
@@ -2354,6 +2448,22 @@
     const air = remember("air", enemy.some(u => u.y));
     const fleet = remember("fleet", enemy.some(u => def(u).group === "fleet"));
     const armor = remember("armor", enemy.some(u => def(u).kind === "armor"));
+    // Estimate a head-on ram at first contact with a visible vehicle.
+    // A second column beyond the blast radius adds no value to this strike.
+    let ramYield = 0;
+    if (s.difficulty === 4) {
+      const tanks = enemy.filter(u=>targetClass(u)==="armor" && !def(u).suicide).sort((a,b)=>b.x-a.x);
+      const reach = catalog.ram.splash - catalog.ram.range;
+      for (let i=0;i<tanks.length;i++) {
+        let value=0;
+        for (let j=0;j<blastRanks.armor.length && i+j<tanks.length;j++) {
+          const gap=tanks[i].x-tanks[i+j].x;
+          if (gap>reach) break;
+          value+=blastRanks.armor[j]*(1-chargeEdgeLoss*gap/reach);
+        }
+        ramYield=Math.max(ramYield,value);
+      }
+    }
     // The enlarged basic squad is still one contact. Counter a cluster of
     // squads, not five individual soldiers spread across the whole map.
     const infantry = enemy.filter(u => def(u).kind === "inf").sort((a,b)=>a.x-b.x);
@@ -2402,7 +2512,7 @@
     }
     const stalled = time - (ai.advanceAt ?? 0) > 75;
     return { team, policy, anchor, enemy, field, ready, deployed, inbound, defend, stalled, fellBack,
-      air, fleet, armor, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
+      air, fleet, armor, ramYield, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
       mines: number("mine"), factories: number("factory") };
   }
 
@@ -2459,7 +2569,7 @@
         (a.stalled ? 2 : 0) + (!siege ? 1 : 0) + (time >= OVERTIME ? 3 : 0) - pressure / 2,
       wings: 2 + (a.artillery ? 4 : 0) + (a.fleet ? 4 : 0) + (a.armor ? 2 : 0) +
         Math.min(4, Math.max(0, enemyAir - interceptors)) - (a.aa ? 5 : 0),
-      disrupt: 1 + pressure + (a.fellBack ? 6 : 0) + (a.mass || a.rush ? 3 : 0) +
+      disrupt: 1 + pressure + Math.min(4,Math.max(0,a.ramYield-1)*2) + (a.fellBack ? 6 : 0) + (a.mass || a.rush ? 3 : 0) +
         Math.round(ratio * 5) + (a.team.line >= 3 && a.defend ? 2 : 0),
     };
     const ranked = Object.keys(scores).sort((x,y) => scores[y] - scores[x]);
@@ -2528,7 +2638,7 @@
 
   function maneuver(s, a) {
     const { ai, difficulty: level, time } = s;
-    const { ready, deployed, defend, inbound, anchor, policy } = a;
+    const { team, ready, deployed, defend, inbound, anchor, policy } = a;
     const order = (type, group, extra) => group.length &&
       !command(s, 1, { type, ids: group.map(u => u.uid), ...extra });
     escortCharges(s,a,order);
@@ -2579,13 +2689,21 @@
       }
     }
     if (time < ai.waveAt) return;
+    // Hold the battery with a reserve. Counterattack locally, never march
+    // the entire defence into the empty deployment zone.
+    if(s.attacker===0 && !inbound.length){
+      const scouts=reserves.filter(u=>!def(u).heal && !def(u).suicide);
+      if(scouts.length>=6)order("move",scouts.slice(0,2),{position:Math.min(team.buildEdge+420,anchor+610)});
+      ai.waveAt=time+difficulties[level].interval;
+      return;
+    }
     const guardScore = u => def(u).range +
       (a.rams && u.id==="hunter" || a.sappers && u.id==="prismTank" ? 500 : a.rush && u.id==="cryo" ? 320 : 0);
     const reserve = reserves.filter(u => !u.y && !def(u).arc && !def(u).heal &&
       u.x > WIDTH - anchor - 440)
       .sort((a,b) => guardScore(b) - guardScore(a));
     const guards = level === 4 && ai.plan === "disrupt" ? policy.reserve + 1 : policy.reserve;
-    const keep = defend ? Math.min(guards+1,Math.max(guards,pressure)) :
+    const keep = s.attacker===1 ? 0 : defend ? Math.min(guards+1,Math.max(guards,pressure)) :
       time >= OVERTIME ? 0 : Math.min(guards, Math.floor(a.field.length / 4));
     const guard = reserve.slice(0, keep);
     const force = reserves.filter(u => !guard.includes(u));
@@ -2599,6 +2717,11 @@
     const heavy = force.filter(u => def(u).speed <= 62);
     const stagger = level >= 3 && !defend && !engaged && !ai.followAt && heavy.length >= 2 &&
       force.length >= 5 && heavy.length < force.length && time < OVERTIME;
+    if(s.attacker===0){
+      order("move",force,{position:Math.min(team.buildEdge+120,anchor+270)});
+      ai.waveAt=time+6;
+      return;
+    }
     if (order("attack", stagger ? heavy : force)) {
       if (stagger) {
         ai.followAt = time + 5;
@@ -2617,6 +2740,7 @@
     const { ai, difficulty: level, time } = s;
     const { team, number, mines, factories, buildings, air, fleet, armor, mass, rush, sappers, rams,
       guns, aa, artillery, defend, anchor, policy } = a;
+    const packed = level === 4 && a.ramYield >= 1.85;
     const veteran = level >= 2;
     const available = id => !buyCooldown(s, 1, id);
     const buy = (id, position) => {
@@ -2637,7 +2761,7 @@
           WIDTH - u.x < x + def(u).range + 65 && !def(u).flyby)) return false;
       return team.gold < catalog[id].cost || buy(id, x);
     };
-    const lastOrder = id => team.buyReady[id] ? team.buyReady[id] - catalog[id].cooldown : -1;
+    const lastOrder = id => team.buyReady[id] ? team.buyReady[id] - cooldownFor(s,1,catalog[id].cooldown) : -1;
     const lacking = ids => ids.filter(available).sort((a,b) =>
       number(a) - number(b) || lastOrder(a) - lastOrder(b))[0];
     const choose = ids => {
@@ -2722,8 +2846,8 @@
       // catching up and replenishing. Stop in a raid or near the final push.
       if (level === 4 && time > 240 && ai.market && !defend && time < OVERTIME - 40 &&
           !ai.builds && !(ai.expandAt > time) && (full || a.field.length >= 6)) {
-        const behind = ai.market.income > incomeFor(mines, factories) + 2;
-        const slow = ai.market.rate > rateFor(factories) + .12;
+        const behind = ai.market.income > incomeOf(s,1,mines,factories) + 2;
+        const slow = ai.market.rate > rateFor(factories)*(s.attacker===1?SIEGE.production:1) + .12;
         const id = slow && (!behind || team.gold > 670) ? "factory" : behind ? "mine" : null;
         if (id && team.gold >= catalog[id].cost && construct(id)) {
           ai.expandAt = time + (ai.plan === "combined" ? 6 : 10);
@@ -2734,7 +2858,7 @@
     if (level && time > 42 && !defend && !buildings.some(u=>u.id==="radar" && near(u,anchor)) &&
         construct("radar", Math.max(BUILD_MIN,anchor-285), 240)) return;
     if ((defend || time > 55) && !(ai.fortAt > time) && time < OVERTIME) {
-      const posts = Math.min(policy.posts, 1 + Math.floor(time / 95));
+      const posts = s.attacker===0 ? Math.min(policy.posts+3,2+Math.floor(time/65)) : Math.min(policy.posts, 1 + Math.floor(time / 95));
       const edge = team.buildEdge - 150;
       // Put the outpost behind living troops, not at an abandoned high-water
       // mark from a scout who has already been killed.
@@ -2791,7 +2915,7 @@
       // Keep a small reserve for exposed ground groups. Pay for a lead
       // tank first, never repeatedly throw charges at an empty fort.
       const interval = [100,72,56,48,42][level];
-      const opportunity = mass || armor || density >= 3;
+      const opportunity = level === 4 ? mass || packed || (defend && armor) : mass || armor || density >= 3;
       if (ai.pairUntil > time && !rush && !a.suppression && a.charges.length &&
           available("sapper") && buy("sapper")) {
         delete ai.pairUntil;
@@ -2810,7 +2934,7 @@
           }
         }
       }
-      if (armor && antiTank < Math.max(1, Math.ceil(squads/6)) &&
+      if (armor && antiTank < Math.max(packed ? 2 : 1, Math.ceil(squads/6)) &&
           choose(defend ? ["hunter","psychic","lancer"] : ["lancer","hunter","breaker"])) return;
       if (mass && !number("inferno","prismTank","mortarCrew","grenadier") &&
           choose(defend ? ["inferno","grenadier","prismTank"] : ["prismTank","mortarCrew","grenadier"])) return;
@@ -2826,6 +2950,7 @@
     for (let i=0; i<cycle.length; i++) {
       const index = (ai.next + i) % cycle.length;
       const id = cycle[index];
+      if (level===4 && id==="ram" && !packed && !defend && !mass) continue;
       if (catalog[id].suicide && (rush || a.charges.length || ai.chargeAt > time)) continue;
       if (!available(id) || (aa && catalog[id].altitude && id !== "bastion")) continue;
       if (buy(id)) ai.next = (index + 1) % cycle.length;
@@ -2929,9 +3054,9 @@
     for (const u of s.units) {
       if (u.side === side) units.push(u);
       else if (!u.returning && visible(s, side, u)) {
-        const {uid,id,x,y,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
+        const {uid,id,x,y,file,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
           shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
-        units.push({uid,id,x,y,side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
+        units.push({uid,id,x,y,...(file?{file}:{}),side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
           shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle,
           sealed:line && protectedTarget(s,u)});
       }
@@ -2964,6 +3089,7 @@
       return {id,uid,x,y,hp,maxHp,side:owner,dir,back};
     });
     const view = {time,tick,winner,seq,supply,units,wings,teams,events,control:s.control,economy:economySnapshot(s)};
+    if(s.attacker!==undefined)view.attacker=s.attacker;
     if (winner !== null) view.report = report(s);
     return view;
   }
@@ -3088,11 +3214,12 @@
     }
     if(s.wings.length)moveWings(s);
     indexUnits(s);
-    for (const team of s.teams) act(s, team);
+    for (const team of s.teams) if(!team.entry)act(s, team);
     for (const u of s.units) if (!u.parachute && !u.motherUid) act(s, u);
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
     const barriers = [WIDTH-95, WIDTH-95];
+    if(s.attacker!==undefined)barriers[1-s.attacker]=WIDTH-SCREEN;
     for (const u of s.units) if ((u.line || u.outpost) && u.hp > 0)
       barriers[1-u.side] = Math.min(barriers[1-u.side], WIDTH-u.slot-12);
     for (const u of s.units) {
@@ -3192,6 +3319,7 @@
     }
     if (s.tick === OVERTIME*FPS) milestone(s,2,"决战 · 突击掩护启动");
     if (s.tick % ((s.sampleInterval || 5)*FPS) === 0) sample(s);
+    if(s.attacker!==undefined && s.winner===1-s.attacker)milestone(s,s.winner,"守住基地");
     if (s.winner !== null) milestone(s,s.winner,"战斗结束");
   }
 
@@ -3211,7 +3339,7 @@
   globalThis.Sim = { catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
     front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
-    productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,
+    SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,
     incomeFor,rateFor,report,recordRepair,economySnapshot,SCREEN,SECTORS,sectorAt,OPEN_SECTORS,
     activeLine,defensePoint,isTower,outpostCount,canFortify,sectorStatus,LINES,FORTS,ESCORT,coverActive,SONIC_INTERCEPT,GAPS,routeClear,recharge };
 })();

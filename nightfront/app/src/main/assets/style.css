@@ -16,13 +16,20 @@ svg{width:1.25em;height:1.25em;flex-shrink:0}
 .tool{border:1px solid #a7d5ff63;box-shadow:inset 0 0 2vh #63ccff16;background:#0712288a;width:9.7vh;height:9.7vh;font-size:4vh;border-radius:1.6vh}
 .tools [data-action=settings].activeMods{color:var(--gold);border-color:#ffc55791;box-shadow:inset 0 0 2vh #ffbd401f}
 .tools [data-action=settings] svg{width:1.34em;height:1.34em}
-#brand{width:min(44vw,99vh);position:absolute;top:20.9vh;left:8.3vw}
+#brand{width:min(44vw,99vh);position:absolute;top:16.7vh;left:8.3vw}
 .wordmark{display:flex;align-items:center;color:var(--gold);font:bold min(3.3vh,1.7vw) Arial,sans-serif;letter-spacing:.38em;line-height:1;padding-left:2.6%;font-style:italic}
 .wordmark span{height:1px;flex-grow:1;background:linear-gradient(90deg,#ffc557bf,transparent);margin-left:1%}
 .wordmark i{width:.35em;height:.88em;transform:skew(-19deg);background:currentColor;margin-right:.13em}
 .wordmark i:nth-child(3){margin-right:.75em}
-h1{padding:0;margin:1.4vh 0 5.6vh;width:100%;filter:drop-shadow(0 1.3vh .7vh #02071999)}
+h1{padding:0;margin:1.4vh 0 2.4vh;width:100%;filter:drop-shadow(0 1.3vh .7vh #02071999)}
 #title{width:100%;height:auto}
+#mapChoice{width:97%;height:8.2vh;margin-bottom:2vh;padding:0 2.6vh;gap:1.4vh;background:linear-gradient(100deg,#132e49f2,#07152ad1);border:1px solid #93c1eb66;border-left:3px solid var(--cyan);font-size:min(3.35vh,1.72vw);color:var(--cyan)}
+#mapChoice small{margin-left:auto;font-size:.86em;color:#dae7f5}
+#mapChoice[data-role=attack]{border-left-color:var(--gold);color:var(--gold)}
+#mapRules{font-size:min(3.55vh,2vw);line-height:1.65;text-align:left;color:#dae7f5}
+#mapRules b,.mission{color:var(--cyan)}
+#mapRules b:first-child{color:var(--gold)}
+.mission{font-weight:700;font-size:3.45vh;margin-bottom:2vh}
 .modes{display:grid;grid-template-columns:1fr 1.04fr;gap:4%;width:97%}
 .library{display:flex;margin-top:2.6vh;width:97%;border:1px solid #8cccef56;border-radius:1vh;background:#08192dd6}
 .library button{gap:.7vh;font-size:min(3.05vh,1.56vw);height:9vh;flex:1;font-weight:670;color:#d7ecff}
@@ -572,7 +579,7 @@ html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
   #orders button{font-size:1.84vw}
 }
 @media (max-aspect-ratio: 17/10){
-  #brand{top:25vh;width:48vw;left:6vw}
+  #brand{top:21vh;width:48vw;left:6vw}
   footer{gap:1.2vw;padding-inline:2.4vw}
   nav button{font-size:1.93vw;gap:.5vh}
   .card{font-size:1.81vw}

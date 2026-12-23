@@ -141,7 +141,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       drop(){game.lanEvent("closed","对方已离开或网络中断");},
       get closed(){return closed;},get created(){return created;}};
     if(mcpAt==="lan")action("lan");
-    else open();
+    else if(mcpAt!=="map")open();
     if(lobbyOnly)return {$,action,room,back:game.goBack,sim:game.Sim,mcp,touch,control,field,drag,worldAt,
       get view(){return view;},
       wait(ms){frame(now+=ms);},get state(){return state;}};
@@ -1050,7 +1050,7 @@ test("the home manual and two-sided comparison open before any battle is played"
   b.control({manual:"fronts"});
   assert.match(dialog.innerHTML,/主战、重坦或天启向固定塔开炮.*280.*40%/);
   assert.match(dialog.innerHTML,/磁轨炮.*100%、65%、35%.*消耗 2 格/);
-  assert.match(dialog.innerHTML,/声波塔.*192.*1\.2 秒/);
+  assert.match(dialog.innerHTML,/声波塔.*192.*1\.3 秒/);
   b.control({manual:"base"});
   assert.match(dialog.innerHTML,/合并/);
   b.control({manual:"skills"});
@@ -1738,5 +1738,54 @@ for (const move of [true, false]) {
     assert.equal(troops[0].destination, move ? worldAt(700) : undefined);
     assert.equal(troops[0].holding, false);
     assert.ok(troops.slice(1).every(u => u.holding));
+  });
+}
+
+for(const [pick,attacker] of [["assault",0],["defend",1]]){
+  test("siege "+pick+" synchronizes both lobby seats, MCP, timeout result and review",async()=>{
+    const h=localSeat("host","map"),g=localSeat(true,"map");
+    h.action("maps");h.action(pick);
+    h.room.open();g.room.open();
+    transfer(h,g);
+    for(const [i,b] of [h,g].entries()){
+      assert.match(b.$("#dialog").innerHTML,i===attacker?/限时进攻/:/限时防守/);
+      delegate(b);
+      assert.equal((await b.mcp.call("observe")).mission.role,i===attacker?"attack":"defend");
+      await b.mcp.call("ready",{ready:true});
+    }
+    transfer(g,h);transfer(h,g);
+    for(const [i,b] of [h,g].entries()){
+      const obs=await b.mcp.call("observe");
+      assert.equal(obs.remaining,900);
+      assert.equal(obs.yourHQ,i===attacker?null:7600);
+      assert.equal(b.state.attacker,attacker);
+    }
+    h.state.tick=900*30-1;
+    h.state.time=h.state.tick/30;
+    h.wait(100);transfer(h,g);
+    for(const [i,b] of [h,g].entries()){
+      assert.match(b.$("#dialog").innerHTML,i===attacker?/进攻超时/:/守住基地/);
+      assert.equal(b.$("#clock").textContent,"00:00");
+      b.action("review");
+      assert.match(b.$("#dialog").innerHTML,i===attacker?/限时进攻/:/限时防守/);
+    }
+  });
+
+  test("solo "+pick+" persists through difficulty and rematch, classic resets",()=>{
+    const b=battlefield(false,{fresh:true});
+    b.action("home");b.action("maps");b.action(pick);b.action("solo");
+    b.touch(b.$("#difficulties").children[3],[[333,140]]);
+    const {state}=b.read();
+    assert.equal(state.attacker,attacker);
+    assert.equal(b.$("#clock").textContent,"15:00");
+    b.touch(b.$("#cards").children.find(c=>c.dataset.id==="mine"),[[100,420]]);
+    state.teams[1-attacker].hp=0;
+    b.read();
+    assert.match(b.$("#dialog").innerHTML,attacker?/防守失败/:/攻破基地/);
+    b.action("solo");
+    assert.equal(b.read().state.attacker,attacker);
+    b.action("home");b.action("maps");b.action("classic");b.action("solo");
+    assert.equal(b.read().state.attacker,undefined);
+    assert.equal(b.$("#clock").textContent,"00:00");
   });
 }

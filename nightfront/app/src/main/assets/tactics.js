@@ -175,7 +175,7 @@
     if (id === "strike") return Sim.command(s, side, { type: "strike" });
     const team = s.teams[side];
     if (!Sim.freeSkills(s, side)) team.energy -= skills[id].cost;
-    team.skillReadyAt[id] = after(s, skills[id].cooldown);
+    team.skillReadyAt[id] = after(s, Sim.cooldownFor(s,side,skills[id].cooldown));
     if (id === "drop") {
       const area = zone(s, side, id);
       const center = (area.left + area.right) / 2;
@@ -245,7 +245,7 @@
   function award(s, team, kind) {
     if (frontline.includes(kind)) {
       const local=mirror(team.side,s.supply.x);
-      const home=team.line>s.teams[1-team.side].line && team.line<=3 &&
+      const home=(s.attacker===1-team.side ? team.line>1 : team.line>s.teams[1-team.side].line) && team.line<=3 &&
         Sim.GAPS.some(g=>local>=Sim.WIDTH-g.right && local<Sim.WIDTH-g.left);
       // The next wave may still be scouting. Save the defensive crate for
       // actual contact at the surviving line instead of spending it in transit.
@@ -300,6 +300,7 @@
     const midpoint = (Sim.front(s,0) + Sim.front(s,1)) / 2;
     const available = [Sim.WIDTH / 2];
     for (const side of [0,1]) {
+      if(side===s.attacker)continue;
       for (let line = 2; line <= s.teams[side].line; line++) available.push(gap(side,line));
     }
     return available.reduce((a,b) => Math.abs(midpoint-a) <= Math.abs(midpoint-b) ? a : b);

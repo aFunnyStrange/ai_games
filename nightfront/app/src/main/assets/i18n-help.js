@@ -66,7 +66,7 @@ Object.assign(NightfrontEN, {
   "坦克掩护": "Tank cover",
   "主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 3 秒，距该坦克 280 以内的冲锋队只承受固定塔 40% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。": "After Main Push, charge when a Main Tank, Heavy Tank or Apocalypse fires on a fixed tower. For 3s, charging teams within 280 units take only 40% of fixed tower damage. Cover ends if the tank retreats, is disabled or dies.",
   "拦截": "Interception",
-  "用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 192 内缺少掩护的自爆单位停顿 1.2 秒。": "Prism Tanks and machine gun towers stop Sappers. Tank hunters and anti-tank guns counter Bomb Cars. The sonic tower on Line 3 stalls uncovered demolition teams within 192 units of impact for 1.2s.",
+  "用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 192 内缺少掩护的自爆单位停顿 1.3 秒。": "Prism Tanks and machine gun towers stop Sappers. Tank hunters and anti-tank guns counter Bomb Cars. The sonic tower on Line 3 stalls uncovered demolition teams within 192 units of impact for 1.3s.",
   "空中堡垒": "Sky Fort",
   "主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。": "Its main cannon fires at ground targets. A separate anti-air gun engages nearby aircraft even while the main gun reloads. Hold the card to compare both weapons’ ranges and firing intervals.",
   "掠袭": "Flybys",

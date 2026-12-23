@@ -132,6 +132,7 @@
     return y<=78?y:78+(y-78)*Math.min(1,Math.max(.4,(349/scale-78)/163));
   }
 
+  const depthOf=u=>u.file===2?24:u.file===1?12:0;
   const turrets={tower:[4,66,22],flak:[-2,24,34],flakTower:[-5,33,35],fortress:[37,44,21]};
   function firingAngle(e) {
     const dir=e.side?-1:1;
@@ -148,12 +149,12 @@
 
   function machineGun(e,age) {
     const dir=e.side?-1:1;
-    let x=e.x,y=-elevation(e.y);
+    let x=e.x,y=-elevation(e.y)-depthOf(e);
     if(turrets[e.id]){
       const angle=firingAngle(e);
       const [px,py,length]=turrets[e.id];
       x=(e.platformX??e.x)+dir*(px+cos(angle)*length);
-      y=-py-elevation(e.platformY||0)+sin(angle)*length;
+      y=-py-elevation(e.platformY||0)+sin(angle)*length-depthOf(e);
     }else if(Sim.catalog[e.id]?.rammer && e.platformX!=null && e.platformY!=null){
       // The cannon is 23 forward and 4 below the centre of rotation.
       const angle=divePitch(e.platformY,e.diveAngle);
@@ -161,7 +162,7 @@
       y=-elevation(e.platformY)-13+23*sin(angle)+4*cos(angle);
     }
     const p=age/e.duration, spread=sin(e.seq*379);
-    const dx=e.tx-x+spread*5,dy=-elevation(e.ty)-y+spread*6;
+    const dx=e.tx-x+spread*5,dy=-elevation(e.ty)-(e.targetFile||0)*12-y+spread*6;
     const back=Math.max(0,p-.24);
     const a=x+p*dx,b=y+p*dy;
     const hue=e.seq%3===0?"#ffef9f":"#ff9828";
@@ -233,7 +234,7 @@
     const duration=Math.max(e.duration,
       ({flame:.46,tesla:.27,laser:.29,rail:.32,sonic:.46,frost:.31,prism:.32,psychic:.48,net:.35,acid:.39})[effect]||0);
     if(age>=duration)return;
-    const x=e.x,y=-elevation(e.y),tx=e.tx,ty=-elevation(e.ty),dx=tx-x,dy=ty-y;
+    const x=e.x,y=-elevation(e.y)-depthOf(e),tx=e.tx,ty=-elevation(e.ty)-(e.targetFile||0)*12,dx=tx-x,dy=ty-y;
     const p=age/duration;
     c.save();
     if(e.id==="bomber" || e.id==="zeppelin"){
@@ -569,7 +570,7 @@
   function hitBounds(u,side) {
     const factor=innerWidth/viewport();
     const x=innerWidth/2+(local(u.x,side)-pan)*factor;
-    const y=(scene.h+1)*innerHeight/800-elevation(u.y)*factor;
+    const y=(scene.h+1)*innerHeight/800-(elevation(u.y)+depthOf(u))*factor;
     const w=Art.widths[u.id]*factor, h=w*Art.ratios[u.id];
     return {x,y:y-h/2,w:w/2,h:h/2};
   }
@@ -754,10 +755,11 @@
   function fogBands(s,side) {
     if(s.winner!==null)return [];
     const result=[];
-    let x=0;
+    // Render vacant building plots without granting scouting information.
+    let x=s.attacker===side?Math.min(6*Sim.SCREEN,s.teams[side].buildEdge):0;
     for(const band of s.teams[side].sightBands){
       if(band.left>x)result.push({left:x,right:band.left});
-      x=band.right;
+      x=Math.max(x,band.right);
     }
     if(x<Sim.WIDTH)result.push({left:x,right:Sim.WIDTH});
     return result;
@@ -1069,9 +1071,9 @@
       const x=line?center+(team?1:-1)*297:kind==="base"?center:center-247;
       const h=held?110:78;
       const tag=line?["","一线","二线","三线"][line]:
-        ({outpost:"前哨防线",base:"基地",empty:"无人空地",occupied:"驻军",contested:"交火区"})[kind];
+        ({entry:"增援区",outpost:"前哨防线",base:"基地",empty:"无人空地",occupied:"驻军",contested:"交火区"})[kind];
       let sign=(owner===null?"":team?"敌方":"我方")+tag;
-      if(!held && kind!=="base" && kind!=="contested" && s.teams[side].buildEdge>=i*width)
+      if(!held && kind!=="entry" && kind!=="base" && kind!=="contested" && s.teams[side].buildEdge>=i*width)
         sign+=" · "+towers+"/3";
       if(s.teams[side].paved[i])sign+=" · 已通行";
       sign=tr(sign);
@@ -1098,7 +1100,7 @@
   }
 
   function scoutingMarks(s,side,half) {
-    if (s.sandbox || !s.teams[side].scouting) return;
+    if (s.sandbox || s.attacker===1-side || !s.teams[side].scouting) return;
     for(const [i,gap] of Sim.GAPS.entries()) {
       if (s.teams[1-side].line<=i+1 || gap.left>pan+half || gap.right<pan-half) continue;
       const me=s.teams[side], progress=me.scouting[i]/gap.ticks;
@@ -1187,6 +1189,11 @@
     const map=x=>local(x,side);
     const half=viewport()/2;
     for(const b of fogBands(s,side))fog(b.left,b.right,t);
+    if(s.units.some(u=>u.file && Math.abs(map(u.x)-pan)<half+90 && Sim.visible(s,side,u))){
+      const verge=c.createLinearGradient(0,-29,0,0);
+      verge.addColorStop(0,"#18263500");verge.addColorStop(.28,"#142332e0");verge.addColorStop(1,"#030914");
+      c.fillStyle=verge;c.fillRect(pan-half,-29,half*2,30);
+    }
     sectors(s,side,t,half);
     scoutingMarks(s,side,half);
     const aim=aimField(s,side,preview,scale);
@@ -1209,7 +1216,8 @@
     }
     const heightOf=u=>Art.widths[u.id]*Art.ratios[u.id];
     buildings.sort((a,b)=>heightOf(b)-heightOf(a) || map(a.x)-map(b.x));
-    const units=[...s.teams,...buildings,...troops];
+    troops.sort((a,b)=>depthOf(b)-depthOf(a));
+    const units=[...s.teams.filter(t=>t.side!==s.attacker),...buildings,...troops];
     if(inspected)units.push(inspected);
     const firing=new Map();
     for(const e of s.events){
@@ -1264,7 +1272,7 @@
       const team=u.side^side;
       const height=heightOf(u);
       const bob=u.y && !u.ramming?sin(t*2.1+u.uid)*3:0;
-      const y=-elevation(u.y)+bob;
+      const y=-elevation(u.y)+bob-depthOf(u);
       if(b) {
         c.save();
         c.translate(x+(team?-1:1)*24,-95);
