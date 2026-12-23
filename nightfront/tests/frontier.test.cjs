@@ -66,7 +66,7 @@ test("switch resets economy and orders, carries report and scores net loss",()=>
   const old=s.nextUid;
   s.teams[0].gold=5000;
   s.teams[0].stats.damage=70;
-  s.units.find(u=>u.line===1).hp-=400;
+  s.units.find(u=>u.line===3).hp-=400;
   jump(s,359+29/30);
   assert.equal(s.attacker,1);assert.equal(s.time,0);assert.equal(s.winner,null);
   assert.equal(s.teams[0].gold,500);
@@ -77,6 +77,42 @@ test("switch resets economy and orders, carries report and scores net loss",()=>
   assert.equal(Sim.elapsed(s),720);
   assert.equal(Sim.report(s).teams[0].damage,70);
   assert.equal(Sim.outcome(Sim.playerView(s,1)),0);
+});
+test("short swap mirrors five screens, industry, skills and the only battery",()=>{
+  const s=make("swap");
+  for(const side of [0,1]){
+    assert.equal(s.attacker,side);
+    assert.equal(s.teams[1-side].line,3);
+    const towers=s.units.filter(u=>u.line);
+    assert.deepEqual(towers.map(u=>u.id),Sim.FORTS[2].guns.map(([id])=>id));
+    assert.ok(towers.every(u=>u.line===3 && u.side===1-side));
+    const worldMin=Sim.mapStart(s,0),worldMax=Sim.mapEnd(s,0);
+    assert.equal(worldMax-worldMin,5*Sim.SCREEN);
+    for(const owner of [0,1]){
+      const lo=Sim.mapStart(s,owner),hi=Sim.mapEnd(s,owner);
+      assert.equal(lo,owner===side?10400:0);
+      const tiles=Array.from({length:5},(_,i)=>Sim.sectorStatus(s,owner,lo/Sim.SCREEN+i).kind);
+      assert.deepEqual(tiles,owner===side?["entry","empty","empty","fixed","base"]:["base","fixed","empty","empty","entry"]);
+      assert.equal(Sim.command(s,owner,{type:"buy",id:"mine"}),"");
+      assert.ok(s.teams[owner].queue[0].position>=lo+Sim.BUILD_MIN);
+      assert.ok(Sim.reason(s,owner,"tower",lo-1));
+      for(const band of [Sim.strikeZone(s,owner),Tactics.zone(s,owner,"drop")]){
+        assert.ok(band.left>=worldMin && band.right<=worldMax);
+      }
+      assert.ok(Sim.routeClear(s.teams[owner],0) && Sim.routeClear(s.teams[owner],1));
+      assert.ok(Sim.command(s,owner,{type:"move",ids:[1],position:hi+1}));
+    }
+    Sim.step(s,12);
+    assert.equal(s.supply.x,(worldMin+worldMax)/2);
+    assert.ok(s.units.every(u=>u.x>=worldMin && u.x<=worldMax));
+    for(const t of towers)t.hp=0;
+    Sim.step(s,.1);
+    assert.equal(s.teams[1-side].line,4);
+    jump(s,359+29/30);
+  }
+  assert.equal(s.winner,2);
+  assert.equal(s.first.lines,1);
+  assert.equal(s.second.lines,1);
 });
 test("earlier HQ capture wins after both legs",()=>{
   const s=make("swap");

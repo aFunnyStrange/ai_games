@@ -53,7 +53,7 @@
       ["relay","relay","步兵独占中继站 4 秒后每秒得 1 分。先得 120 分或破城。8 分钟比积分、基地耐久，平局加时 60 秒。"],
       ["assault",0,"15 分钟内破城。伤害 +15% · 收入 +25% · 产速 +20% · 冷却 −20%。"],
       ["defend",1,"从三道防线起步，抵挡有加成的进攻方，守住基地 15 分钟。"],
-      ["swap","swap","各进攻 6 分钟，自动换边。比破城用时，未破城比破线数、塔损比例、基地损失。"],
+      ["swap","swap","五屏短图，只守末线。各攻 6 分钟，自动换边。先比破城用时，再比塔损和基地损失。"],
       ["trial","trial","单人 · 2400 金守 5 波，保住基地 3 分钟。禁空军和经济建筑，固定种子 11101。"],
       ["escort","escort","三辆撤离车分批从失守的一线出发，护送两辆回基地。车辆不可操控、抢修或加盾。"],
       ["pursuit","pursuit","截停两辆撤离车或破城。首车 28 秒出发，之后每分钟一辆，4 分钟未撤完则追击方胜。"]
@@ -70,7 +70,7 @@
   let lesson=null;
   let speed=1, lastSeq=0, queueKey="", ip="", toastTimer, hideZoom, selected=null;
   let plan=null,tracking=null,chargePending=false,retreatPending=false,raidPending=false,routeIndex=-1;
-  const fallbackName = line => line<0?"前哨":["","一线","二线","三线","基地"][line];
+  const fallbackName = line => s?.shortMap && line===3?"末线":line<0?"前哨":["","一线","二线","三线","基地"][line];
   let gesture=null, lastTap=null, inspectionIds=[];
   let squad=null, supplyStart=-1, preview=null;
   let balances=localStorage.getItem("compareEconomy")==="1";
@@ -244,7 +244,7 @@
         ["烟幕工兵","每班首次接敌或驻守自动布烟，半径 100，地面部队直射减伤 30%。双方共享，持续 5 秒，不叠加。"],
         ["反炮兵侦测车","停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。"],
         ["拦截炮塔","每 4 秒拦下落点距塔 245 以内的一发抛射弹，连续齐射可以突破拦截。"],
-        ["攻守换边赛","房主先攻，双方各攻 6 分钟，换边重置经济和部队。比分依次显示两轮的破城用时或突破防线数与下一线净损失比例。"],
+        ["攻守换边赛","房主先攻，各攻 6 分钟。双方各两屏，中间一屏争夺补给。只需突破末线五塔即可攻打基地，换边重置经济和部队。"],
         ["断后护送","点比分定位可见的金色菱形撤离车。第 28、88、148 秒发车。护送两辆抵达基地，或追击并摧毁两辆。"],
         ["同题挑战 01","固定版本、种子、预算与五波敌军。禁空军和经济建筑。用战报对比基地耐久、用时和损失。"],
         ["中继站争夺","点比分定位中继站。首班进圈的步兵会驻守，再次下令可穿过。地面部队能干扰接通，自爆队和飞机不占点。"],
@@ -490,7 +490,7 @@
       const state=box.blockedSide===side?"已领过":box.contested?"争夺中":box.side!==null?
         (box.side===side?"我方 ":"敌方 ")+Math.floor(box.progress*100)+"%":box.landAt>s.time?"空投中":Math.ceil(box.expiresAt-s.time)+" 秒";
       const location=local(box.x);
-      const sector=location<Sim.WIDTH/2?"我方":location>Sim.WIDTH/2?"敌方":"中央";
+      const sector=s.shortMap?"中央":location<Sim.WIDTH/2?"我方":location>Sim.WIDTH/2?"敌方":"中央";
       const label=box.kind==="assault"?"增伤 "+Tactics.FIELD_BONUS+"%":
         box.kind==="guard"?"减伤 "+Tactics.FIELD_BONUS+"%":Tactics.supplies[box.kind].name;
       $("#supply b").textContent=sector+" · "+label+"　"+state;
@@ -560,16 +560,18 @@
   const sectorButtons=all("[data-sector]").filter(b=>!["front","objective","echo"].includes(b.dataset.sector));
   function sectorHud(){
     if(!s || $("#sectors").hidden)return;
+    $("#sectors").classList.toggle("short",!!s.shortMap);
     sectorButtons.forEach((b,i)=>{
       const status=Sim.sectorStatus(s,side,i), {kind,owner,line}=status;
-      b.hidden=!!s.relay && (i<4 || i>10);
+      const offset=Sim.mapStart(s,side)/Sim.SCREEN;
+      b.hidden=i<offset || i>=Sim.mapEnd(s,side)/Sim.SCREEN;
       const label=s.relay && i===7?"中继站":kind==="entry"?"增援区":kind==="base"?"基地":kind==="fixed"?fallbackName(line):
         kind==="outpost"?"前哨":kind==="contested"?"交火区":kind==="occupied"?"驻军":"空地";
       const flag=owner===null?kind:owner===side?"us":"them";
       const name=(owner===null?"":flag==="us"?"我方":"敌方")+label;
-      if(b.dataset.name===name && b.dataset.index===String(i+1-(s.relay?4:0)).padStart(2,"0"))return;
+      if(b.dataset.name===name && b.dataset.index===String(i+1-offset).padStart(2,"0"))return;
       b.dataset.name=name;b.dataset.control=flag;
-      b.dataset.index=String(i+1-(s.relay?4:0)).padStart(2,"0");
+      b.dataset.index=String(i+1-offset).padStart(2,"0");
       b.textContent=name;
     });
   }
@@ -635,7 +637,7 @@
     if(s.variant==="trial")return "挑战 01 · "+s.wave+"/5";
     if(Sim.convoyMode(s))return "撤离 "+s.rescued+"/2 · 截停 "+s.lost+"/2";
     if(s.variant==="swap"){
-      const score=a=>a.breach?time(a.seconds):a.lines+" + "+Math.floor(100*(a.lines===3?a.base:a.damage))+"%";
+      const score=a=>a.breach?time(a.seconds):(a.lines?'基地':'炮塔')+' '+Math.floor(100*(a.lines?a.base:a.damage))+"%";
       return s.second?score(s.first)+" / "+score(s.second):(s.first?"2/2":"1/2")+" · "+mission(s.attacker,side);
     }
     return "";
@@ -685,7 +687,7 @@
     if(s.first && !swapSeen){
       swapSeen=true;
       cancelSelection();cancelBuild();tracking=null;queueKey="";
-      Renderer.center(Sim.LINES[0]);
+      Renderer.center(Sim.defensePoint(s.teams[side]),s,side);
       toast("攻守换边 · "+mission(s.attacker,side),3000);
     }
     const station=$("#relayScore");
@@ -780,7 +782,7 @@
     if(solo())showDifficulty();
     switchTab("build");
     Renderer.magnify(null);
-    Renderer.center(s.variant==='trial'?650:Sim.convoyMode(s) && s.attacker===side?8300:Sim.LINES[0]);
+    Renderer.center(s.shortMap?Sim.defensePoint(s.teams[side]):s.variant==='trial'?650:Sim.convoyMode(s) && s.attacker===side?8300:Sim.LINES[0],s,side);
     Renderer.frame(s,side,animation);
     now=lastReceive=performance.now();
     Sfx.play("start");
@@ -1849,7 +1851,7 @@
     $("#cycleBuilding").hidden=count<2;
     $("#cycleBuilding").textContent="切换 "+(index+1)+"/"+count;
     const sector=Sim.sectorAt(u.slot);
-    const suffix=u.line?" · "+["","一","二","三"][u.line]+"线固定塔":u.level>0?" · "+u.level+" 级 ×"+u.stacks:
+    const suffix=u.line?" · "+fallbackName(u.line)+"固定塔":u.level>0?" · "+u.level+" 级 ×"+u.stacks:
       u.outpost?" · 前哨防线":Sim.isTower(u.id) && Sim.canFortify(s,side,sector)?
       (Sim.sectorStatus(s,side,sector).kind==="contested"?" · 交火区":" · 前哨 "+Sim.outpostCount(s,side,sector)+"/3"):"";
     const power=u.airPower?" · 地 ×"+u.power+" / 空 ×"+u.airPower:u.line?" · 火力 ×"+u.power:"";

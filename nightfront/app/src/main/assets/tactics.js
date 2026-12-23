@@ -76,8 +76,8 @@
     }
     const front = mirror(side, Sim.front(s, side));
     const width = SQUAD.length * 58;
-    const edge=230+(s.relay?Sim.RELAY.edge:0);
-    const start = Math.max(edge, Math.min(Sim.WIDTH - edge - width, front + 20));
+    const edge=230+Sim.mapStart(s,side);
+    const start = Math.max(edge, Math.min(Sim.mapEnd(s,side)-230 - width, front + 20));
     const left = side ? Sim.WIDTH - start - width : start;
     return { left, right: left + width };
   }
@@ -290,6 +290,7 @@
   // Between breaches, follow the nearest gap between the surviving lines,
   // keeping the opening three-screen neutral strip's drop at its midpoint.
   function supplySite(s, broken) {
+    if(s.variant==='swap')return (Sim.mapStart(s,0)+Sim.mapEnd(s,0))/2;
     function gap(side, line) {
       const zone = Sim.GAPS[line-2];
       const x = zone ? Sim.WIDTH - (zone.left + zone.right)/2 : Sim.SCREEN * .4;

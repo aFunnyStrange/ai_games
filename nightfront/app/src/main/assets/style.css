@@ -58,6 +58,9 @@ h1{padding:0;margin:1.4vh 0 2.4vh;width:100%;filter:drop-shadow(0 1.3vh .7vh #02
 #sectors button{height:9vh;font-size:min(3.05vh,1.58vw);padding:0;grid-column:span 2;flex-direction:column;
   border:1px solid #58728a;background:#10263e;border-radius:.8vh;color:#bfd3e8}
 #sectors button[data-index]:before{content:attr(data-index);opacity:.75;font:bold .71em Arial;letter-spacing:.1em}
+#sectors.short{grid-template-columns:repeat(5,10vw) 14vw}
+#match #sectors.short button{grid-column:span 1}
+#sectors.short button[data-sector=front]{order:1}
 #sectors button[data-control=us]{border-color:#71dfce60;background:#153947;color:#79ffdf}
 #sectors button[data-control=them]{border-color:#ff998255;color:#ffa799;background:#3d2736}
 #sectors button:nth-child(n+7):nth-child(-n+10){grid-column:span 3}

@@ -1805,7 +1805,12 @@ for(const name of ["swap","escort","pursuit"])test(name+" host, guest and MCP ag
   if(name==="swap"){
     h.state.teams[1].hp=0;
     h.wait(180);transfer(h,g);
-    assert.equal((await g.mcp.call("observe")).role,"attack");
+    const changed=await g.mcp.call("observe");
+    assert.equal(changed.role,"attack");
+    assert.deepEqual([...changed.playable],[10400,15600]);
+    assert.equal(changed.sectors.length,5);
+    assert.equal(changed.buildRange[0],10630);
+    assert.deepEqual([...(await h.mcp.call("observe")).playable],[0,5200]);
     h.state.tick=359*30+29;h.state.time=h.state.tick/30;
   }else{
     h.state.sent=h.state.rescued=2;

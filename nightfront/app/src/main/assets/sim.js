@@ -385,6 +385,12 @@
       r.timeout=alive.every(Boolean);
     }
   }
+  const SWAP_START=10*SCREEN;
+  const SWAP_TOWER_HP=3200;
+  // Keep a shared world grid for LAN and replay coordinates. Each leg uses
+  // two deployment screens on each side and one neutral screen.
+  const mapStart=(s,side)=>s?.variant==="swap" && s.attacker===side?SWAP_START:s?.relay?RELAY.edge:0;
+  const mapEnd=(s,side)=>WIDTH-mapStart(s,1-side);
   const variants={swap:0,escort:1,pursuit:0,trial:1};
   const convoyMode=s=>s.variant==="escort" || s.variant==="pursuit";
   const duration=s=>s.variant==="swap"?360:s.variant==="trial"?180:convoyMode(s)?240:SIEGE.seconds;
@@ -404,7 +410,7 @@
   function matchesScenario(s,choice){
     if(s.variant!==scenario(choice).variant)return false;
     if(s.variant){
-      if(s.relay || s.attacker!==(choice==="swap" && s.first?1:variants[choice]))return false;
+      if((choice==='swap' && s.shortMap!==true) || s.relay || s.attacker!==(choice==="swap" && s.first?1:variants[choice]))return false;
       if(convoyMode(s))return [s.rescued,s.lost,s.sent].every(n=>Number.isInteger(n)&&n>=0&&n<=3) && s.rescued+s.lost<=s.sent;
       return true;
     }
@@ -415,13 +421,14 @@
     const info={variant:s.variant,remaining:Math.ceil(Math.max(0,duration(s)-s.time))};
     if(convoyMode(s))return {...info,rescued:s.rescued,lost:s.lost,sent:s.sent};
     if(s.variant==="trial")return {...info,wave:s.wave,seedId:11101,trialVersion:111};
-    return {...info,first:s.first,second:s.second};
+    return {...info,shortMap:true,first:s.first,second:s.second};
   }
   function scoreRound(s){
     const defTeam=s.teams[1-s.attacker];
-    const lines=FORTS.map((f,i)=>1-s.units.reduce((hp,u)=>hp+(u.line===i+1?Math.max(0,u.hp):0),0)/(f.hp*f.guns.length));
-    return {seconds:s.time,breach:defTeam.hp<=0,lines:lines.filter(n=>n===1).length,
-      damage:lines.find(n=>n<1)??1,base:1-Math.max(0,defTeam.hp)/defTeam.maxHp};
+    const keep=FORTS[2];
+    const hp=s.units.reduce((sum,u)=>u.line===3?sum+Math.max(0,u.hp):sum,0);
+    return {seconds:s.time,breach:defTeam.hp<=0,lines:hp>0?0:1,
+      damage:1-hp/(SWAP_TOWER_HP*keep.guns.length),base:1-Math.max(0,defTeam.hp)/defTeam.maxHp};
   }
   function compareRounds(a,b){
     const diff=Number(a.breach)-Number(b.breach) || (a.breach?b.seconds-a.seconds:
@@ -486,7 +493,7 @@
     };
     if(!sandbox && variant){
       s.variant=variant;
-      if(variant==="swap")s.initialSeed=s.seed;
+      if(variant==="swap"){s.shortMap=true;s.initialSeed=s.seed;}
       if(variant==="trial")s.wave=0;
       if(convoyMode(s))s.rescued=s.lost=s.sent=0;
     }
@@ -513,10 +520,22 @@
         const t=s.teams[side];
         t.entry=true;
         t.buildEdge=6*SCREEN;
+        if(variant==="swap"){
+          t.x=mirror(side,SWAP_START+95);
+          t.buildEdge=SWAP_START+2*SCREEN;
+          t.rally=t.buildEdge-340;
+          t.scouting=GAPS.map(g=>g.ticks);
+          t.scoutReach=GAPS.map(g=>g.required);
+        }
         t.line=4;
         t.stats.peakArmy=0;
         refreshEconomy(s,side);
         continue;
+      }
+      if(variant==="swap"){
+        const t=s.teams[side];
+        t.line=3;
+        t.buildEdge=LINES[2]+190;
       }
       if (!sandbox) {
         fortify(s, side);
@@ -553,11 +572,12 @@
 
   function fortify(s, side) {
     for (const [index, row] of FORTS.entries()) {
+      if(s.variant==="swap" && index<2)continue;
       if(s.relay && index>0)break;
       row.guns.forEach(([id, ground, air], i) => {
         const u = spawn(s, side, id, LINES[index] - i * 84, false);
         u.line = index + 1;
-        u.hp = u.maxHp = row.hp;
+        u.hp = u.maxHp = s.shortMap?SWAP_TOWER_HP:row.hp;
         u.range = air || ground;
         u.power = ground ? row.ground : row.air;
         if (ground && air) {
@@ -635,7 +655,7 @@
   // Positive identifiers are the original batteries. Negative identifiers
   // distinguish field fortifications without changing fixed-line objectives.
   const activeLine = t => t.forward ? -t.forward : t.line;
-  const defensePoint = t => t.forward ? t.outposts[t.forward] : t.entry ? Math.min(t.buildEdge-160,LINES[0]) : LINES[t.line-1];
+  const defensePoint = t => t.forward ? t.outposts[t.forward] : t.entry ? Math.min(t.buildEdge-160,t.rally??LINES[0]) : LINES[t.line-1];
   const protectedTarget = (s,u) => (u.id==="base" && (s.range || s.attacker===u.side)) || (u.id === "base" ? 4 : u.line || 0) >
     (s.teams[u.side].forward ? 0 : s.teams[u.side].line);
 
@@ -754,12 +774,13 @@
     return line && line>=s.teams[world===rank?0:1].line ? line : 0;
   }
   function canFortify(s,side,i) {
-    return !s.sandbox && (!s.relay || (i>4 && i<7)) && i>0 && i<SECTORS-1 && !fixedLine(s,mapSector(side,i));
+    return !s.sandbox && (s.variant!=='swap' || (i>mapStart(s,side)/SCREEN && i<mapEnd(s,side)/SCREEN-1)) && (!s.relay || (i>4 && i<7)) && i>0 && i<SECTORS-1 && !fixedLine(s,mapSector(side,i));
   }
   function sectorStatus(s,side,i) {
     const world=mapSector(side,i), towers=outpostCount(s,side,i);
     const line=fixedLine(s,world);
-    if(s.attacker!==undefined && world===mapSector(s.attacker,0))
+    if(s.variant==='swap' && (i<mapStart(s,side)/SCREEN || i>=mapEnd(s,side)/SCREEN))return {kind:'empty',owner:null,line:0,towers};
+    if(s.attacker!==undefined && world===mapSector(s.attacker,mapStart(s,s.attacker)/SCREEN))
       return {kind:"entry",owner:s.attacker,line:0,towers};
     if(s.relay && (i===4 || i===10))return {kind:"base",owner:i===4?side:1-side,line:0,towers};
     if(s.relay && (i<4 || i>10))return {kind:"empty",owner:null,line:0,towers};
@@ -929,7 +950,7 @@
     }
     // An attacker cannot lose the deployment strip. Reserve a border
     // between the strip and the furthest possible defender construction.
-    if(s.attacker!==undefined)occupied[s.attacker]=Math.max(occupied[s.attacker],SCREEN);
+    if(s.attacker!==undefined)occupied[s.attacker]=Math.max(occupied[s.attacker],mapStart(s,s.attacker)+SCREEN);
     const reach = column.map((x, side) => Math.max(0, Math.min(Math.floor(x),
       Math.floor(WIDTH - borderGap - Math.max(BUILD_MIN, occupied[1 - side])))));
     for (const t of s.teams) {
@@ -943,7 +964,7 @@
     for (const u of s.units) {
       if (u.side === side && !mobile(u.id)) taken.push({ id: u.id, position: u.slot });
     }
-    if(s.relay)taken.min=RELAY.edge+BUILD_MIN;
+    if(mapStart(s,side))taken.min=mapStart(s,side)+BUILD_MIN;
     return taken;
   }
 
@@ -1053,8 +1074,7 @@
 
   function strikeZone(s, side) {
     const center = mirror(side, front(s, side)) + 160;
-    const inset=s.relay?RELAY.edge:0;
-    const start = Math.max(inset, Math.min(WIDTH - inset - STRIKE_WIDTH, center - STRIKE_WIDTH / 2));
+    const start = Math.max(mapStart(s,side), Math.min(mapEnd(s,side) - STRIKE_WIDTH, center - STRIKE_WIDTH / 2));
     const left = side ? WIDTH - start - STRIKE_WIDTH : start;
     return { left, right: left + STRIKE_WIDTH };
   }
@@ -1167,7 +1187,7 @@
         if (dropId != null) team.retreatDropId = dropId;
         withdraw(s,side,troops);
         const line = team.line;
-        milestone(s,side,team.forward ? "全军撤回前哨防线" : team.entry ? "全军撤回集结点" : line > 3 ? "全军撤回基地" : "全军撤回第 " + line + " 道防线");
+        milestone(s,side,team.forward ? "全军撤回前哨防线" : team.entry ? "全军撤回集结点" : line > 3 ? "全军撤回基地" : s.shortMap?"全军撤回末线":"全军撤回第 " + line + " 道防线");
       }
       return "";
     }
@@ -1246,7 +1266,7 @@
   // Recalled jets leave the combat lane at the friendly strip, then land
   // beside HQ. Normal, uninterrupted sorties still cycle from the front.
   function hangar(s,u) {
-    if(s.relay)return mirror(u.side,RELAY.edge+190+100*(u.uid%8));
+    if(mapStart(s,u.side))return mirror(u.side,mapStart(s,u.side)+190+100*(u.uid%8));
     if (hqOnly(s,s.teams[u.side])) return reservePosition(s,u,190);
     const bays=Array(8).fill(0);
     for(const other of s.units) {
@@ -1283,7 +1303,7 @@
       rank.sort((a,b) => Number(!!def(b).suicide) - Number(!!def(a).suicide) ||
         mirror(side,a.x)-mirror(side,b.x));
       const span = rank.reduce((n,u) => n+def(u).width+6,0);
-      const scale = Math.min(1,(front-130-(s.relay?RELAY.edge:0))/span,720/span);
+      const scale = Math.min(1,(front-130-mapStart(s,side))/span,720/span);
       let x = front-span*scale-Math.min((rank[0].file||0)*18,Math.max(0,front-span*scale-95));
       for (const u of rank) {
         const width = (def(u).width+6)*scale;
@@ -1299,7 +1319,7 @@
     const moving = action.type === "move";
     const raid = action.wave === "raid";
     const skipFlybys = moving || action.wave === "main";
-    if (moving && (!Number.isFinite(action.position) || action.position < (s.relay?RELAY.edge:0) || action.position > WIDTH-(s.relay?RELAY.edge:0))) return "请选择地图内的目的地";
+    if (moving && (!Number.isFinite(action.position) || action.position < mapStart(s,side) || action.position > mapEnd(s,side))) return "请选择地图内的目的地";
     const ids = action.ids;
     // After the modifier is switched off, every existing squad still accepts
     // orders. Keep the original packet bound for both sides in LAN matches.
@@ -1357,7 +1377,7 @@
       const widths = rank.map(u => def(u).width + 5);
       const span = widths.reduce((a,b) => a+b, 0);
       const scale = Math.min(1, 620 / span);
-      let pos = Math.max(90, Math.min(WIDTH - 90 - span * scale, action.position - (ranks.size > 1 ? (rank[0].file||0)*18 : 0) - span * scale / 2));
+      let pos = Math.max(mapStart(s,side)+90, Math.min(mapEnd(s,side) - 90 - span * scale, action.position - (ranks.size > 1 ? (rank[0].file||0)*18 : 0) - span * scale / 2));
       rank.forEach((u,i) => {
         u.destination = mirror(side, pos + widths[i] * scale / 2);
         pos += widths[i] * scale;
@@ -1390,7 +1410,7 @@
     const rear = def(u).suicide;
     // Keep new defenders inside the last foothold. A full squad or a large
     // aircraft may have to share space when the enemy reaches the HQ.
-    const start = atHQ ? mirror(u.side,team.x) : rear ? Math.max(122,anchor - 300) : anchor + 190;
+    const start = atHQ ? mirror(u.side,team.x) : rear ? Math.max(mapStart(s,u.side)+122,anchor - 300) : anchor + 190;
     const limit = atHQ ? Math.min(team.buildEdge,(s.relay?RELAY.edge:0)+345) : rear ? anchor + 320 :
       team.forward ? Math.min(team.buildEdge,anchor+890) : anchor + 890;
     const end=team.entry?Math.min(team.buildEdge,limit):limit;
@@ -1420,7 +1440,7 @@
     }
   }
 
-  const staging = (s,side) => Math.max(s.relay?RELAY.edge:0, (defensePoint(s.teams[side]) ?? 700) - 700);
+  const staging = (s,side) => Math.max(mapStart(s,side), (defensePoint(s.teams[side]) ?? 700) - 700);
 
   // Four mines and two workshops operate at their nominal yield. Later
   // purchases still help but a factory chain cannot multiply output indefinitely.
@@ -1485,7 +1505,7 @@
         }
       }
       const taken = sites(s,u.side).filter(site => site.position !== keep.slot);
-      if(s.relay)taken.min=RELAY.edge+BUILD_MIN;
+      taken.min=mapStart(s,u.side)+BUILD_MIN;
       const slot = autoSite(taken,u.id,team.buildEdge,BUILD_MIN);
       if (slot != null && slot < keep.slot) {
         keep.slot = slot;
@@ -2659,7 +2679,7 @@
     const oldLines=s.teams.map(t=>t.line);
     for (const t of s.teams) {
       while (t.line<=3 && !(fixed[t.side] & (1<<t.line))) {
-        milestone(s,1-t.side,"攻破第 "+t.line+" 道防线");
+        milestone(s,1-t.side,s.shortMap?"攻破末线":"攻破第 "+t.line+" 道防线");
         t.line=s.relay?4:t.line+1;
       }
       // The tactical pass will replace surviving parachutes with soldiers
@@ -2683,7 +2703,7 @@
       t.stand=t.forward=0;
       for (let i=1;i<SECTORS-1;i++) {
         const world=mapSector(t.side,i);
-        const enough=t.towerCounts[i]>=3 && !fixedLine(s,world);
+        const enough=t.towerCounts[i]>=3 && (s.variant==='swap'?canFortify(s,t.side,i):!fixedLine(s,world));
         const eligible=enough && s.control[world]===(1<<t.side);
         const tip=tips[t.side*SECTORS+i];
         if (eligible) {
@@ -3368,6 +3388,10 @@
           spans.push({left:Math.max(0,pos-16), right:Math.min(WIDTH,pos+16)});
         }
       }
+      if(s.shortMap)for(const span of spans){
+        span.left=Math.max(span.left,mapStart(s,side));
+        span.right=Math.min(span.right,mapEnd(s,side));
+      }
       const bands = [];
       spans.sort((a,b) => a.left-b.left);
       for (const span of spans) {
@@ -3591,7 +3615,7 @@
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
     const barriers = [WIDTH-95, WIDTH-95];
-    if(s.attacker!==undefined)barriers[1-s.attacker]=WIDTH-SCREEN;
+    if(s.attacker!==undefined)barriers[1-s.attacker]=WIDTH-mapStart(s,s.attacker)-SCREEN;
     for (const u of s.units) if ((u.line || u.outpost) && u.hp > 0)
       barriers[1-u.side] = Math.min(barriers[1-u.side], WIDTH-u.slot-12);
     for (const u of s.units) {
@@ -3644,7 +3668,7 @@
         u.y=Math.max(1,u.y-distance*Math.sin(u.diveAngle));
       } else if (u.moving && def(u).flyby) {
         const distance = mirror(u.side, u.x) + def(u).speed * (u.slowUntil > s.time ? .45 : 1) / FPS;
-        const exit = Math.min(u.passEnd ?? WIDTH, s.range?WIDTH/2+2600:s.relay?WIDTH-RELAY.edge:WIDTH);
+        const exit = Math.min(u.passEnd ?? WIDTH, s.range?WIDTH/2+2600:mapEnd(s,u.side));
         u.x = mirror(u.side, Math.min(exit, distance));
         if (distance >= exit) finishPass(s,u);
       } else if (u.moving) {
@@ -3669,9 +3693,9 @@
         u.moving=false;
       }
     }
-    if(s.range || s.relay){
-      const edge=s.relay?RELAY.edge:WIDTH/2-2600;
-      for(const u of s.units)if(!u.returning)u.x=Math.max(edge,Math.min(WIDTH-edge,u.x));
+    if(s.range || s.relay || s.variant==="swap"){
+      const left=s.range?WIDTH/2-2600:mapStart(s,0),right=s.range?WIDTH/2+2600:mapEnd(s,0);
+      for(const u of s.units)if(!u.returning)u.x=Math.max(left,Math.min(right,u.x));
     }
     for (const team of s.teams) sweep(s, team);
     resolveArrivals(s);
@@ -3737,7 +3761,7 @@
     if (s.winner !== null) s.fraction = 0;
   }
 
-  globalThis.Sim = { duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
+  globalThis.Sim = { mapStart,mapEnd,duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
     front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,

@@ -540,10 +540,15 @@
   const viewport=()=>zoom===1?Math.max(910,fieldWidth()/1.65):Math.max(695,fieldWidth()/2.02);
   const local=(x,side)=>side?Sim.WIDTH-x:x;
   const worldAt=clientX=>pan+(clientX/innerWidth-.5)*viewport();
-  let inset=0;
-  function center(x){
+  let inset=0,farInset=0;
+  function bounds(s,side){
+    inset=s?.range?Sim.WIDTH/2-2600:Sim.mapStart(s,side);
+    farInset=s?.range?inset:Sim.mapStart(s,1-side);
+  }
+  function center(x,s,side){
+    if(s)bounds(s,side);
     const half=viewport()/2;
-    pan=limit(x,inset+half,Sim.WIDTH-inset-half);
+    pan=limit(x,inset+half,Sim.WIDTH-farInset-half);
   }
   function drag(dx) {
     center(pan-dx*viewport()/innerWidth);
@@ -614,7 +619,7 @@
     if(!plan)return;
     const {id,position:x,error}=plan, d=Sim.catalog[id];
     const ink=error?"#ff6955":color[0];
-    const lo=(s.relay?Sim.RELAY.edge:0)+Sim.BUILD_MIN, hi=s.teams[side].buildEdge;
+    const lo=Sim.mapStart(s,side)+Sim.BUILD_MIN, hi=s.teams[side].buildEdge;
     const spots=s.units.filter(u=>!Sim.catalog[u.id].speed && u.side===side)
       .map(u=>({id:u.id,position:local(u.x,side)})).concat(s.teams[side].queue);
     c.fillStyle="#1dffb327";
@@ -757,7 +762,7 @@
     if(s.winner!==null)return [];
     const result=[];
     // Render vacant building plots without granting scouting information.
-    let x=s.attacker===side?Math.min(6*Sim.SCREEN,s.teams[side].buildEdge):0;
+    let x=s.attacker===side?Math.min(s.shortMap?12*Sim.SCREEN:6*Sim.SCREEN,s.teams[side].buildEdge):0;
     for(const band of s.teams[side].sightBands){
       if(band.left>x)result.push({left:x,right:band.left});
       x=Math.max(x,band.right);
@@ -1065,6 +1070,7 @@
     const end=Sim.SECTORS-1;
     const last=Math.min(end,Math.floor((pan+half+80)/width));
     for(let i=first;i<=last;i++) {
+      if(s.shortMap && (i*width<inset || i*width>=Sim.WIDTH-farInset))continue;
       if(s.relay && (i===7 || i<4 || i>10))continue;
       const {kind,line,owner,towers}=Sim.sectorStatus(s,side,i);
       const held=kind==="fixed" || kind==="outpost", team=owner===side?0:1;
@@ -1072,7 +1078,7 @@
       const center=(i+.5)*width;
       const x=line?center+(team?1:-1)*297:kind==="base"?center:center-247;
       const h=held?110:78;
-      const tag=line?["","一线","二线","三线"][line]:
+      const tag=line?(s.shortMap?"末线":["","一线","二线","三线"][line]):
         ({entry:"增援区",outpost:"前哨防线",base:"基地",empty:"无人空地",occupied:"驻军",contested:"交火区"})[kind];
       let sign=(owner===null?"":team?"敌方":"我方")+tag;
       if(!held && kind!=="entry" && kind!=="base" && kind!=="contested" && s.teams[side].buildEdge>=i*width)
@@ -1437,7 +1443,7 @@
     }
   }
   function frame(s,side,t,selected,plan,squad,preview) {
-    inset=s?.relay?Sim.RELAY.edge:s?.range?Sim.WIDTH/2-2600:0;
+    bounds(s,side);
     if(s)center(pan);
     if(!scene || menu!==!s)resize(!s);
     const offset=menu?0:(pan-viewport()/2)/(Sim.WIDTH-viewport());

@@ -16,13 +16,15 @@ function trial(plan){
 function battle(mode,level,seed,plan){
   const s=Sim.create({...Sim.scenario(mode),difficulty:level,seed});
   let player=createPlayer(Sim,plan,seed),round=0;
+  const firstHit=[null,null];
   while(s.winner===null && Sim.elapsed(s)<1000){
     if(s.first && !round){round=1;player=createPlayer(Sim,plan,seed);}
     const a=player.decide(Sim.playerView(s,0));
     if(a)Sim.command(s,0,a);
     Sim.step(s,1);
+    if(mode==="swap" && s.units.some(u=>u.line && u.hp<u.maxHp))firstHit[round]??=Math.round(s.time);
   }
-  console.log(mode,level,seed,plan,s.winner,Sim.elapsed(s).toFixed(1),s.first?[s.first,s.second].map(a=>[a.lines,a.damage.toFixed(2)]):[s.rescued,s.lost]);
+  console.log(mode,level,seed,plan,s.winner,Sim.elapsed(s).toFixed(1),s.first?[s.first,s.second].map((a,i)=>[firstHit[i],a.seconds.toFixed(1),a.breach,a.lines,a.damage.toFixed(2),a.base.toFixed(2)]):[s.rescued,s.lost]);
 }
 function range(){
   const units=(...items)=>items.map(([id,x,count=1])=>({id,x,count}));
@@ -51,6 +53,6 @@ else if(!process.argv[2]){
   for(const p of [[],["rail","battery","antitank","prism","jammer","rail","battery","antitank","prism"],["rail","battery","apocalypse","hunter","rocket","tank","battery","rail","hunter"],Array(10).fill("cannon"),["apocalypse","tank","howitzer","rocket","behemoth","engineer","hunter","prismTank","tank"],Array(8).fill("tank")])trial(p);
 }else{
   for(let i=0;i<Number(process.argv[2]);i++)for(const mode of (process.argv.slice(3).length?process.argv.slice(3):["escort","pursuit","swap"])){
-    for(const plan of ["casual","airarmor"])battle(mode,i%5,420+i,plan);
+    for(const plan of (process.env.FRONTIER_PLANS?.split(",")||["casual","airarmor"]))battle(mode,i%5,420+i,plan);
   }
 }
