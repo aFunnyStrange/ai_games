@@ -1798,7 +1798,7 @@ for(const name of ["swap","escort","pursuit"])test(name+" host, guest and MCP ag
     delegate(b);
     const info=(await b.mcp.call("observe")).mission;
     assert.equal(info.variant,name);
-    assert.equal(info.attackBonuses.seconds,name==="swap"?360:240);
+    assert.equal(info.attackBonuses.seconds,name==="swap"?480:240);
     await b.mcp.call("ready",{ready:true});
   }
   transfer(g,h);transfer(h,g);
@@ -1811,7 +1811,7 @@ for(const name of ["swap","escort","pursuit"])test(name+" host, guest and MCP ag
     assert.equal(changed.sectors.length,5);
     assert.equal(changed.buildRange[0],10630);
     assert.deepEqual([...(await h.mcp.call("observe")).playable],[0,5200]);
-    h.state.tick=359*30+29;h.state.time=h.state.tick/30;
+    h.state.tick=479*30+29;h.state.time=h.state.tick/30;
   }else{
     h.state.sent=h.state.rescued=2;
   }

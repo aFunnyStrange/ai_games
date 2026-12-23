@@ -387,13 +387,14 @@
   }
   const SWAP_START=10*SCREEN;
   const SWAP_TOWER_HP=3200;
+  const SWAP_GUNS=FORTS[2].guns.filter(([id])=>id==="rail" || id==="sam");
   // Keep a shared world grid for LAN and replay coordinates. Each leg uses
   // two deployment screens on each side and one neutral screen.
   const mapStart=(s,side)=>s?.variant==="swap" && s.attacker===side?SWAP_START:s?.relay?RELAY.edge:0;
   const mapEnd=(s,side)=>WIDTH-mapStart(s,1-side);
   const variants={swap:0,escort:1,pursuit:0,trial:1};
   const convoyMode=s=>s.variant==="escort" || s.variant==="pursuit";
-  const duration=s=>s.variant==="swap"?360:s.variant==="trial"?180:convoyMode(s)?240:SIEGE.seconds;
+  const duration=s=>s.variant==="swap"?480:s.variant==="trial"?180:convoyMode(s)?240:SIEGE.seconds;
   const elapsed=s=>s.time+(s.first?.seconds||0);
   const trialWaves=[
     ["tank","tank","heavy","rocket"],
@@ -425,10 +426,9 @@
   }
   function scoreRound(s){
     const defTeam=s.teams[1-s.attacker];
-    const keep=FORTS[2];
     const hp=s.units.reduce((sum,u)=>u.line===3?sum+Math.max(0,u.hp):sum,0);
     return {seconds:s.time,breach:defTeam.hp<=0,lines:hp>0?0:1,
-      damage:1-hp/(SWAP_TOWER_HP*keep.guns.length),base:1-Math.max(0,defTeam.hp)/defTeam.maxHp};
+      damage:1-hp/(SWAP_TOWER_HP*SWAP_GUNS.length),base:1-Math.max(0,defTeam.hp)/defTeam.maxHp};
   }
   function compareRounds(a,b){
     const diff=Number(a.breach)-Number(b.breach) || (a.breach?b.seconds-a.seconds:
@@ -574,7 +574,7 @@
     for (const [index, row] of FORTS.entries()) {
       if(s.variant==="swap" && index<2)continue;
       if(s.relay && index>0)break;
-      row.guns.forEach(([id, ground, air], i) => {
+      (s.shortMap?SWAP_GUNS:row.guns).forEach(([id, ground, air], i) => {
         const u = spawn(s, side, id, LINES[index] - i * 84, false);
         u.line = index + 1;
         u.hp = u.maxHp = s.shortMap?SWAP_TOWER_HP:row.hp;
@@ -3740,7 +3740,7 @@
       }
       if (!team.drop || team.drop.units[0].squadId>team.retreatDropId) delete team.retreatDropId;
     }
-    if(s.variant==="swap" && (s.time>=360 || s.teams[1-s.attacker].hp<=0)){
+    if(s.variant==="swap" && (s.time>=duration(s) || s.teams[1-s.attacker].hp<=0)){
       if(!s.first)return switchSides(s);
       s.second=scoreRound(s);
     }

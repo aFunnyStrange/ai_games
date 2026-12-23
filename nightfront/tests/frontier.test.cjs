@@ -67,14 +67,15 @@ test("switch resets economy and orders, carries report and scores net loss",()=>
   s.teams[0].gold=5000;
   s.teams[0].stats.damage=70;
   s.units.find(u=>u.line===3).hp-=400;
-  jump(s,359+29/30);
+  jump(s,479+29/30);
+  assert.ok(Math.abs(s.first.damage-400/6400)<1e-9);
   assert.equal(s.attacker,1);assert.equal(s.time,0);assert.equal(s.winner,null);
   assert.equal(s.teams[0].gold,500);
   assert.ok(s.units.every(u=>u.uid>=old));
   assert.equal(Sim.playerView(s,1).report,undefined);
-  jump(s,359+29/30);
+  jump(s,479+29/30);
   assert.equal(s.winner,0);
-  assert.equal(Sim.elapsed(s),720);
+  assert.equal(Sim.elapsed(s),960);
   assert.equal(Sim.report(s).teams[0].damage,70);
   assert.equal(Sim.outcome(Sim.playerView(s,1)),0);
 });
@@ -84,7 +85,7 @@ test("short swap mirrors five screens, industry, skills and the only battery",()
     assert.equal(s.attacker,side);
     assert.equal(s.teams[1-side].line,3);
     const towers=s.units.filter(u=>u.line);
-    assert.deepEqual(towers.map(u=>u.id),Sim.FORTS[2].guns.map(([id])=>id));
+    assert.deepEqual(towers.map(u=>u.id),["rail","sam"]);
     assert.ok(towers.every(u=>u.line===3 && u.side===1-side));
     const worldMin=Sim.mapStart(s,0),worldMax=Sim.mapEnd(s,0);
     assert.equal(worldMax-worldMin,5*Sim.SCREEN);
@@ -108,7 +109,7 @@ test("short swap mirrors five screens, industry, skills and the only battery",()
     for(const t of towers)t.hp=0;
     Sim.step(s,.1);
     assert.equal(s.teams[1-side].line,4);
-    jump(s,359+29/30);
+    jump(s,479+29/30);
   }
   assert.equal(s.winner,2);
   assert.equal(s.first.lines,1);

@@ -22,8 +22,8 @@ android {
         applicationId 'com.nightfront.game'
         minSdk 26
         targetSdk 34
-        versionCode 26
-        versionName '1.11.2'
+        versionCode 27
+        versionName '1.11.3'
     }
 
     compileOptions {
