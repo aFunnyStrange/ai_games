@@ -131,6 +131,8 @@ header .tool{width:9vh;height:9vh;font:bold 4.4vh Arial;border-radius:1.2vh}
 .hint,#zoomHint{font-size:3.2vh;color:#f0f8ff;text-shadow:0 1px 1px #020b1c;font-weight:600;background:#06132dba;padding:.6vh 2.2vh;border-radius:.9vh;white-space:nowrap}
 #ready .hint{max-width:92vw;font-size:min(3.2vh,2.9vw);white-space:normal;background:#06132dd1}
 #difficultyHint{color:var(--cyan)}
+#soloMcp{pointer-events:auto;background:#0a2339ed;color:var(--cyan);border:1px solid #508b99;border-radius:1vh;padding:1vh 2vw;font-size:3vh}
+#match.observing #soloMcp{display:none}
 #ready small{display:block;font-size:.9em;color:#d3e5f6;margin-top:.25vh}
 #zoomHint{position:absolute;top:15vh;left:50%;transform:translateX(-50%);font-size:2.7vh}
 #zoomHint{pointer-events:none}

@@ -89,6 +89,7 @@
       (s.usedModifiers?" · 畅玩 · 不保存复盘":"")+'</div>';
   }
   function resultMark(win) {
+    if(usedMcp)return (solo()?matchDifficulty():"")+'<div class="honor">'+icon("shield")+"未使用修改器 · 本局已开启 MCP</div>";
     if(!solo())return "";
     if(!s.usedModifiers)return matchDifficulty()+'<div class="honor'+(win?" victory":"")+'">'+
       icon(win?"medal":"shield")+(win?"无修改通关":"未使用修改器")+'</div>';
@@ -113,7 +114,7 @@
     $("#overlay").hidden=false;
     $("#dialog").innerHTML=(close?'<button class="close" data-action="back" aria-label="关闭">'+icon("close")+'</button>':"")+
       "<h2>"+heading+"</h2>"+body;
-    if(canDelegate && (["lan","hosting","joining","lobby"].includes(id) || (id==="pause" && !solo()))) {
+    if(canDelegate && (["lan","hosting","joining","lobby"].includes(id) || (id==="pause" && (!solo() || !started || !s.usedModifiers)))) {
       $("#dialog").insertAdjacentHTML("beforeend",mcpPanel());
       mcpHud();
     }
@@ -675,6 +676,8 @@
     gesture=lastTap=null;
     cancelSelection();
     dismiss();
+    if(which==="solo")stopMcp();
+    usedMcp=!!agent?.port;
     lobby=null;
     mode=which;
     side=which==="guest"?1:0;
@@ -719,6 +722,7 @@
     dismiss();
   }
   function settings() {
+    if(usedMcp && solo())return;
     if((mode!=="home" && !solo()) || finished)return;
     if(solo())paused=true;
     const toggle=({key,label,help})=>'<button data-mod="'+key+'" role="switch" aria-checked="'+modifiers[key]+'">'+
@@ -730,7 +734,7 @@
   }
   function toggleModifier(button,key) {
     const option=modOptions.find(mod=>mod.key===key);
-    if(page!=="settings" || !option)return;
+    if((solo() && usedMcp) || page!=="settings" || !option)return;
     const next={...modifiers,[key]:!modifiers[key]};
     if(mode!=="home" && !(solo() && paused && Sim.setModifiers(s,next)))return;
     modifiers[key]=next[key];
@@ -745,10 +749,10 @@
     }
   }
   function pause() {
-    if(solo()) paused=true;
-    modal("pause",solo()?"战斗暂停":"联机对战",
+    if(solo())paused=!agent;
+    modal("pause",solo()?(agent?"MCP 观战":"战斗暂停"):"联机对战",
       (solo()?matchDifficulty():"<p>联机对战仍在进行，离开将断开连接。</p>")+
-      row(option("home","主界面"),option("guide","手册"),solo()?option("settings","设置"):"",desktop?option("bindings","快捷键"):"",
+      row(option("home","主界面"),option("guide","手册"),solo() && !usedMcp?option("settings","设置"):"",desktop?option("bindings","快捷键"):"",
         option("sound",Sfx.enabled()?"音效开":"音效关"),option("back","继续战斗",true)));
   }
   function results(returning=false) {
@@ -758,7 +762,7 @@
     if(!returning) {
       window.Diagnostics?.end("result");
       if(!draw)Sfx.play(win?"win":"loss");
-      if(!modified)BattleReview.save(s,side,solo());
+      if(!modified)BattleReview.save(s,side,solo(),usedMcp);
     }
     const title=draw?"双方基地同时被摧毁":win?"战斗胜利":"基地陷落";
     const health=(label,team)=>'<div>'+icon("fort")+label+'<strong>'+team.hp+'</strong></div>';
@@ -820,7 +824,8 @@
   // MCP is owned by this one local game window. It never supplies a player
   // number, moves the renderer, changes a selection or opens solo play.
   const canDelegate=!!window.NightfrontMcp && typeof window.Room?.mcpOpen==="function";
-  let agent=null,roomAddresses=[];
+  let agent=null,roomAddresses=[],usedMcp=false;
+  if(canDelegate)$("#soloMcp").hidden=false;
   function mcpPanel() {
     if(!canDelegate)return "";
     return '<div id="mcpPanel"><div><b id="mcpAddress"></b><small id="mcpNote"></small></div>'+
@@ -835,6 +840,8 @@
     button.textContent=agent?"关闭 MCP":"开启 MCP";
     $("#mcpAddress").textContent=agent?(agent.port?"http://127.0.0.1:"+agent.port+"/mcp":"正在开启本机端口…"):"本方 MCP";
     $("#mcpNote").textContent=agent?"仅供本机连接 · 可移动镜头，不能下令":"开启后由 Agent 指挥，你可以观看战况。";
+    if(solo() && !agent)$("#mcpNote").textContent="MCP 对战禁用修改器，保留本机设置。";
+    if(solo() && agent && !started)$("#mcpNote").textContent="等待 Agent 准备 · 本局禁用修改器";
     for(const key of ["host","join","leaveLobby","home","back"]){
       const control=$('#dialog [data-action="'+key+'"]');
       if(control && (key!=="back" || page==="hosting" || page==="joining"))control.disabled=!!agent;
@@ -848,14 +855,16 @@
     if(!agent)return;
     agent=null;
     Room.mcpClose();
+    if(solo() && page==="pause"){hud();pause();}
     announceSeat();
     mcpHud();
   }
   function toggleMcp() {
     if(agent)return stopMcp();
-    if(!canDelegate || solo() || !["lan","hosting","joining","lobby","pause"].includes(page))return;
+    if(!canDelegate || finished || (solo() && started && s.usedModifiers) || !["lan","hosting","joining","lobby","pause"].includes(page))return;
     const seat=new NightfrontMcp.Seat();
     agent=seat;
+    seat.solo=solo();
     seat.rpc=NightfrontMcp.endpoint(seat,true);
     seat.host=()=>{
       if(page!=="lan" || mode!=="home")throw Error("Leave the current room first");
@@ -872,6 +881,17 @@
       return seat.observe();
     };
     seat.ready=value=>{
+      if(seat.solo){
+        if(typeof value!=="boolean" || started)throw Error("Wait for a solo lobby");
+        if(value){
+          started=true;
+          $("#ready").hidden=true;
+          dismiss();
+          paused=false;
+          now=performance.now();
+        }
+        return seat.observe();
+      }
       if(!lobby || page!=="lobby" || typeof value!=="boolean")throw Error("Wait for both seats to enter the lobby");
       if(lobby.pending===null && value!==lobby.ready[lobby.mine])toggleReady();
       return seat.observe();
@@ -882,7 +902,8 @@
       return seat.observe();
     };
     seat.observe=center=>{
-      if(s && (mode==="host" || mode==="guest")){
+      if(seat.solo && !started)return {phase:"lobby",mode:"solo",difficulty:s.difficulty,youReady:false};
+      if(s && (seat.solo || mode==="host" || mode==="guest")){
         seat.side=side;
         seat.setView(s);
         return NightfrontMcp.Seat.prototype.observe.call(seat,center);
@@ -893,7 +914,8 @@
       return {phase:mode==="joining"?"connecting":"disconnected"};
     };
     seat.act=args=>{
-      if(!s || s.winner!==null || (mode!=="host" && mode!=="guest"))throw Error("No active PvP frame");
+      if(seat.solo && (!started || paused || suspended || s.usedModifiers))throw Error("Solo battle is not running");
+      if(!s || s.winner!==null || (!seat.solo && mode!=="host" && mode!=="guest"))throw Error("No active PvP or solo frame");
       seat.side=side;
       seat.setView(s);
       const packet=seat.order(args);
@@ -914,6 +936,19 @@
     if(!seat)return;
     if(type==="port"){
       seat.port=id;
+      if(seat.solo){
+        // Only a pristine setup may discard a saved free-play preference.
+        if(!started && s.usedModifiers){
+          s=Sim.create({difficulty});
+          window.Diagnostics?.start(s,side,mode);
+        }
+        speed=1;
+        $("#speed").textContent="1×";
+        paused=false;
+        now=performance.now();
+      }
+      if(s)usedMcp=true;
+      if(seat.solo){hud();pause();}
       mcpHud();
     }else if(type==="error"){
       stopMcp();
@@ -1226,7 +1261,7 @@
     window.Diagnostics?.snapshot("background");
     suspended=true;
     Sfx.suspend();
-    if(solo() && live())pause();
+    if(solo() && live() && !agent)pause();
     else if(mode!=="home"&&!solo())disconnect("联机时需保持游戏在前台");
   };
   window.foregroundGame=()=>{
@@ -1242,12 +1277,13 @@
     $(".logPath").textContent=path || "请检查可用空间和存储权限后重试";
   };
   const actions={
+    soloMcp(){if(solo() && !started)pause();},
     delegate:toggleMcp,
     settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
     ready:toggleReady,leaveLobby:lan,copyCode,submitCode,
     language:()=>Locale.toggle(),
     bindings(){
-      if(s && solo())paused=true;
+      if(s && solo() && !agent)paused=true;
       desktop.open(modal);
     },
     exportLogs(){
@@ -1331,6 +1367,7 @@
       if(s && !solo())$("#speed").innerHTML=icon(Sfx.enabled()?"sound":"mute");
     },
     speed(){
+      if(agent && solo())return;
       if(!solo())return actions.sound();
       speed=speed===1?2:1;
       $("#speed").textContent=speed+"×";
@@ -1447,7 +1484,7 @@
   function activate(b) {
     if(!b || b.disabled || b.dataset.id)return;
     const {action,tab,diff,key,group,spell,sector,manual,choose}=b.dataset;
-    if(agent && !finished && (spell || tab || key || (action && !watcherAction(action))))return;
+    if(agent && !finished && (diff!==undefined || spell || tab || key || (action && !watcherAction(action))))return;
     if(page==="bindings" && !action)return desktop.button(b);
     if(!["attack","charge","raid","retreat"].includes(action))Sfx.play("tap");
     if(b.dataset.mod)return toggleModifier(b,b.dataset.mod);
@@ -1468,7 +1505,7 @@
       const used=s.usedModifiers;
       s=Sim.create({difficulty});
       if(used)s.usedModifiers=used;
-      if(enabledMods(modifiers))Sim.setModifiers(s,modifiers);
+      if(!usedMcp && enabledMods(modifiers))Sim.setModifiers(s,modifiers);
       window.Diagnostics?.start(s,side,mode);
       showDifficulty();
       hud();

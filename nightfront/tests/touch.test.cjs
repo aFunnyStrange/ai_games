@@ -183,7 +183,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       assert.equal($("#info").hidden,true);
     }
   }
-  return { $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, tutorial:game.Tutorial, queue: state.teams[0].queue, back: game.goBack,
+  return { mcp, $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, tutorial:game.Tutorial, queue: state.teams[0].queue, back: game.goBack,
     holdInfo,
     read, worldAt, advance: seconds => game.Sim.step(state, seconds), difficulties: game.Sim.difficulties,
     troops: state.units.slice(0, 3), wall: state.units.find(u => u.id === "wall") };
@@ -417,7 +417,7 @@ function mockMcp(game) {
   let opened=0,closed=0,id=0;
   const replies=new Map();
   game.Room={
-    mcpOpen(){opened++;game.mcpEvent("port","38262");},
+    close(){},mcpOpen(){opened++;game.mcpEvent("port","38262");},
     mcpClose(){closed++;},
     mcpReply(requestId,json){replies.set(requestId,JSON.parse(json));}
   };
@@ -430,6 +430,7 @@ function mockMcp(game) {
       const reply=replies.get(requestId);
       if(!reply)return;
       assert.equal(reply.id,msg.id);
+      if(reply.error)throw Error(reply.error.message);
       const result=reply.result;
       if(result.isError)throw Error(result.content[0].text);
       return JSON.parse(result.content[0].text);
@@ -518,6 +519,15 @@ test("two game MCP endpoints can host and join from LAN, ready independently and
   assert.ok((await g.mcp.call("act",{op:"main"})).sent);
   transfer(g,h);
   assert.ok(h.state.teams[1].energy>0);
+  h.state.teams[1].hp=0;
+  h.state.winner=0;
+  h.wait(110);
+  transfer(h,g);
+  for(const b of [h,g]){
+    assert.match(b.$("#dialog").innerHTML,/本局已开启 MCP.*data-action="review"/);
+    b.action("review");
+    assert.match(b.$("#dialog").innerHTML,/联机 · MCP/);
+  }
 });
 
 test("delegation in a joined lobby only replaces its own player and can be revoked before ready",async()=>{
@@ -566,18 +576,87 @@ test("the live PvP menu delegates the current army and leaving clears it before 
   await assert.rejects(h.mcp.call("act",{op:"advance",units:[tank.ref]}),/vision/);
 });
 
-test("leaving the MCP LAN menu closes the endpoint and solo never accepts delegated orders",async()=>{
+test("leaving LAN closes that endpoint before a separate solo delegation",async()=>{
   const b=localSeat("host","lan");
   delegate(b);
   b.back();
   assert.equal(b.mcp.closed,1);
-  b.action("solo");b.action("pause");
-  assert.doesNotMatch(b.$("#dialog").innerHTML,/data-action="delegate"/);
-  b.action("delegate");
-  assert.equal(b.mcp.opened,1);
-  b.back();
+  b.action("solo");
   assert.equal(await b.mcp.call("act",{op:"buy",id:"mine"}),undefined);
-  assert.equal(b.state.teams[0].queue.length,0);
+  b.action("soloMcp");
+  delegate(b);
+  assert.equal(b.mcp.opened,2);
+  assert.equal((await b.mcp.call("observe")).mode,"solo");
+});
+
+test("solo MCP starts clean, respects scouting, locks cheats and persists a marked report",async()=>{
+  const storage=new Map([["nightfront.freeGold","1"],["nightfront.noCooldown","1"]]);
+  const b=battlefield(false,{storage,fresh:true,mcpAt:"solo"});
+  b.action("soloMcp");
+  delegate(b);
+  const call=b.mcp.call;
+  for(const name of ["host","join","leave"])await assert.rejects(call(name),/Unknown tool/);
+  assert.equal((await call("observe")).phase,"lobby");
+  await assert.rejects(call("act",{op:"main"}),/not running/);
+  assert.equal((await call("ready",{ready:true})).phase,"battle");
+  const state=b.read().state;
+  assert.ok(!state.usedModifiers && !state.modifiers);
+  assert.deepEqual((await call("observe",{center:b.sim.WIDTH})).units,[]);
+  b.touch(b.mine,[[110,420]]);
+  b.touch(b.field,[[50,140],[250,140]]);
+  assert.deepEqual(b.drag,[200]);
+  assert.equal(state.teams[0].queue.length,0);
+  await call("act",{op:"buy",id:"mine"});
+  assert.equal(state.teams[0].queue.length,1);
+  assert.ok(state.teams[0].gold<500);
+  b.action("pause");
+  b.action("delegate");
+  b.action("settings");
+  b.control({mod:"gold"});
+  assert.ok(!state.usedModifiers);
+  b.back();
+  state.teams[1].hp=0;
+  state.winner=0;
+  b.read();
+  assert.match(b.$("#dialog").innerHTML,/未使用修改器 · 本局已开启 MCP.*data-action="review"/);
+  assert.doesNotMatch(b.$("#dialog").innerHTML,/无修改通关/);
+  assert.equal(JSON.parse(storage.get("nightfront.reports.v1"))[0].mcp,true);
+  b.action("solo");
+  assert.equal(b.read().state.modifiers.gold,true);
+});
+
+test("live solo handover preserves the current fight and remains observable through the result",async()=>{
+  const b=battlefield(false,{fresh:true,mcpAt:"solo"});
+  b.touch(b.mine,[[110,420]]);
+  const state=b.read().state;
+  assert.ok(state.ai);
+  b.action("pause");
+  delegate(b);
+  assert.equal((await b.mcp.call("observe")).phase,"battle");
+  assert.equal((await b.mcp.call("observe")).queue[0].id,"mine");
+  await b.mcp.call("act",{op:"buy",id:"rifle"});
+  b.back();
+  assert.equal(b.read().state,state);
+  state.teams[0].hp=0;
+  state.winner=1;
+  b.read();
+  assert.equal((await b.mcp.call("observe")).outcome,"loss");
+  b.action("review");
+  assert.match(b.$("#dialog").innerHTML,/中等 · MCP/);
+  b.back();
+  b.action("solo");
+  assert.equal(b.mcp.closed,1);
+});
+
+test("modified battles cannot switch to MCP after issuing orders",()=>{
+  const b=battlefield(false,{fresh:true,mcpAt:"solo",storage:new Map([["nightfront.freeGold","1"]])});
+  b.touch(b.mine,[[110,420]]);
+  b.action("pause");
+  b.action("settings");
+  b.control({mod:"gold"});
+  b.back();
+  b.action("delegate");
+  assert.equal(b.mcp.opened,0);
 });
 
 test("LAN waits without starting either simulation, supports cancellation and starts on host frame zero",()=>{

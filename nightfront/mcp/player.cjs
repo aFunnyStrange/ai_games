@@ -53,7 +53,15 @@ class Player extends NightfrontMcp.Seat {
           Array.isArray(m.s.units) && m.s.units.length<=Sim.MAX_VIEW_UNITS &&
           Array.isArray(m.s.teams?.[this.side]?.sightBands) && m.s.teams.length===2 && Array.isArray(m.s.economy) &&
           m.s.units.every(u=>known(Sim.catalog,u.id) && Number.isFinite(u.x) && Number.isSafeInteger(u.uid)));
+        const ended=this.view?.winner===null && [0,1,2].includes(m.s.winner);
         this.setView(m.s);
+        if(ended && m.s.report && this.options?.saveReport){
+          try {
+            const {normalize}=require("../app/src/main/assets/review.js");
+            this.options.saveReport(normalize({...m.s.report,side:1,outcome:m.s.winner,
+              duration:m.s.time,difficulty:-1,date:Date.now(),mcp:true}));
+          } catch { console.error("Unable to save Nightfront report"); }
+        }
       } else if(m.type==="error" && this.view) {
         this.lastError=String(m.error).slice(0,80);
       } else return;

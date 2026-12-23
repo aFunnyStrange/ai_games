@@ -186,3 +186,21 @@ test("MCP stdio negotiates, lists six tools and rejects non-PvP operations",{tim
   assert.ok((await read(6)).error);
   proc.stdin.end();
 });
+
+test("standalone guest writes one sanitized debrief only after the final frame",()=>{
+  const reports=[];
+  const player=new Player({saveReport:record=>reports.push(record)});
+  const s=Sim.create({ai:false});
+  player.lobby=[true,true];
+  const send=()=>player.receive("message",JSON.stringify({type:"state",s:Sim.playerView(s,1)}));
+  send();
+  assert.equal(reports.length,0);
+  s.winner=1;
+  send();send();
+  assert.equal(reports.length,1);
+  assert.equal(reports[0].side,1);
+  assert.equal(reports[0].mcp,true);
+  assert.ok(reports[0].history.length);
+  assert.equal(player.observe().phase,"finished");
+  assert.equal(player.observe().history,undefined);
+});

@@ -20,7 +20,7 @@
 
 按 F3 开关键盘鼠标。方向键移动光标，Shift 加速，Ctrl 微调。Enter 代替左键，反斜杠键代替右键，按住再移动光标即可拖动。按 [ 或 ] 平移镜头，Page Up 和 Page Down 滚动光标所在列表。按 F1 进入「键盘鼠标」可以改键，移动真实鼠标退出此模式。关闭后左右方向键直接平移镜头。
 
-在主界面或人机对战中按 F2，可分别开启无限金币、生产无冷却、瞬间生产、无限技能和无限兵力。兵力过多可能导致卡死或崩溃。设置保存在本机。开启过任一项的对局会在结算页列出用过的选项，不保存复盘。全程关闭并获胜会显示「无修改通关」徽章。联机不受影响。
+在主界面或人机对战中按 F2，可分别开启无限金币、生产无冷却、瞬间生产、无限技能和无限兵力。兵力过多可能导致卡死或崩溃。设置保存在本机。开启过任一项的对局会在结算页列出用过的选项，不保存复盘。全程手动且关闭修改器并获胜会显示「无修改通关」徽章。联机不受影响。
 
 按 F 派出主力，按 K 单独派出待命的战斗机和轰炸机。按 C 发起自爆冲锋，按 D 全军撤退并召回掠袭机。新手教程中可用左右方向键翻页，点「混编战术」查看编队示范。
 
@@ -29,7 +29,7 @@
 完整解压 `nightfront_pc_v版本号.zip`。macOS、Linux 或装有 Node.js 22+ 的电脑可在解压后的 Nightfront-PC 目录运行 `node pc/server.cjs`。Windows x64 也可以双击「启动夜幕战线.cmd」。如浏览器未自动打开，请复制启动窗口显示的本机网址。游戏时保留启动窗口。
 
 - 两台电脑或电脑和 Android 手机使用同版本，连接同一 Wi-Fi 或热点。支持电脑建房，也支持电脑加入手机房间。两端都用 IP 联机，双方都准备后开战。
-- 真人和 Agent 均可当房主或来宾。在「局域网对战」点「开启 MCP」，给本方 Agent 配置界面上的本机 URL。想看两个 Agent 对战，可打开两个游戏窗口，各启用一个端口。滑动画面不影响 Agent 的观察，手动指令会被拦截。需要接管时，在对局菜单关闭 MCP。配置和实战提示词见 mcp/README.md。
+- 真人和 Agent 均可当房主或来宾。在「局域网对战」点「开启 MCP」，给本方 Agent 配置界面上的本机 URL。想看两个 Agent 对战，可打开两个游戏窗口，各启用一个端口。滑动画面不影响 Agent 的观察，手动指令会被拦截。需要接管时，在对局菜单关闭 MCP。人机对战选好难度后，点「MCP 观战 → 开启 MCP」即可让 Agent 挑战内置机器人。该局禁用修改器，结算与复盘标记 MCP。Agent 只能通过本方 MCP 端口观察与下令。配置和实战提示词见 mcp/README.md。
 - 一方选择「局域网对战」并创建房间。另一方输入游戏房间里显示的局域网 IPv4 地址。启动窗口里的 127.0.0.1 仅供本机浏览器访问。
 - 若显示多个地址，优先选双方 Wi-Fi 或热点网段对应的地址。电脑建房时，Windows 防火墙如有提示，请只允许受信任的专用网络。无需开放公网端口。
 - 房主负责计算战局。双方需保持游戏在前台，不要最小化、切换到后台标签页或刷新网页。断线后可回到主界面重新建房。
@@ -55,5 +55,7 @@ Press F to advance with the main force and K to send ready fighters and bombers.
 For Android or MCP cross-play, extract the entire extension ZIP and run `node pc/server.cjs` from Nightfront-PC with Node.js 22+ on Windows, macOS or Linux. Windows x64 users can also double-click Start Nightfront.cmd to use the bundled Node.js runtime (pc/LICENSE-node.txt). Keep the terminal open and use the address it prints if the browser does not open automatically.
 
 Both devices need the same game version and local network. A PC or Android phone can host. Use the IP address on the room screen. The browser address 127.0.0.1 only works on this PC. Allow TCP 38261 on trusted private networks if prompted. Keep both games in the foreground.
+
+In solo play choose a difficulty, select MCP spectator and enable MCP. The agent plays against the built-in AI without modifiers. Results and saved reports identify MCP use. Use only your assigned MCP endpoint for observations and orders.
 
 Select Enable MCP in the LAN menu on either or both devices. Connect each agent to the local URL in its own game window. You can move the camera freely while watching. Manual orders are disabled until you turn off MCP in the match menu. See mcp/README.md for setup and examples.

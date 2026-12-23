@@ -43,7 +43,7 @@
     const record={
       side:raw.side===1?1:0, outcome:[0,1].includes(raw.outcome)?raw.outcome:2, date:num(raw.date),
       duration:Math.max(0,num(raw.duration)), difficulty:Number.isInteger(raw.difficulty)?raw.difficulty:-1,
-      teams:twoSides(raw.teams,true),
+      mcp:raw.mcp===true, teams:twoSides(raw.teams,true),
       events:(raw.events||[]).slice(-600).map(e=>({side:e.side===0?0:e.side===1?1:2,time:Math.max(0,num(e.time)),text:String(e.text).slice(0,70)})).sort((a,b)=>a.time-b.time),
       history:(raw.history||[]).slice(-481).map(h=>({time:Math.max(0,num(h.time)),teams:twoSides(h.teams)})).sort((a,b)=>a.time-b.time)
     };
@@ -51,6 +51,13 @@
       record.modifiers={gold:raw.modifiers.gold===true,cooldown:raw.modifiers.cooldown===true};
     }
     return record;
+  }
+
+  // The standalone Node guest has no WebView storage. Share the same
+  // filtering and size limits when it saves its final report.
+  if(typeof module!=="undefined" && module.exports){
+    module.exports={normalize};
+    return;
   }
 
   function load() {
@@ -70,11 +77,11 @@
     category="all";
     sort="all";
   }
-  function save(s,side,solo) {
+  function save(s,side,solo,mcp=false) {
     if(solo && s.usedModifiers)return false;
     try {
       const log=normalize({ ...Sim.report(s), side, outcome:s.winner, duration:s.time,
-        date:Date.now(), difficulty:solo?s.difficulty:-1 });
+        date:Date.now(), mcp, difficulty:solo?s.difficulty:-1 });
       games=[log,...games].slice(0,keep);
     } catch { return false; }
     try {
@@ -388,7 +395,7 @@
   function headline(record) {
     const date=new Date(record.date);
     const label=record.outcome===record.side?"胜利":record.outcome===2?"战平":"战败";
-    const mode=(Sim.difficulties[record.difficulty]?.name || "联机")+(record.modifiers?" · 畅玩":"");
+    const mode=(Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
     const stamp=two(date.getMonth()+1)+"/"+two(date.getDate())+" "+two(date.getHours())+":"+two(date.getMinutes());
     const choose=(offset,label)=>'<button data-offset="'+offset+'" '+(games[index+offset]?"":"disabled")+'>'+label+'</button>';
     return '<div class="reportPicker">'+choose(1,"‹ 上一局")+'<span><b>'+mode+" · "+label+'</b>　'+clock(record.duration)+

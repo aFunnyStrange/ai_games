@@ -189,7 +189,7 @@ $body = @"
 夜幕战线联机请使用同版本并连接同一 Wi-Fi 或热点。双方进入房间后都点「准备」才会开战。
 
 - 两台电脑都打开 HTML 时，房主发送邀请码，访客返回回执，房主再导入回执。
-- Android 和 PC 扩展包的房主或来宾都能开启本方 MCP，支持真人对 Agent 和 Agent 对 Agent，两部手机也能玩。观战时可滑动画面，关闭 MCP 后恢复手动操作。详见 [MCP 配置和实战提示词](https://github.com/aFunnyStrange/ai_games/blob/main/nightfront/mcp/README.md)。
+- Android 和 PC 扩展包的房主或来宾都能开启本方 MCP，支持真人对 Agent 和 Agent 对 Agent，两部手机也能玩。观战时可滑动画面，关闭 MCP 后恢复手动操作。人机对战选好难度后，点「MCP 观战 → 开启 MCP」即可让 Agent 挑战内置机器人。该局禁用修改器，结算与复盘标记 MCP。Agent 只能通过本方 MCP 端口观察与下令。详见 [MCP 配置和实战提示词](https://github.com/aFunnyStrange/ai_games/blob/main/nightfront/mcp/README.md)。
 
 PC 按 F1 改键，F2 打开人机设置，F3 开关键盘鼠标。开启无限兵力可能导致设备卡死或游戏崩溃。
 

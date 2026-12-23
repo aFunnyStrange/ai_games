@@ -1,5 +1,7 @@
 Object.assign(NightfrontEN,{
- "本方 MCP":"MCP for this seat","开启 MCP":"Enable MCP","关闭 MCP":"Disable MCP","MCP 观战":"MCP active",
+ "未使用修改器 · 本局已开启 MCP":"No modifiers · MCP used","MCP 对战禁用修改器，保留本机设置。":"MCP disables modifiers for this match only.",
+ "等待 Agent 准备 · 本局禁用修改器":"Waiting for agent · Modifiers off",
+ "本方 MCP":"MCP for this seat","开启 MCP":"Enable MCP","关闭 MCP":"Disable MCP","MCP 观战":"MCP spectator",
  "正在开启本机端口…":"Opening local port…","等待本方 Agent 准备。":"Waiting for your agent to ready up.",
  "仅供本机连接 · 可移动镜头，不能下令":"Local only · You can pan but cannot give orders",
  "开启后由 Agent 指挥，你可以观看战况。":"Let your agent play while you watch.",
