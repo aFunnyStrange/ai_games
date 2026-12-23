@@ -76,7 +76,8 @@
     }
     const front = mirror(side, Sim.front(s, side));
     const width = SQUAD.length * 58;
-    const start = Math.max(230, Math.min(Sim.WIDTH - 230 - width, front + 20));
+    const edge=230+(s.relay?Sim.RELAY.edge:0);
+    const start = Math.max(edge, Math.min(Sim.WIDTH - edge - width, front + 20));
     const left = side ? Sim.WIDTH - start - width : start;
     return { left, right: left + width };
   }
@@ -569,7 +570,7 @@
         }
       }
     }
-    supply(s, emit, random);
+    if(!s.relay && !s.range)supply(s, emit, random);
     if (s.ai) computer(s);
   }
 

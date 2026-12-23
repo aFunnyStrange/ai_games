@@ -1789,3 +1789,50 @@ for(const [pick,attacker] of [["assault",0],["defend",1]]){
     assert.equal(b.$("#clock").textContent,"00:00");
   });
 }
+
+test("relay lobby, MCP, guest view and battle report agree",async()=>{
+  const h=localSeat("host","map"),g=localSeat(true,"map");
+  h.action("maps");h.action("relay");
+  h.room.open();g.room.open();transfer(h,g);
+  for(const b of [h,g]){
+    assert.match(b.$("#dialog").innerHTML,/中继站争夺/);
+    delegate(b);
+    assert.equal((await b.mcp.call("observe")).mission.role,"relay");
+    await b.mcp.call("ready",{ready:true});
+  }
+  transfer(g,h);transfer(h,g);
+  h.state.relay.score=[14,8];
+  h.wait(180);transfer(h,g);
+  for(const [i,b] of [h,g].entries()){
+    const o=await b.mcp.call("observe");
+    assert.equal(o.relay.remaining,480);
+    assert.deepEqual([...o.relay.score],i?[8,14]:[14,8]);
+    assert.equal(o.relay.center,7800);
+  }
+  h.state.tick=480*30-1;h.state.time=h.state.tick/30;
+  h.wait(100);transfer(h,g);
+  for(const b of [h,g]){
+    assert.match(b.$("#dialog").innerHTML,/中继站争夺/);
+    assert.equal((await b.mcp.call("observe")).phase,"finished");
+    b.action("review");
+    assert.match(b.$("#dialog").innerHTML,/中继站争夺/);
+  }
+});
+
+test("horizontal swipes scroll production without a purchase or tower placement",()=>{
+  const b=battlefield(false);
+  const box=b.$("#cards");
+  box.clientWidth=375;box.scrollWidth=560;
+  for(const tab of ["inf","turret"]){
+    b.control({tab});
+    const card=box.children[0];
+    b.touch(card,[[300,430],[224,428],[185,416],[150,410]]);
+    assert.equal(box.scrollLeft,150);
+    assert.equal(b.read().state.teams[0].queue.length,0);
+    assert.equal(b.$("#placement").hidden,true);
+  }
+  b.control({tab:"inf"});
+  assert.equal(box.scrollLeft,0);
+  b.touch(box.children[0],[[203,435],[204,433]]);
+  assert.equal(b.read().state.teams[0].queue[0].id,"rifle");
+});

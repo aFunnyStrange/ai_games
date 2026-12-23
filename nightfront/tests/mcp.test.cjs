@@ -195,7 +195,8 @@ test("standalone guest writes one sanitized debrief only after the final frame",
   const send=()=>player.receive("message",JSON.stringify({type:"state",s:Sim.playerView(s,1)}));
   send();
   assert.equal(reports.length,0);
-  s.winner=1;
+  s.teams[0].hp=0;
+  s.winner=Sim.outcome(s);
   send();send();
   assert.equal(reports.length,1);
   assert.equal(reports[0].side,1);

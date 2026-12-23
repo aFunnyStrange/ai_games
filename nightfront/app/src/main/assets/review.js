@@ -43,7 +43,7 @@
     const record={
       side:raw.side===1?1:0, outcome:[0,1].includes(raw.outcome)?raw.outcome:2, date:num(raw.date),
       duration:Math.max(0,num(raw.duration)), difficulty:Number.isInteger(raw.difficulty)?raw.difficulty:-1,
-      attacker:[0,1].includes(raw.attacker)?raw.attacker:undefined, mcp:raw.mcp===true, teams:twoSides(raw.teams,true),
+      relay:Array.isArray(raw.relay)&&raw.relay.length===2?raw.relay.map(num):undefined, attacker:[0,1].includes(raw.attacker)?raw.attacker:undefined, mcp:raw.mcp===true, teams:twoSides(raw.teams,true),
       events:(raw.events||[]).slice(-600).map(e=>({side:e.side===0?0:e.side===1?1:2,time:Math.max(0,num(e.time)),text:String(e.text).slice(0,70)})).sort((a,b)=>a.time-b.time),
       history:(raw.history||[]).slice(-481).map(h=>({time:Math.max(0,num(h.time)),teams:twoSides(h.teams)})).sort((a,b)=>a.time-b.time)
     };
@@ -395,7 +395,7 @@
   function headline(record) {
     const date=new Date(record.date);
     const label=record.outcome===record.side?"胜利":record.outcome===2?"战平":"战败";
-    const mode=(record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
+    const mode=(record.relay?"中继站争夺 "+record.relay[record.side]+" : "+record.relay[1-record.side]+" · ":record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
     const stamp=two(date.getMonth()+1)+"/"+two(date.getDate())+" "+two(date.getHours())+":"+two(date.getMinutes());
     const choose=(offset,label)=>'<button data-offset="'+offset+'" '+(games[index+offset]?"":"disabled")+'>'+label+'</button>';
     return '<div class="reportPicker">'+choose(1,"‹ 上一局")+'<span><b>'+mode+" · "+label+'</b>　'+clock(record.duration)+

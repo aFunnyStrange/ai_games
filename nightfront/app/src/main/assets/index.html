@@ -31,6 +31,7 @@
         <button class="action" data-action="lan"><span data-icon="wifi"></span>局域网对战</button>
       </div>
       <div class="library">
+        <button data-action="range"><span data-icon="locate"></span>战术靶场</button>
         <button data-action="tutorial"><span data-icon="lesson"></span>新手教程</button>
         <button data-action="guide"><span data-icon="book"></span>作战手册</button>
         <button data-action="compare"><span data-icon="compare"></span>兵种对比</button>
@@ -39,6 +40,7 @@
     </section>
   </main>
   <main id="match" hidden>
+    <button id="relayScore" data-sector="middle" hidden></button>
     <div id="field" aria-label="左右滑动查看战场"></div>
     <header>
       <button class="tool" id="pause" data-action="pause" data-icon="pause" aria-label="暂停"></button>
@@ -168,6 +170,7 @@
   <script src="review.js"></script>
   <script src="tutorial.js"></script>
   <script src="desktop.js"></script>
+  <script src="range.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

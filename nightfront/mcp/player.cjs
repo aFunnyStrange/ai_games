@@ -47,11 +47,11 @@ class Player extends NightfrontMcp.Seat {
       if(m.type==="lobby") {
         check(!this.view && Array.isArray(m.ready) && m.ready.length===2 && m.ready.every(b=>typeof b==="boolean"));
         check(m.ready[this.side]===this.requested || m.ready[this.side]===this.lobby?.[this.side]);
-        check([undefined,0,1].includes(m.attacker) && (!this.lobby || this.attacker===m.attacker));
+        check([undefined,0,1,"relay"].includes(m.attacker) && (!this.lobby || this.attacker===m.attacker));
         this.attacker=m.attacker;
         this.lobby=m.ready;
       } else if(m.type==="state") {
-        check(m.s?.attacker===this.attacker && this.lobby?.every(Boolean) && (this.view || (m.s?.tick===0 && m.s.time===0 && m.s.winner===null)) &&
+        check(m.s && Sim.matchesScenario(m.s,this.attacker) && m.s.winner===Sim.outcome(m.s) && this.lobby?.every(Boolean) && (this.view || (m.s?.tick===0 && m.s.time===0 && m.s.winner===null)) &&
           Array.isArray(m.s.units) && m.s.units.length<=Sim.MAX_VIEW_UNITS &&
           Array.isArray(m.s.teams?.[this.side]?.sightBands) && m.s.teams.length===2 && Array.isArray(m.s.economy) &&
           m.s.units.every(u=>known(Sim.catalog,u.id) && Number.isFinite(u.x) && Number.isSafeInteger(u.uid)));

@@ -1,4 +1,12 @@
 Object.assign(NightfrontEN,{
+ "兵种栏":"Card strip","选择青方或红方，点卡添加一组。滑杆调距中线距离，用加减调整数量，开战后双方自动交火。":"Pick a side, tap cards to add groups, adjust distance with sliders and quantity with +/−. Both sides fight automatically.",
+ "左右滑动切换可见卡片，长按查看说明。建塔向上拖入战场，电脑也能滚轮翻卡。":"Swipe for more cards, hold for details, drag up to build. On PC the wheel also scrolls the cards.",
+ "点比分定位中继站。首班进圈的步兵会驻守，再次下令可穿过。地面部队能干扰接通，自爆队和飞机不占点。":"Tap the score to center the relay. The first infantry squad holds until reordered. Ground troops contest it. Aircraft and suicide units do not count.",
+ "战术靶场":"Range","中继站争夺":"Relay","中继站":"Relay","中继站接通":"Relay online","中继站加时":"Relay overtime",
+ "步兵独占中央 4 秒后每秒 1 分。先得 120 分或摧毁基地获胜。":"Hold center with infantry for 4s to earn 1 point/s. Reach 120 or destroy the HQ.",
+ "8 分钟后比积分，再比基地耐久，仍平则加时 60 秒，先得分获胜。":"After 8 min compare points, then HQ health. If tied, the next point wins in 60s overtime.",
+ "步兵接通中继站，地面部队阻止得分":"Infantry capture the relay. Ground troops contest it.",
+ "我方得分":"Scoring","敌方得分":"Enemy scoring","争夺中":"Contested","接通":"Linking","加时":"OT","战斗失败":"Defeat","战平":"Draw",
  "限时攻防":"Timed siege","进攻加成":"Attack bonuses","爆炸衰减":"Blast falloff","装甲编队":"Armor formation",
  "主界面切换战场。进攻方从六屏空地起步，15 分钟内摧毁守方基地。守方保留三道防线，守到时间结束即胜。":"Select the map on the home screen. Attackers have six empty sectors and 15 minutes to destroy the HQ. Defenders start with three lines and win if time runs out.",
  "战车分三列错位集结，各自按原速推进。快车可超越慢车，分批出击时机由你掌握。":"Armor forms three staggered files. Vehicles keep their own speed and can overtake. Choose when to send each group.",

@@ -540,9 +540,10 @@
   const viewport=()=>zoom===1?Math.max(910,fieldWidth()/1.65):Math.max(695,fieldWidth()/2.02);
   const local=(x,side)=>side?Sim.WIDTH-x:x;
   const worldAt=clientX=>pan+(clientX/innerWidth-.5)*viewport();
+  let inset=0;
   function center(x){
     const half=viewport()/2;
-    pan=limit(x,half,Sim.WIDTH-half);
+    pan=limit(x,inset+half,Sim.WIDTH-inset-half);
   }
   function drag(dx) {
     center(pan-dx*viewport()/innerWidth);
@@ -613,7 +614,7 @@
     if(!plan)return;
     const {id,position:x,error}=plan, d=Sim.catalog[id];
     const ink=error?"#ff6955":color[0];
-    const lo=Sim.BUILD_MIN, hi=s.teams[side].buildEdge;
+    const lo=(s.relay?Sim.RELAY.edge:0)+Sim.BUILD_MIN, hi=s.teams[side].buildEdge;
     const spots=s.units.filter(u=>!Sim.catalog[u.id].speed && u.side===side)
       .map(u=>({id:u.id,position:local(u.x,side)})).concat(s.teams[side].queue);
     c.fillStyle="#1dffb327";
@@ -1064,6 +1065,7 @@
     const end=Sim.SECTORS-1;
     const last=Math.min(end,Math.floor((pan+half+80)/width));
     for(let i=first;i<=last;i++) {
+      if(s.relay && (i===7 || i<4 || i>10))continue;
       const {kind,line,owner,towers}=Sim.sectorStatus(s,side,i);
       const held=kind==="fixed" || kind==="outpost", team=owner===side?0:1;
       const ink=owner!==null?color[team]:kind==="contested"?"#ffd180":"#b3c7db";
@@ -1100,7 +1102,7 @@
   }
 
   function scoutingMarks(s,side,half) {
-    if (s.sandbox || s.attacker===1-side || !s.teams[side].scouting) return;
+    if (s.sandbox || s.relay || s.attacker===1-side || !s.teams[side].scouting) return;
     for(const [i,gap] of Sim.GAPS.entries()) {
       if (s.teams[1-side].line<=i+1 || gap.left>pan+half || gap.right<pan-half) continue;
       const me=s.teams[side], progress=me.scouting[i]/gap.ticks;
@@ -1188,7 +1190,23 @@
     c.translate(-pan,0);
     const map=x=>local(x,side);
     const half=viewport()/2;
-    for(const b of fogBands(s,side))fog(b.left,b.right,t);
+    if(!s.range)for(const b of fogBands(s,side))fog(b.left,b.right,t);
+    if(s.relay){
+      const r=s.relay,x=Sim.RELAY.center,w=Sim.RELAY.radius;
+      const ink=r.contested?"#ffcf63":r.owner===null?"#9ccbf6":r.owner===side?"#50ffce":"#ff8165";
+      c.save();c.translate(x,0);
+      const glow=c.createLinearGradient(0,0,0,-145);
+      glow.addColorStop(0,ink+"50");glow.addColorStop(1,ink+"00");
+      c.fillStyle=glow;c.fillRect(-w,-145,2*w,145);
+      c.strokeStyle=ink;c.lineWidth=2;c.setLineDash([5,5]);
+      for(const p of [-w,w]){c.beginPath();c.moveTo(p,0);c.lineTo(p,-118);c.stroke();}
+      c.setLineDash([]);c.fillStyle="#071626";c.fillRect(-54,-134,108,8);
+      c.fillStyle=ink;c.fillRect(-52,-132,104*Math.min(1,r.progress/120),4);
+      c.textAlign="center";c.font="bold 14px sans-serif";c.fillText(tr("中继站"),0,-142);
+      c.beginPath();c.moveTo(-16,0);c.lineTo(0,-110);c.lineTo(16,0);c.stroke();
+      for(let k=0;k<3;k++){c.beginPath();c.arc(0,-106,4+((t*12+8*k)%24),0,Math.PI*2);c.stroke();}
+      c.restore();
+    }
     if(s.units.some(u=>u.file && Math.abs(map(u.x)-pan)<half+90 && Sim.visible(s,side,u))){
       const verge=c.createLinearGradient(0,-29,0,0);
       verge.addColorStop(0,"#18263500");verge.addColorStop(.28,"#142332e0");verge.addColorStop(1,"#030914");
@@ -1392,6 +1410,8 @@
     }
   }
   function frame(s,side,t,selected,plan,squad,preview) {
+    inset=s?.relay?Sim.RELAY.edge:s?.range?Sim.WIDTH/2-2600:0;
+    if(s)center(pan);
     if(!scene || menu!==!s)resize(!s);
     const offset=menu?0:(pan-viewport()/2)/(Sim.WIDTH-viewport());
     c.drawImage(scene.sky,-.28*scene.w*offset,0,scene.w*(menu?1:1.28),800);
@@ -1401,6 +1421,8 @@
   }
 
   function icon(node,id,ink) {
+    // Slot canvases are reused. Restore the most recent card only.
+    node.oncontextrestored=()=>icon(node,id,ink);
     const x=node.getContext("2d");
     const {width:w,height:h}=node;
     x.clearRect(0,0,w,h);
