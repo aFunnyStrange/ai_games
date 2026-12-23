@@ -40,7 +40,7 @@
     </section>
   </main>
   <main id="match" hidden>
-    <button id="relayScore" data-sector="middle" hidden></button>
+    <button id="relayScore" data-sector="objective" hidden></button>
     <div id="field" aria-label="左右滑动查看战场"></div>
     <header>
       <button class="tool" id="pause" data-action="pause" data-icon="pause" aria-label="暂停"></button>
@@ -82,12 +82,15 @@
     </div>
     <div id="buffs" hidden></div>
     <div id="repairAim" hidden></div>
+    <button id="echo" data-sector="echo" hidden>◎ 炮位</button>
     <button id="supply" data-action="supply" hidden><span data-icon="crate"></span><b></b></button>
     <button id="scouting" data-action="scouting" hidden><span data-icon="locate"></span><b></b>
       <span id="routeDepth" class="meter"></span><span id="routeStay" class="meter"></span>
     </button>
     <div id="squad" hidden>
       <span></span><button data-action="go" id="go">移动</button>
+      <button data-action="unload" id="unload">下车</button>
+      <button data-action="delay" id="delay">延后 2 秒</button>
       <button data-action="advance" id="advance" class="gold">进攻</button>
     </div>
     <button id="tracking" data-action="track" hidden></button>

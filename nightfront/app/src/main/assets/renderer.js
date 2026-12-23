@@ -579,7 +579,7 @@
   function pickUnit(s,side,x,y,enemy) {
     let closest, best=Infinity;
     for(const u of s.units) {
-      if((u.side!==side)!==enemy || u.returning || !Sim.visible(s,side,u) || (!enemy && !Sim.catalog[u.id].speed))continue;
+      if((u.side!==side)!==enemy || u.returning || !Sim.visible(s,side,u) || (!enemy && (u.convoy || !Sim.catalog[u.id].speed)))continue;
       const b=hitBounds(u,side);
       const dx=Math.abs(b.x-x),dy=Math.abs(b.y-y);
       const score=dx+dy;
@@ -591,7 +591,7 @@
     const {x1,y1,x2,y2}=box;
     const row=Math.abs(y2-y1)<18;
     return s.units.filter(u=>{
-      if(u.side!==side || u.returning || !Sim.catalog[u.id].speed)return false;
+      if(u.convoy || u.side!==side || u.returning || !Sim.catalog[u.id].speed)return false;
       const b=hitBounds(u,side);
       return b.x+b.w*.65>=Math.min(x1,x2) && b.x-b.w*.65<=Math.max(x1,x2) &&
         b.y+b.h+(row?15:4)>=Math.min(y1,y2) && b.y-b.h-(row?15:4)<=Math.max(y1,y2);
@@ -1260,6 +1260,24 @@
         c.setLineDash([]);
       }
     }
+    for(const p of s.smoke||[]){
+      if(p.until<=s.time || !Sim.visible(s,side,p))continue;
+      c.save();
+      const cx=map(p.x);
+      c.globalAlpha=Math.min(1,(p.until-s.time)*2);
+      for(let i=0;i<10;i++)glow(c,cx-85+18*i+6*sin(t+i),-38-13*sin(t*.9+i*2),58,"#b4cee959");
+      stroke(cx-100,-4,cx+100,-4,"#d6eafa",3);
+      c.restore();
+    }
+    const echo=s.teams[side].echo;
+    if(echo?.until>s.time){
+      c.save();
+      const cx=map(echo.x);
+      c.fillStyle="#ffb63a26";c.fillRect(cx-120,-155,240,155);
+      c.setLineDash([9,5]);c.strokeStyle="#ffc85a";c.strokeRect(cx-120,-155,240,155);
+      c.fillStyle="#ffd579";c.textAlign="center";c.font="bold 20px sans-serif";c.fillText("◉  ±120",cx,-165);
+      c.restore();
+    }
     if(selected!=null){
       const tower=s.units.find(u=>u.uid===selected);
       if(tower) {
@@ -1324,7 +1342,7 @@
         c.fillStyle=color[0];c.beginPath();c.moveTo(dest,y-26);c.lineTo(dest+13,y-21);c.lineTo(dest,y-16);c.fill();
       }
       const goal=Sim.travelGoal(u);
-      const reverse=pullingBack || !u.y && !b && !turrets[u.id] && (burst ?
+      const reverse=u.convoy || pullingBack || !u.y && !b && !turrets[u.id] && (burst ?
         (burst.tx-u.x)*(u.side?-1:1)<0 : !team && goal!==undefined && map(goal)<x);
       if(reverse){c.save();c.translate(x*2,0);c.scale(-1,1);}
       if(!b && !d.speed){
@@ -1335,9 +1353,18 @@
         c.restore();
       }
       if(d?.rammer && u.ramming)divingJet(u,x,y,team,t+u.uid*.52,Math.min(1,flash));
-      else drawAt(x,y,u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),barrelAngle,burst?.barrel,
+      else drawAt(x,y,u.convoy?"convoy":u.id,team,Art.widths[u.id],t+u.uid*.52,u.moving,Math.min(1,flash),barrelAngle,burst?.barrel,
         team?undefined:u.drones);
       if(reverse)c.restore();
+      if(u.convoy || u.depart || u.setup>=2.999){
+        c.save();c.textAlign="center";c.font="bold 21px sans-serif";c.fillStyle=u.convoy?"#ffd269":"#74ffe1";
+        c.fillText(u.convoy?"◆":u.depart?"+"+Math.ceil((u.depart-s.tick)/30)+"s":"◉",x,y-height-22);
+        c.restore();
+      }
+      if(u.blockAt && s.time-u.blockAt<.28){
+        stroke(x,y-height,u.blockX===undefined?x:map(u.blockX),-85,"#8afcff",2);
+        glow(c,map(u.blockX),-85,35,"#92ffff");
+      }
       if(!b)markers(u,x,y,height,team,s,t,u.uid===selected || picked?.includes(u.uid));
       if(u.burnUntil>s.time) {
         for(let i=0;i<5;i++){

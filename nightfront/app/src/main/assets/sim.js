@@ -34,10 +34,11 @@
   const SIEGE = Object.freeze({seconds:900, income:1.25, production:1.2, cooldown:.8, damage:1.15});
   const cooldownFor = (s,side,seconds) => s.attacker===side ? Math.round(seconds*SIEGE.cooldown*FPS)/FPS : seconds;
   const incomeOf = (s,side,m,f) => Math.round(incomeFor(m,f)*(s.attacker===side?SIEGE.income:1));
-  function siegeInfo(attacker,side,time=0){
+  function siegeInfo(attacker,side,time=0,seconds=SIEGE.seconds){
+    if(Object.hasOwn(variants,attacker))return {variant:attacker,...siegeInfo(variants[attacker],side,time,duration({variant:attacker}))};
     if(attacker==='relay')return relayInfo(newRelay(),0,side);
     return attacker===0 || attacker===1 ? {role:attacker===side?"attack":"defend",
-      remaining:Math.max(0,Math.ceil(SIEGE.seconds-time)),attackBonuses:SIEGE} : {};
+      remaining:Math.max(0,Math.ceil(seconds-time)),attackBonuses:{...SIEGE,seconds}} : {};
   }
   const MAX_QUEUE = 6;
   const MAX_ARMY = 120;
@@ -89,7 +90,7 @@
 
   add("armor", "scout", "侦察车", "高速突击，可对空，命中后持续标记目标", 135, 2.9, 208, 93, 182, 4, .15, 58,
     { muzzle: 34, offset: -2 / 58, automatic: true, air: .8, inf: 1.4, armor: .65 });
-  add("armor", "apc", "运兵车", "被击毁时留下两名步枪兵", 180, 3.8, 250, 64, 162, 14, .8, 68,
+  add("armor", "apc", "运兵车", "选中下车或被击毁时释放两名步枪兵，仅一次", 180, 3.8, 250, 64, 162, 14, .8, 68,
     { muzzle: 30.5, offset: 21 / 68, air: .7 });
   add("armor", "tank", "主战坦克", "直射高爆弹，对装甲增伤 25%", 210, 4.2, 380, 47, 218, 64, 1.85, 80,
     { muzzle: 24, offset: .5, blast: true, splash: 64, armor: 1.25, missile: true });
@@ -215,7 +216,13 @@
   add("frontier", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
     { muzzle: 51, offset: 19 / 68, effect: "volley", missile: true, blast: true, splash: 69, arc: 120, armor: .85 });
 
+  add("elite","engineer","烟幕工兵","首次驻守或接敌时全班施放一次烟幕，圈内双方地面部队直射减伤 30%，持续 5 秒",150,3.4,62,58,152,5,.72,32,
+    {kind:"inf",muzzle:25,offset:.5,armor:.5});
+  add("vehicle","listener","反炮兵侦测车","无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒",165,4,240,65,470,0,0,68);
+  add("frontier","interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
+
   const counters = {
+    engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
     sapper: "机枪塔、喷火塔、光棱坦克", ram: "反坦克炮、坦克杀手、急冻战车",
     mortarCrew: "狙击手、直升机、火箭炮车",
     rifle: "喷火战车、光棱坦克", smg: "喷火塔、烈焰兵", sniper: "侦察车、直升机",
@@ -242,6 +249,7 @@
   // Horizontal sensor radii are independent of weapon reach. A spotter can
   // guide several batteries, but a lone gun must approach until it sees a target.
   const sensors = {
+    engineer:235,listener:310,interceptor:260,
     sapper:272, ram:286,
     rifle:222, smg:188, sniper:355, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
@@ -377,21 +385,111 @@
       r.timeout=alive.every(Boolean);
     }
   }
+  const variants={swap:0,escort:1,pursuit:0,trial:1};
+  const convoyMode=s=>s.variant==="escort" || s.variant==="pursuit";
+  const duration=s=>s.variant==="swap"?360:s.variant==="trial"?180:convoyMode(s)?240:SIEGE.seconds;
+  const elapsed=s=>s.time+(s.first?.seconds||0);
+  const trialWaves=[
+    ["tank","tank","heavy","rocket"],
+    ["behemoth","apc","sapper"],
+    ["behemoth","behemoth","howitzer","ram"],
+    ["apocalypse","tank","prismTank","ram"],
+    ["apocalypse","apocalypse","apocalypse","prismTank","howitzer","volley","ram"]
+  ];
   function scenario(choice){
+    if(Object.hasOwn(variants,choice))return {variant:choice,attacker:variants[choice],
+      ...(choice==="trial"?{seed:11101,difficulty:2}:{})};
     return choice==="relay"?{relay:true}:{attacker:choice};
   }
   function matchesScenario(s,choice){
+    if(s.variant!==scenario(choice).variant)return false;
+    if(s.variant){
+      if(s.relay || s.attacker!==(choice==="swap" && s.first?1:variants[choice]))return false;
+      if(convoyMode(s))return [s.rescued,s.lost,s.sent].every(n=>Number.isInteger(n)&&n>=0&&n<=3) && s.rescued+s.lost<=s.sent;
+      return true;
+    }
     return choice==="relay"?s.attacker===undefined && validRelay(s.relay):s.relay===undefined && s.attacker===choice;
   }
-  function create({ ai = true, difficulty = 1, seed = Date.now(), sandbox = false, relay = false, attacker = null } = {}) {
+  function objectives(s){
+    if(!s.variant)return {};
+    const info={variant:s.variant,remaining:Math.ceil(Math.max(0,duration(s)-s.time))};
+    if(convoyMode(s))return {...info,rescued:s.rescued,lost:s.lost,sent:s.sent};
+    if(s.variant==="trial")return {...info,wave:s.wave,seedId:11101,trialVersion:111};
+    return {...info,first:s.first,second:s.second};
+  }
+  function scoreRound(s){
+    const defTeam=s.teams[1-s.attacker];
+    const lines=FORTS.map((f,i)=>1-s.units.reduce((hp,u)=>hp+(u.line===i+1?Math.max(0,u.hp):0),0)/(f.hp*f.guns.length));
+    return {seconds:s.time,breach:defTeam.hp<=0,lines:lines.filter(n=>n===1).length,
+      damage:lines.find(n=>n<1)??1,base:1-Math.max(0,defTeam.hp)/defTeam.maxHp};
+  }
+  function compareRounds(a,b){
+    const diff=Number(a.breach)-Number(b.breach) || (a.breach?b.seconds-a.seconds:
+      a.lines-b.lines || a.damage-b.damage || a.base-b.base);
+    return diff>0?0:diff<0?1:2;
+  }
+  function switchSides(s){
+    const first=scoreRound(s);
+    milestone(s,2,"攻守换边");
+    const next=create({ai:!!s.ai,attacker:1,variant:"swap",difficulty:s.difficulty,seed:s.initialSeed,uid:s.nextUid});
+    for(const t of next.teams){
+      t.stats=s.teams[t.side].stats;
+      t.kills=s.teams[t.side].kills;
+    }
+    Object.assign(next,{first,history:s.history,milestones:s.milestones,fraction:s.fraction,seq:s.seq,
+      modifiers:s.modifiers,usedModifiers:s.usedModifiers});
+    for(const k of Object.keys(s))delete s[k];
+    Object.assign(s,next);
+    sample(s);
+  }
+  function missionTick(s){
+    if(s.variant==="trial"){
+      if(s.wave>=trialWaves.length || s.time<10+s.wave*33)return;
+      let x=2300;
+      for(const id of trialWaves[s.wave++]){
+        const key=s.nextUid;
+        for(let i=0;i<(catalog[id].squad||1);i++){
+          const u=spawn(s,1,id,WIDTH-x,false);
+          u.squadId=key;
+          x+=45;
+        }
+      }
+      milestone(s,1,"挑战波次 "+s.wave);
+    }else if(convoyMode(s)){
+      const side=1-s.attacker;
+      if(s.sent<3 && s.time>=28+s.sent*60){
+        s.sent++;
+        const truck=spawn(s,side,"apc",7050,false);
+        truck.convoy=truck.empty=true;
+        truck.hp=truck.maxHp=510;
+        milestone(s,side,"撤离车出发");
+      }
+      for(const u of s.units)if(u.convoy){
+        u.moving=!(u.empUntil>s.time);
+        if(u.moving)u.x=mirror(side,mirror(side,u.x)-(u.slowUntil>s.time?39:78)/FPS);
+        if(mirror(side,u.x)<=150){
+          s.rescued++;
+          milestone(s,side,"撤离车抵达");
+          s.units=s.units.filter(v=>v!==u);
+        }
+      }
+    }
+  }
+  function create({ ai = true, difficulty = 1, seed = Date.now(), sandbox = false, relay = false, variant, uid=1, attacker = null } = {}) {
     const level = Number.isInteger(difficulty) && difficulties[difficulty] ? difficulty : 1;
     const config = difficulties[level];
     const s = {
       time: 0, tick: 0, fraction: 0, winner: null, seed: seed >>> 0, lastCombat: 0,
       difficulty: level, ai: ai ? { buyAt: config.first, waveAt: config.wave } : null,
-      teams: [], units: [], wings: [], shots: [], events: [], nextUid: 1, seq: 0,
+      teams: [], units: [], wings: [], shots: [], events: [], nextUid: uid, seq: 0,
       sandbox, history: [], milestones: [], control:Array(SECTORS).fill(0),
     };
+    if(!sandbox && variant){
+      s.variant=variant;
+      if(variant==="swap")s.initialSeed=s.seed;
+      if(variant==="trial")s.wave=0;
+      if(convoyMode(s))s.rescued=s.lost=s.sent=0;
+    }
     if(!sandbox && relay)s.relay=newRelay();
     else if(!sandbox && (attacker===0 || attacker===1))s.attacker=attacker;
     for (const side of [0, 1]) {
@@ -430,6 +528,21 @@
       guard.scouting=GAPS.map(g=>g.ticks);
       guard.scoutReach=GAPS.map(g=>g.required);
       milestone(s,s.attacker,"限时进攻");
+    }
+    if(convoyMode(s)){
+      s.teams[s.attacker].scouting=GAPS.map(g=>g.ticks);
+      s.teams[s.attacker].scoutReach=GAPS.map(g=>g.required);
+      s.units=s.units.filter(u=>u.line!==1);
+      s.teams[1-s.attacker].line=2;
+      for(const id of ["tank","hunter","apc","scout"])spawn(s,s.attacker,id,8300,false);
+    }
+    if(variant==="trial"){
+      s.units=[];
+      s.teams[0].line=4;
+      s.teams[0].buildEdge=2100;
+      s.teams[1].scouting=GAPS.map(g=>g.ticks);
+      s.teams[1].scoutReach=GAPS.map(g=>g.required);
+      for(const t of s.teams){t.gold=t.side?0:2400;t.income=t.stats.peakIncome=0;}
     }
     Tactics.init(s);
     if (!sandbox) advanceLines(s);
@@ -477,7 +590,7 @@
       s.milestones = s.milestones.filter((e,i) => i<12 || i>=520 ||
         /^(首次|攻破|决战)/.test(e.text) || ++repeat % 2);
     }
-    s.milestones.push({ time:Math.round(s.time), side, text });
+    s.milestones.push({ time:Math.round(elapsed(s)), side, text });
   }
   function economySnapshot(s) {
     if (s.economy) return s.economy;
@@ -486,7 +599,7 @@
   }
   function snapshot(s) {
     const economy = economySnapshot(s);
-    return { time:s.time, teams:s.teams.map((t,i) => {
+    return { time:elapsed(s), teams:s.teams.map((t,i) => {
       const { spent, losses, damage } = t.stats;
       return { ...economy[i], spent, losses, damage, hp:t.entry?0:t.hp, kills:t.kills,
         army:armyCount(s,i), edge:t.buildEdge, line:t.line };
@@ -512,6 +625,7 @@
       dealtValueByUnit:{...t.stats.dealtValueByUnit}, lostValueByUnit:{...t.stats.lostValueByUnit},
       repairsByUnit:{...t.stats.repairsByUnit}
     })) };
+    if(s.variant)Object.assign(result,objectives(s));
     if(s.relay)result.relay=s.relay.score.slice();
     if(s.attacker!==undefined)result.attacker=s.attacker;
     if (s.usedModifiers) result.modifiers = {...s.usedModifiers};
@@ -626,7 +740,7 @@
 
   const mobile = id => catalog[id].speed > 0;
   const defense = id => !mobile(id) && !economy(id);
-  const isTower = id => defense(id) && catalog[id].damage > 0;
+  const isTower = id => defense(id) && (catalog[id].damage > 0 || id==="interceptor");
   function outpostCount(s,side,sector) {
     return s.teams[side].towerCounts[sector] || 0;
   }
@@ -656,7 +770,7 @@
     return {kind:control&FIELD?"outpost":"occupied",owner:control&1?0:1,line:0,towers};
   }
   const unitKey = u => u.squadId ?? u.uid;
-  const travelGoal = u => u.destination ?? u.intercept ?? u.returnX ?? u.post ?? u.followX;
+  const travelGoal = u => u.convoy?mirror(u.side,150):u.destination ?? u.intercept ?? u.returnX ?? u.post ?? u.followX;
 
   function armyCount(s, side) {
     const team = s.teams[side];
@@ -667,7 +781,7 @@
       deployed.add(unitKey(u));
       total+=def(u).slots || 1;
     }
-    for(const u of s.units)if(u.side===side && !u.motherUid && mobile(u.id))addGroup(u);
+    for(const u of s.units)if(!u.convoy && u.side===side && !u.motherUid && mobile(u.id))addGroup(u);
     for(const u of team.drop?.units || [])if(u.hp>0)addGroup(u);
     for(const q of team.queue)if(mobile(q.id))total+=catalog[q.id].slots || 1;
     return total;
@@ -771,7 +885,7 @@
 
   function groupIds(s, side, ids) {
     const selected = new Set(ids);
-    const squads = new Set(s.units.filter(u => u.side === side && selected.has(u.uid)).map(unitKey));
+    const squads = new Set(s.units.filter(u => u.side === side && !u.convoy && selected.has(u.uid)).map(unitKey));
     return s.units.filter(u => u.side === side && squads.has(unitKey(u))).map(u => u.uid);
   }
 
@@ -803,7 +917,7 @@
     }
     const column = [0, 0], occupied = [0, 0];
     for (const u of s.units) {
-      if (u.y || u.returning || u.hp <= 0) continue;
+      if (u.convoy || u.y || u.returning || u.hp <= 0) continue;
       const x = mirror(u.side, u.x);
       occupied[u.side] = Math.max(occupied[u.side], x);
       if (!u.holding && mobile(u.id)) column[u.side] = Math.max(column[u.side], x);
@@ -890,6 +1004,7 @@
     if (s.winner !== null) return "战斗已结束";
     if (side !== 0 && side !== 1) return "阵营无效";
     if (typeof id !== "string" || !catalog[id]) return "单位无效";
+    if(s.variant==="trial" && (catalog[id].altitude || economy(id)))return "同题挑战禁用空军和经济建筑";
     const remaining = buyCooldown(s, side, id);
     if (remaining > 0) return "生产冷却中，还需 " + Math.ceil(remaining) + " 秒";
     if (mobile(id) && !unlimitedArmy(s,side) && armyCount(s, side)+(catalog[id].slots || 1)>MAX_ARMY)
@@ -928,7 +1043,7 @@
     let front = 0;
     let fallback = side===s.attacker ? defensePoint(s.teams[side]) : mirror(side, s.teams[side].x);
     for (const u of s.units) {
-      if (u.side !== side || u.y || u.hp <= 0) continue;
+      if (u.convoy || u.side !== side || u.y || u.hp <= 0) continue;
       const x = mirror(side, u.x);
       if (mobile(u.id) && !u.holding) front = Math.max(front, x);
       else if (u.holding || defense(u.id)) fallback = Math.max(fallback, x);
@@ -1046,7 +1161,7 @@
       // Squads arrive in creation order. The last ID includes every wave
       // airborne at this command, but excludes subsequent reinforcements.
       const dropId = team.drop?.units.at(-1)?.squadId;
-      const troops = s.units.filter(u => u.side === side && u.hp > 0 && mobile(u.id));
+      const troops = s.units.filter(u => u.side === side && !u.convoy && u.hp > 0 && mobile(u.id));
       if (!troops.length && dropId == null) return "没有可撤退的部队";
       if (troops.some(u => u.retreatLine !== activeLine(team) || u.counterUid) || dropId > (team.retreatDropId ?? -1)) {
         if (dropId != null) team.retreatDropId = dropId;
@@ -1063,6 +1178,28 @@
       const error = orderTroops(s,side,{type:"charge",ids:[...groups.values()]});
       if (!error) milestone(s,side,"自爆冲锋 · " + groups.size + " 队");
       return error;
+    }
+    if(action?.type==="unload" || action?.type==="delay"){
+      const ids=action.ids;
+      if(!Array.isArray(ids) || !ids.length || ids.length>(unlimitedArmy(s,side)?s.units.length:MAX_ARMY) ||
+          !ids.every(Number.isSafeInteger))return "请选择己方部队";
+      const chosen=new Set(groupIds(s,side,ids));
+      let done=false;
+      for(const u of s.units){
+        if(!chosen.has(u.uid) || u.hp<=0 || u.convoy || !mobile(u.id))continue;
+        if(action.type==="unload"){
+          if(u.id==="apc" && !u.empty && (unlimitedArmy(s,side) || armyCount(s,side)+2<=MAX_ARMY)){
+            unload(s,u);
+            done=true;
+          }
+        }else if(!def(u).flyby && !def(u).rammer){
+          clearOrders(u);
+          u.guard=true;
+          u.depart=s.tick+2*FPS;
+          done=true;
+        }
+      }
+      return done?"":action.type==="delay"?"没有可指挥的部队":"需要载员运兵车和两个兵力空位";
     }
     if (action?.type === "attack" || action?.type === "move") return orderTroops(s, side, action);
     if (action && action.type === "sell") {
@@ -1081,6 +1218,7 @@
   }
 
   function clearOrders(u) {
+    delete u.depart;
     if (def(u).rammer) {
       delete u.ramming;
       delete u.ramUid;
@@ -1169,7 +1307,7 @@
     if ((moving || ids !== undefined) && (!Array.isArray(ids) || !ids.length ||
         ids.length > selectionLimit || !ids.every(Number.isSafeInteger))) return "请选择己方部队";
     const selected = ids && new Set(groupIds(s, side, ids));
-    let group = raid ? raidReady(s,side) : s.units.filter(u => u.side === side && u.hp > 0 && mobile(u.id) && !u.returning && !u.raidWait &&
+    let group = raid ? raidReady(s,side) : s.units.filter(u => u.side === side && !u.convoy && u.hp > 0 && mobile(u.id) && !u.returning && !u.raidWait &&
       (selected ? selected.has(u.uid) : !def(u).suicide) &&
       (!skipFlybys || !def(u).flyby));
     if (raid && !group.length) return "没有待命的掠袭机";
@@ -1314,7 +1452,7 @@
       }
       u.income = incomeOf(s,side,mines,factories) - old;
     }
-    team.income = incomeOf(s,side,mines,factories);
+    team.income = s.variant==="trial"?0:incomeOf(s,side,mines,factories);
     team.stats.peakIncome = Math.max(team.stats.peakIncome,team.income);
   }
 
@@ -1494,6 +1632,39 @@
     } else spawn(s, team.side, order.id, order.position, mobile(order.id), order.costBasis);
   }
 
+  function fieldSupport(s,u){
+    if(u.id==="listener"){
+      u.setup=u.moving || u.disabledUntil>s.time ? 0 : Math.min(3,(u.setup||0)+1/FPS);
+      return;
+    }
+    if(u.id!=="engineer" || u.smoked || u.disabledUntil>s.time || u.holding || u.retreating)return;
+    if(!u.guard && !s.units.some(v=>v.side!==u.side && !v.y && Math.abs(u.x-v.x)<220 && visible(s,u.side,v)))return;
+    s.smoke??=[];
+    if(s.smoke.some(p=>p.until+7>s.time && Math.abs(p.x-u.x)<175))return;
+    for(const v of s.units)if(unitKey(v)===unitKey(u))v.smoked=true;
+    s.smoke.push({x:u.x,until:s.time+5});
+    milestone(s,u.side,"施放烟幕");
+  }
+
+  function intercept(s,shot){
+    if(shot.arcFrom===undefined)return false;
+    let tower;
+    for(const u of s.units){
+      if(u.side===shot.side || u.hp<=0 || u.disabledUntil>s.time)continue;
+      if(u.id!=="listener" && u.id!=="interceptor")continue;
+      if(Math.abs(u.x-shot.x)>def(u).range)continue;
+      if(u.id==="listener"){
+        if(u.setup>=2.999 && !u.moving)s.teams[u.side].echo={x:Math.floor(shot.arcFrom/240)*240+120,until:s.time+4};
+      }else if(!tower && u.cooldown<=1e-8)tower=u;
+    }
+    if(!tower)return false;
+    tower.cooldown=def(tower).reload;
+    tower.blocks=(tower.blocks||0)+1;
+    tower.blockX=shot.x;
+    tower.blockAt=s.time;
+    return true;
+  }
+
   function target(s, u, d, range, collision=false) {
     let chosen = null;
     let best = Infinity;
@@ -1524,7 +1695,7 @@
         s.shots.some(p=>p.id==="psychic" && p.side===u.side && p.uid===other.uid));
       const score = other.uid === u.focusUid ? -Infinity :
         (covered ? 4*range : 0) + (other.uid===priority ? -2*range :
-          distance - (!u.counterUid && targetClass(other)===d.priority ? range : 0));
+          distance - (other.convoy?range*.8:0) - (!u.counterUid && targetClass(other)===d.priority ? range : 0));
       if (score < best) {
         best = score;
         chosen = other;
@@ -1562,7 +1733,7 @@
     let patient = null;
     let front = 0;
     for (const ally of s.units) {
-      if (ally === u || ally.hp <= 0 || ally.side !== u.side || ally.returning || ally.parachute || ally.motherUid || ally.id === u.id) continue;
+      if (ally.convoy || ally === u || ally.hp <= 0 || ally.side !== u.side || ally.returning || ally.parachute || ally.motherUid || ally.id === u.id) continue;
       if (u.id === "support" && !ally.y) continue;
       if (mobile(ally.id) && !def(ally).flyby && !ally.holding) front = Math.max(front, mirror(u.side, ally.x));
       if (ally.hp >= ally.maxHp || Math.abs(ally.x - u.x) > d.range) continue;
@@ -1649,7 +1820,7 @@
     }
     if (!homing && victim.ramming && !victim.retreating) {
       // Aim AA tracers at the diving plane, including its change in height.
-      const lead = def(victim).speed * duration * (victim.slowUntil > s.time ? .45 : 1);
+      const lead = duration * (victim.convoy ? 78 : def(victim).speed * (victim.slowUntil > s.time ? .45 : 1));
       const angle = victim.diveAngle || 0;
       tx = Math.min(WIDTH, Math.max(0, tx + (victim.side ? -1 : 1) * lead * Math.cos(angle)));
       ty = Math.max(1, ty - lead * Math.sin(angle));
@@ -1660,7 +1831,7 @@
       const goal = travelGoal(victim) ?? victim.station;
       if (goal !== undefined || (victim.moving && !victim.guard)) {
         const dir = goal !== undefined ? Math.sign(goal - victim.x) : victim.side ? -1 : 1;
-        const lead = def(victim).speed * duration * (victim.slowUntil > s.time ? .45 : 1);
+        const lead = duration * (victim.convoy ? 78 : def(victim).speed * (victim.slowUntil > s.time ? .45 : 1));
         tx += dir * Math.min(lead, goal === undefined ? Infinity : Math.abs(goal - victim.x));
         tx = Math.min(WIDTH, Math.max(0, tx));
       }
@@ -1676,6 +1847,7 @@
       ...(d.automatic ? { platformX:u.x, platformY:u.y } : {}) });
     const shot = { side: u.side, id: u.id, uid: victim.uid, sourceUid: u.sourceUid ?? u.uid, x: tx, y: ty, power,
       air: victim.y > 0, due: s.time + duration };
+    if(d.arc)shot.arcFrom=u.x;
     if (d === def(u).secondary) shot.secondary = true;
     if (u.fixedTower || (u.line && u.id !== "base")) shot.fixedTower = u.fixedTower || u.line;
     if (jumps) shot.jumps = jumps;
@@ -1773,7 +1945,7 @@
         const goal = travelGoal(v);
         const movingAway = goal !== undefined && (goal - v.x) * dir > 0;
         const velocity = v.moving && !(v.empUntil > s.time)
-          ? def(v).speed * (v.slowUntil > s.time ? .45 : 1) * (movingAway ? 1 : -1) : 0;
+          ? (v.convoy?78:def(v).speed * (v.slowUntil > s.time ? .45 : 1)) * (movingAway ? 1 : -1) : 0;
         const projected = dx + velocity * .75;
         const index = Math.max(0,Math.min(5,Math.floor((projected - 105) / 75)));
         bins[index] += v.uid === u.focusUid ? 25 : targetClass(v) === "armor" ? 3 : v.line ? 2 : 1;
@@ -1866,6 +2038,11 @@
       }
     }
     if (d.suicide && !d.rammer) return charge(s,u,d);
+    if(u.id==="interceptor"){u.cooldown=Math.max(0,u.cooldown-1/FPS);return;}
+    if(u.id==="listener"){
+      u.moving=!u.guard && !u.holding && !s.units.some(v=>v.side!==u.side && Math.abs(v.x-u.x)<300 && visible(s,u.side,v));
+      return;
+    }
     if (!d.reload) return;
     const pace = d.speed && d.damage ? Tactics.rate(s, u.side) : 1;
     // Carry only the current tick's unused time into the next shot. Otherwise
@@ -1980,7 +2157,7 @@
     const d = def(u);
     const stationed = u.guard || u.holding;
     let enemy, range, nearest = Infinity;
-    if (d.speed && d.damage && !d.flyby && !d.suicide && !u.parachute && !u.retreating &&
+    if (!u.convoy && d.speed && d.damage && !d.flyby && !d.suicide && !u.parachute && !u.retreating &&
         u.destination === undefined && !u.focusUid && u.hp > 0) {
       const contacts = groups?.get(stationed ? guardSector(s,u) : -u.uid);
       if (contacts) for (const {enemy:other, hit, nextUid} of contacts) {
@@ -2027,6 +2204,8 @@
     u.hitUntil = Math.max(u.hitUntil || 0,s.time + (shot.id==="drone" || shot.id==="scout" ? 3 : .6));
     const d = weapon(shot);
     const group = targetClass(u);
+    if(s.smoke && (group==="armor" || group==="inf") && !d.altitude && !d.arc && !d.suicide && d.effect!=="flame" &&
+        s.smoke.some(p=>p.until>s.time && Math.abs(u.x-p.x)<=100))power*=.7;
     // In overtime, pushing a siege line is increasingly effective against fortifications.
     if (d.speed && group === "build" && s.time > OVERTIME) {
       power *= 1 + Math.min(1.5, (s.time - OVERTIME) / 20);
@@ -2265,10 +2444,15 @@
       if(!s.relay.sudden && s.teams[0].hp!==s.teams[1].hp)return s.teams[0].hp>s.teams[1].hp?0:1;
       return s.time>=RELAY.seconds+RELAY.extra?2:null;
     }
+    if(s.variant==="swap")return s.second?compareRounds(s.first,s.second):null;
+    if(convoyMode(s)){
+      if(s.rescued>=2)return 1-s.attacker;
+      if(s.lost>=2 || s.time>=duration(s))return s.attacker;
+    }
     if(s.attacker===undefined)return baseOutcome(s.teams);
     const defender=1-s.attacker;
     if(s.teams[defender].hp<=0)return s.attacker;
-    return s.time>=SIEGE.seconds ? defender : null;
+    return s.time>=duration(s) ? defender : null;
   }
 
   function resolveArrivals(s) {
@@ -2298,7 +2482,7 @@
       }
       do {
         const shot=arrivals[i++];
-        if(!shot.cancelled)resolve(s,shot);
+        if(!shot.cancelled && !intercept(s,shot))resolve(s,shot);
       } while (i < arrivals.length && arrivals[i].due === due);
       for (const blast of s.blasts) resolve(s,blast);
       s.blasts.length = 0;
@@ -2321,6 +2505,7 @@
     const awarded = new Set();
     for (const u of fallen) {
       emit(s, "death", u, u.x, u.y, u.detonated);
+      if(u.convoy){s.lost++;milestone(s,s.attacker,"截停撤离车");continue;}
       const losses = s.teams[u.side].stats;
       const value = def(u).cost * (u.stacks || 1) / (def(u).squad || 1);
       losses.losses++;
@@ -2347,15 +2532,18 @@
         awarded.add(unitKey(u));
       }
       if (economy(u.id)) refreshEconomy(s,u.side);
-      if (u.id === "apc") {
-        for (const dx of [-16, 16]) {
-          if (!unlimitedArmy(s,u.side) && armyCount(s, u.side) >= MAX_ARMY) break;
-          const soldier = spawn(s, u.side, "rifle", mirror(u.side, u.x) + dx, false);
-          if (u.holding) {
-            soldier.holding = true;
-            soldier.post = soldier.x;
-          }
-        }
+      if(u.id==="apc" && !u.empty && !u.convoy)unload(s,u);
+    }
+  }
+
+  function unload(s,u){
+    u.empty=true;
+    for(const dx of [-16,16]){
+      if(!unlimitedArmy(s,u.side) && armyCount(s,u.side)>=MAX_ARMY)break;
+      const soldier=spawn(s,u.side,"rifle",mirror(u.side,u.x)+dx,false);
+      if(u.holding || u.guard){
+        soldier.guard=true;
+        soldier.post=soldier.x;
       }
     }
   }
@@ -2453,7 +2641,7 @@
         continue;
       }
       const d=def(u);
-      if (!d.damage || d.flyby || d.rammer) continue;
+      if (u.convoy || (!d.damage && u.id!=="interceptor") || d.flyby || d.rammer) continue;
       // Both armies use the same world boundary for moving troops. Buildings
       // stay on the plot shown by the owner's local placement preview.
       if (d.speed) {
@@ -2561,7 +2749,7 @@
     const team = s.teams[1], policy = strategy[level];
     const own = [], enemy = [], army = new Map();
     for (const u of s.units) {
-      if (u.hp <= 0) continue;
+      if (u.hp <= 0 || u.convoy) continue;
       if (u.side) {
         if (!mobile(u.id) || u.returning) own.push(u);
         else army.set(unitKey(u), u);
@@ -2914,6 +3102,10 @@
     const near = (u, x) => Math.abs((u.slot ?? u.position) - x) < 550;
     const home = buildings.filter(u => def(u).damage && near(u, anchor));
     const exposedAA = ai.exposedAA?.until > time && near(ai.exposedAA,anchor);
+    if(veteran && artillery && !buildings.some(u=>u.id==="interceptor") && time>45 &&
+        team.gold>=catalog.interceptor.cost && construct("interceptor",anchor-130,240))return;
+    if(!full && veteran && time>60 && !number("engineer") && number("tank","behemoth","apocalypse")>=2 &&
+        lastOrder("engineer")<time-40 && team.gold>=150 && choose(["engineer"]))return;
     const repeatedDives = level===4 && a.dives>=2;
     const raids = sappers+rams;
     const counters = [];
@@ -3116,6 +3308,16 @@
       else regroup(s,a);
     }
     maneuver(s, a);
+    if(level && armyCount(s,1)<=MAX_ARMY-2){
+      const apc=a.field.find(u=>u.id==="apc" && !u.empty && !u.retreating &&
+        ((s.relay && Math.abs(u.x-RELAY.center)<RELAY.radius) || a.enemy.some(v=>!v.y && Math.abs(u.x-v.x)<200)));
+      if(apc)command(s,1,{type:"unload",ids:[apc.uid]});
+    }
+    if(convoyMode(s) && time>=(ai.convoyAt||0)){
+      ai.convoyAt=time+5;
+      const group=a.field.filter(u=>!u.convoy && !def(u).flyby && !def(u).suicide && (u.guard || u.holding));
+      if(group.length)command(s,1,{type:"attack",ids:group.map(u=>u.uid)});
+    }
     if(s.relay && time>=(ai.relayAt??[30,18,10,6,2][level])){
       const threatened=s.relay.owner===0 || s.relay.score[0]>=RELAY.goal-20;
       const interval=threatened?[24,14,8,6,4][level]:[30,20,12,8,6][level];
@@ -3218,7 +3420,7 @@
           shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
         units.push({uid,id,x,y,...(file?{file}:{}),side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
           shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle,
-          sealed:line && protectedTarget(s,u)});
+          convoy:u.convoy,sealed:line && protectedTarget(s,u)});
       }
     }
     const teams = s.teams.map(t => {
@@ -3249,6 +3451,8 @@
       return {id,uid,x,y,hp,maxHp,side:owner,dir,back};
     });
     const view = {time,tick,winner,seq,supply,units,wings,teams,events,control:s.control,economy:economySnapshot(s)};
+    if(s.variant)Object.assign(view,objectives(s));
+    if(s.smoke)view.smoke=s.smoke.filter(p=>p.until>s.time && visible(s,side,p));
     if(s.relay)view.relay={...s.relay,score:s.relay.score.slice()};
     if(s.attacker!==undefined)view.attacker=s.attacker;
     if (winner !== null) view.report = report(s);
@@ -3325,6 +3529,10 @@
     }
     let escorts;
     for (const u of s.units) {
+      if(u.depart && s.tick>=u.depart){
+        clearOrders(u);
+        if(deploy(u) && u.uid===unitKey(u))recharge(s.teams[u.side],7);
+      }
       if (u.raidWait && u.hp > 0) {
         // Check the actual lead so slowed fighters still screen the first run.
         // Loss of the escort or an extended delay releases the bomber as well.
@@ -3358,7 +3566,8 @@
       delete u.nextBomb;
     }
     updateVision(s);
-    if (s.ai) computer(s);
+    if(s.variant)missionTick(s);
+    if (s.ai && s.variant!=="trial") computer(s);
     if (s.tick % FPS === 0) {
       refreshEconomy(s,0);
       refreshEconomy(s,1);
@@ -3375,8 +3584,10 @@
     }
     if(s.wings.length)moveWings(s);
     indexUnits(s);
+    if(s.smoke)s.smoke=s.smoke.filter(p=>p.until+7>s.time);
+    for(const u of s.units)if(u.id==="listener" || u.id==="engineer")fieldSupport(s,u);
     for (const team of s.teams) if(!team.entry)act(s, team);
-    for (const u of s.units) if (!u.parachute && !u.motherUid) act(s, u);
+    for (const u of s.units) if (!u.convoy && !u.parachute && !u.motherUid) act(s, u);
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
     const barriers = [WIDTH-95, WIDTH-95];
@@ -3384,6 +3595,8 @@
     for (const u of s.units) if ((u.line || u.outpost) && u.hp > 0)
       barriers[1-u.side] = Math.min(barriers[1-u.side], WIDTH-u.slot-12);
     for (const u of s.units) {
+      if(u.convoy)continue;
+      if(u.depart){u.moving=false;continue;}
       if (u.detonated || u.parachute || u.motherUid) continue;
       if (s.tick % 15 === 0 && u.burnUntil > s.time)
         deal(s,{id:u.burnSource || "flame",side:1-u.side},u,targetClass(u)==="inf" ? 7 : 3);
@@ -3498,11 +3711,16 @@
       }
       if (!team.drop || team.drop.units[0].squadId>team.retreatDropId) delete team.retreatDropId;
     }
+    if(s.variant==="swap" && (s.time>=360 || s.teams[1-s.attacker].hp<=0)){
+      if(!s.first)return switchSides(s);
+      s.second=scoreRound(s);
+    }
+    if(s.variant)s.winner=outcome(s);
     if(s.range)finishTraining(s);
     if(s.relay && s.winner===null){relayTick(s);s.winner=outcome(s);}
     if (s.tick === OVERTIME*FPS) milestone(s,2,"决战 · 突击掩护启动");
     if (s.tick % ((s.sampleInterval || 5)*FPS) === 0) sample(s);
-    if(s.attacker!==undefined && s.winner===1-s.attacker)milestone(s,s.winner,"守住基地");
+    if(!s.variant && s.attacker!==undefined && s.winner===1-s.attacker)milestone(s,s.winner,"守住基地");
     if (s.winner !== null) milestone(s,s.winner,"战斗结束");
   }
 
@@ -3519,7 +3737,7 @@
     if (s.winner !== null) s.fraction = 0;
   }
 
-  globalThis.Sim = { RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
+  globalThis.Sim = { duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
     front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,

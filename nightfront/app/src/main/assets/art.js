@@ -1846,7 +1846,39 @@
     if (flash) light(c, '#ffe49f', 64, 23, flash * 3);
   }
 
+  function engineer(c,color,t,m,f,detail){
+    c.save();soldier(c,"rifle",color,t,m,f,detail);c.restore();
+    for(const x of [0,4]){
+      c.fillRect(x,8,3.4,12);c.fillRect(x+1,6,1.5,2);
+      if(color){c.save();c.fillStyle=color;c.fillRect(x,11,3.4,1);c.restore();}
+    }
+  }
+  function listener(c,color,t,m){
+    for(const x of [10,24,43,57])wheel(c,x,48,6,m?t*10:0);
+    shape(c,"M0 43V29H40L45 26H54L67 38V44Z M46 29H53L60 36H46Z","evenodd");
+    c.fillRect(18,15,4,15);stroke(c,1.4,10,29,10,5);
+    c.translate(22,15);c.rotate(-.42+.19*sin(t*2));
+    shape(c,"M-17 -4Q0 19 17 -4Z");stroke(c,1.4,0,3,0,-11);
+    if(color){c.fillStyle=color;c.fillRect(-2,-13,4,3);}
+  }
+  function interceptor(c,color,t){
+    shape(c,"M0 65V57L8 49H16V37H23V20H41V37H50V49H56L64 57V65Z");
+    c.beginPath();c.arc(32,20,12,Math.PI,2*Math.PI);c.fill();
+    for(const x of [8,13,47,52]){c.fillRect(x,3,4,40);c.fillRect(x-1,6,6,7);}
+    if(color){c.fillStyle=color;c.fillRect(23,22,18,2);c.fillRect(30+7*sin(t*4),17,4,3);}
+  }
+  function convoy(c,color,t,move){
+    for(const x of [10,24,55])wheel(c,x,30,7,move?t*10:0);
+    shape(c,"M0 26V5L5 1H38L42 5V22H44V7H56L63 17L68 19V26Z M48 10H55L59 17H48Z","evenodd");
+    if(color){
+      c.fillStyle="#ffd269";
+      c.fillRect(4,17,34,2);c.fillRect(63,21,4,2);
+      shape(c,"M16 6L23 10L16 14V12H10V8H16Z");
+    }
+  }
   const models = {
+    convoy:[68,37,convoy],
+    engineer:[32,36,engineer], listener:[68,54,listener], interceptor:[64,65,interceptor],
     rifle: [32, 36, soldier], smg: [27, 36, soldier], sniper: [40, 36, soldier],
     rocket: [37, 36, soldier], medic: [26, 36, soldier], heavy: [36, 36, soldier],
     scout: [58, 36, scout], apc: [68, 37, apc], tank: [80, 40, tank],

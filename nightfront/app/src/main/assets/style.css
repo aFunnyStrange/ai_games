@@ -620,7 +620,18 @@ html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
 .library [data-action=range]{color:var(--cyan)}
 #mapRules{font-size:min(3vh,1.47vw)}
 #mapRules+.options{display:grid;grid-template-columns:1fr 1fr;gap:1.2vh}
-#mapRules+.options .option{height:9vh;width:100%;font-size:3.4vh}
+#dialog:has(#mapRules){width:min(93vw,177vh);padding:3vh 4vh}
+#dialog:has(#mapRules) h2{margin-bottom:2vh}
+#mapRules{display:grid;grid-template-columns:1fr 1fr;gap:1.6vh}
+#mapRules .option{display:flex;flex-direction:column;align-items:start;justify-content:center;text-align:left;width:100%;height:17vh;padding:1vh 2vh;white-space:normal;gap:.5vh}
+#mapRules .option b{font-size:min(3.5vh,1.8vw);color:var(--cyan)}
+#mapRules .option.gold b{color:inherit}
+#mapRules small{font:500 min(2.6vh,1.33vw)/1.32 sans-serif}
+#squad #delay{width:19vh}
+#squad span{max-width:38vw;overflow:hidden;text-overflow:ellipsis}
+#match:is(.selecting,.building,.inspecting,.aiming,.navigating) #relayScore{display:none}
+#match:has(#relayScore:not([hidden])) #supply{top:21vh}
+#echo{position:absolute;right:5vw;top:34vh;background:#241a10e5;border:1px dashed #ffba53;color:var(--gold);font-size:3vh;padding:1.4vh;border-radius:.7vh}
 #relayScore{position:absolute;top:12.8vh;left:50%;transform:translateX(-50%);display:flex;z-index:1;gap:2vh;padding:.65vh 2vh;border-radius:1.2vh;border:1px solid #7298bc85;background:#071426de;color:#ffe3a0;font-size:2.8vh}
 #relayScore b{color:var(--cyan);font:800 3.7vh Arial}
 #relayScore b:last-child{color:var(--red)}

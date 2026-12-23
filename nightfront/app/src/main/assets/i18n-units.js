@@ -1,5 +1,14 @@
 // Keep compound counters and full descriptions ahead of individual names.
 Object.assign(NightfrontEN, {
+  "烟幕工兵": "Smoke Squad",
+  "反炮兵侦测车": "Gun Locator",
+  "拦截炮塔": "Interceptor",
+  "迫击炮、喷火塔": "Mortar, Flame Tower",
+  "主战坦克、轰炸机": "Battle Tank, Bomber",
+  "首次驻守或接敌时全班施放一次烟幕，圈内双方地面部队直射减伤 30%，持续 5 秒": "One smoke on first guard or contact. Ground troops of either side take 30% less direct fire for 5s.",
+  "无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒": "No gun. Deploys after 3s stationary. Marks the source area of nearby shell impacts for 4s.",
+  "每 4 秒拦截一发抛射弹，不拦直射、飞机或技能": "Stops one arcing shell per 4s. No effect on direct shots, aircraft or skills.",
+  "选中下车或被击毁时释放两名步枪兵，仅一次": "Unload two riflemen once, manually or on destruction.",
   "神风战机": "Kamikaze",
   "自爆冲锋时扫射并撞击，优先拦截非掠袭空军。被击落时原地半伤爆炸": "Strafes on Charge, then rams non-flyby aircraft or ground targets. Half blast damage if shot down.",
   "防空塔、高射炮、战斗机": "SAM Tower, Flak Gun, Fighter",

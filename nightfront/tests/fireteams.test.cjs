@@ -83,7 +83,7 @@ for (const d of Object.values(catalog).filter(d => d.kind === "inf" && d.damage 
     // An enemy rifle hits the closest soldier. The others retain full HP.
     place(s, "rifle", 1, 1100, 0);
     step(s, .2);
-    assert.deepEqual(squad.map(u => u.hp), [...Array(d.squad - 1).fill(d.hp), d.hp - catalog.rifle.damage]);
+    assert.deepEqual(squad.map(u => u.hp), [...Array(d.squad - 1).fill(d.hp), d.hp - Math.round(catalog.rifle.damage*(d.id==="engineer"?.7:1))]);
   });
 }
 

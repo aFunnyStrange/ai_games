@@ -24,15 +24,15 @@ function keepOnePerOrder(s) {
   });
 }
 
-test("all 63 cards have distinct ids, real counters and produce the advertised units", () => {
+test("all 66 cards have distinct ids, real counters and produce the advertised units", () => {
   const cards = Object.values(catalog);
-  assert.equal(cards.length, 63);
+  assert.equal(cards.length, 66);
   assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar"]);
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
   for (const group of ["inf", "armor", "air", "build", "turret", "special", "vehicle", "fleet", "elite", "frontier"]) {
-    const expected = group === "inf" ? 8 : group === "armor" || group === "air" ? 7 : group === "build" ? 5 : 6;
+    const expected = group === "inf" ? 8 : ["armor","air","vehicle","elite","frontier"].includes(group) ? 7 : group === "build" ? 5 : 6;
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {

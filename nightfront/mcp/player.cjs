@@ -47,7 +47,7 @@ class Player extends NightfrontMcp.Seat {
       if(m.type==="lobby") {
         check(!this.view && Array.isArray(m.ready) && m.ready.length===2 && m.ready.every(b=>typeof b==="boolean"));
         check(m.ready[this.side]===this.requested || m.ready[this.side]===this.lobby?.[this.side]);
-        check([undefined,0,1,"relay"].includes(m.attacker) && (!this.lobby || this.attacker===m.attacker));
+        check([undefined,0,1,"relay","swap","escort","pursuit"].includes(m.attacker) && (!this.lobby || this.attacker===m.attacker));
         this.attacker=m.attacker;
         this.lobby=m.ready;
       } else if(m.type==="state") {
@@ -61,7 +61,7 @@ class Player extends NightfrontMcp.Seat {
           try {
             const {normalize}=require("../app/src/main/assets/review.js");
             this.options.saveReport(normalize({...m.s.report,side:1,outcome:m.s.winner,
-              duration:m.s.time,difficulty:-1,date:Date.now(),mcp:true}));
+              duration:Sim.elapsed(m.s),difficulty:-1,date:Date.now(),mcp:true}));
           } catch { console.error("Unable to save Nightfront report"); }
         }
       } else if(m.type==="error" && this.view) {

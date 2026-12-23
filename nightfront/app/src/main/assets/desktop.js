@@ -9,6 +9,7 @@
   const actions=[
     ["attack","主力出击","KeyF"],["raid","掠袭出击","KeyK"],["retreat","全军撤退","KeyD"],["charge","自爆冲锋","KeyC"],
     ["select","选择 / 取消","KeyV"],["go","选中部队移动","KeyA"],["advance","选中部队进攻","KeyX"],
+    ["delay","延后 2 秒","Comma"],["unload","下车","Period"],
     ["compareEconomy","经济对比","KeyB"],["cycleBuilding","切换重叠建筑","Tab"],["sell","拆除选中建筑","Delete"],
     ["speed","变速 / 联机音效","Equal"],["sound","音效","KeyN"],["pause","暂停 / 对战菜单","KeyP"],
     ["bindings","快捷键设置","F1"],["settings","人机设置","F2"]
@@ -17,7 +18,7 @@
     ["panLeft","左移镜头","ArrowLeft"],["panRight","右移镜头","ArrowRight"],
     ["zoom","切换缩放","KeyZ"],["navigate","战区地图","KeyM"],["jump.front","交火位置","Space"],
     ["supply","定位补给","KeyS"],["track","跟随空袭","KeyJ"],["scouting","探索目标","KeyH"],
-    ...all("[data-sector]").filter(b=>b.dataset.sector!=="front").map(b=>["jump."+b.dataset.sector,b.textContent,
+    ...all("[data-sector]").filter(b=>b.dataset.sector!=="front").map(b=>["jump."+b.dataset.sector,b.dataset.sector==="objective"?"战场目标":b.textContent,
       b.dataset.sector==="home"?"Home":b.dataset.sector==="enemy"?"End":""])
   ];
   const tabs=all("[data-tab]").map((b,i)=>["tab."+b.dataset.tab,b.textContent.trim(),"Key"+"QWERTYUIOL"[i]]);

@@ -43,6 +43,10 @@
     const record={
       side:raw.side===1?1:0, outcome:[0,1].includes(raw.outcome)?raw.outcome:2, date:num(raw.date),
       duration:Math.max(0,num(raw.duration)), difficulty:Number.isInteger(raw.difficulty)?raw.difficulty:-1,
+      trialVersion:raw.trialVersion===111?111:undefined,
+      variant:["swap","trial","escort","pursuit"].includes(raw.variant)?raw.variant:undefined,
+      rescued:num(raw.rescued),lost:num(raw.lost),wave:num(raw.wave),
+      legs:(Array.isArray(raw.legs)?raw.legs.slice(0,2):[raw.first,raw.second]).filter(Boolean).map(a=>({seconds:num(a.seconds),lines:num(a.lines),damage:num(a.damage),base:num(a.base),breach:!!a.breach})),
       relay:Array.isArray(raw.relay)&&raw.relay.length===2?raw.relay.map(num):undefined, attacker:[0,1].includes(raw.attacker)?raw.attacker:undefined, mcp:raw.mcp===true, teams:twoSides(raw.teams,true),
       events:(raw.events||[]).slice(-600).map(e=>({side:e.side===0?0:e.side===1?1:2,time:Math.max(0,num(e.time)),text:String(e.text).slice(0,70)})).sort((a,b)=>a.time-b.time),
       history:(raw.history||[]).slice(-481).map(h=>({time:Math.max(0,num(h.time)),teams:twoSides(h.teams)})).sort((a,b)=>a.time-b.time)
@@ -80,7 +84,7 @@
   function save(s,side,solo,mcp=false) {
     if(solo && s.usedModifiers)return false;
     try {
-      const log=normalize({ ...Sim.report(s), side, outcome:s.winner, duration:s.time,
+      const log=normalize({ ...Sim.report(s), side, outcome:s.winner, duration:Sim.elapsed(s),
         date:Date.now(), mcp, difficulty:solo?s.difficulty:-1 });
       games=[log,...games].slice(0,keep);
     } catch { return false; }
@@ -395,7 +399,8 @@
   function headline(record) {
     const date=new Date(record.date);
     const label=record.outcome===record.side?"胜利":record.outcome===2?"战平":"战败";
-    const mode=(record.relay?"中继站争夺 "+record.relay[record.side]+" : "+record.relay[1-record.side]+" · ":record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
+    const mode=(record.variant==="swap"?"攻守换边赛 "+record.legs.map(a=>a.breach?Math.ceil(a.seconds)+"s":a.lines+"+"+Math.floor((a.lines===3?a.base:a.damage)*100)+"%").join(" / ")+" · ":
+      record.variant==="trial"?"同题挑战 01 · "+record.wave+"/5 · ":record.variant?(record.attacker===record.side?"断后追击":"断后护送")+" "+record.rescued+" / "+record.lost+" · ":record.relay?"中继站争夺 "+record.relay[record.side]+" : "+record.relay[1-record.side]+" · ":record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(record.trialVersion===111?"v1.11.0":Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
     const stamp=two(date.getMonth()+1)+"/"+two(date.getDate())+" "+two(date.getHours())+":"+two(date.getMinutes());
     const choose=(offset,label)=>'<button data-offset="'+offset+'" '+(games[index+offset]?"":"disabled")+'>'+label+'</button>';
     return '<div class="reportPicker">'+choose(1,"‹ 上一局")+'<span><b>'+mode+" · "+label+'</b>　'+clock(record.duration)+

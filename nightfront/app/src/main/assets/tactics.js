@@ -34,7 +34,7 @@
   const mirror = (side, x) => side ? Sim.WIDTH - x : x;
   const after = (s, seconds) => (s.tick + Math.round(seconds * FPS)) / FPS;
   const armor = u => Sim.targetClass(u) === "armor";
-  const active = u => u.hp > 0 && (!u.holding || u.post !== undefined) && !u.returning && Sim.catalog[u.id].speed > 0;
+  const active = u => !u.convoy && u.hp > 0 && (!u.holding || u.post !== undefined) && !u.returning && Sim.catalog[u.id].speed > 0;
   const inside = (u, area) => u.x >= area.left && u.x <= area.right;
 
   function init(s) {
@@ -61,7 +61,7 @@
     return s.teams[side].hasteUntil > s.time ? 1.35 : 1;
   }
 
-  const repairable = u => u.id !== "base" && u.hp > 0 && !u.returning;
+  const repairable = u => !u.convoy && u.id !== "base" && u.hp > 0 && !u.returning;
 
   // Cast coordinates, like construction and movement, are measured from the
   // local player's left edge. The host resolves the selection at cast time.
@@ -566,12 +566,12 @@
       }
       if (team.serviceUntil >= s.time && s.tick % FPS === 0) {
         for (const u of s.units) {
-          if (u.side === team.side && armor(u) && u.hp > 0 && u.hp < u.maxHp) repair(s, u, 12, "supply");
+          if (!u.convoy && u.side === team.side && armor(u) && u.hp > 0 && u.hp < u.maxHp) repair(s, u, 12, "supply");
         }
       }
     }
-    if(!s.relay && !s.range)supply(s, emit, random);
-    if (s.ai) computer(s);
+    if(!s.relay && !s.range && s.variant!=="trial")supply(s, emit, random);
+    if (s.ai && s.variant!=="trial") computer(s);
   }
 
   globalThis.Tactics = { init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,

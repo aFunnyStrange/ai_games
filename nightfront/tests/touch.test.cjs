@@ -1790,6 +1790,36 @@ for(const [pick,attacker] of [["assault",0],["defend",1]]){
   });
 }
 
+for(const name of ["swap","escort","pursuit"])test(name+" host, guest and MCP agree on role and victory",async()=>{
+  const h=localSeat("host","map"),g=localSeat(true,"map");
+  h.action("maps");h.action(name);
+  h.room.open();g.room.open();transfer(h,g);
+  for(const b of [h,g]){
+    delegate(b);
+    const info=(await b.mcp.call("observe")).mission;
+    assert.equal(info.variant,name);
+    assert.equal(info.attackBonuses.seconds,name==="swap"?360:240);
+    await b.mcp.call("ready",{ready:true});
+  }
+  transfer(g,h);transfer(h,g);
+  if(name==="swap"){
+    h.state.teams[1].hp=0;
+    h.wait(180);transfer(h,g);
+    assert.equal((await g.mcp.call("observe")).role,"attack");
+    h.state.tick=359*30+29;h.state.time=h.state.tick/30;
+  }else{
+    h.state.sent=h.state.rescued=2;
+  }
+  h.wait(180);transfer(h,g);
+  for(const b of [h,g]){
+    const view=await b.mcp.call("observe");
+    assert.equal(view.phase,"finished");
+    assert.equal(view.variant,name);
+    b.action("review");
+    assert.match(b.$("#dialog").innerHTML,/攻守换边赛|断后护送|断后追击/);
+  }
+});
+
 test("relay lobby, MCP, guest view and battle report agree",async()=>{
   const h=localSeat("host","map"),g=localSeat(true,"map");
   h.action("maps");h.action("relay");
