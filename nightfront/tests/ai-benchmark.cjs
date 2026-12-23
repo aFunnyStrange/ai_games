@@ -434,7 +434,7 @@ function assaultPlayer(sim,seed) { return fieldPlayer(sim,seed,false); }
 
 // Both players build an economy and use the same deployment controls. The
 // difference is how they pick a card when it is time to reinforce the line.
-function improvisedPlayer(sim, seed, fallback, allowFill=true) {
+function improvisedPlayer(sim, seed, fallback, allowFill=true, tapScale=1) {
   const cards = sim.catalog, mobile = Object.keys(cards).filter(id => cards[id].speed);
   const cheap = mobile.filter(id => cards[id].cost <= 175 && cards[id].damage);
   let rng = Math.imul(seed ^ 0x3d801abc, 0x85ebca6b) >>> 0 || 1;
@@ -463,7 +463,7 @@ function improvisedPlayer(sim, seed, fallback, allowFill=true) {
   function decide(view) {
     const {time} = view;
     if (time < nextTap || view.winner !== null) return;
-    nextTap = time + pick([1,1,1,1,2,2,3]);
+    nextTap = time + tapScale * pick([1,1,1,1,2,2,3]);
     const team = view.teams[0], own = view.units.filter(u=>!u.side), enemy = view.units.filter(u=>u.side);
     const line = Math.min(team.buildEdge,defensiveLine(sim,team) ?? 335);
     const pressure = enemy.some(u=>cards[u.id].speed && !cards[u.id].flyby && u.x < line+550);
@@ -776,7 +776,7 @@ async function main() {
 }
 
 module.exports = { run, player, plans, armoredPush, casualPlayer, combinedPlayer, assaultPlayer,
-  randomPlayer, fallbackPlayer, createPlayer };
+  randomPlayer, fallbackPlayer, createPlayer, improvisedPlayer };
 if (require.main === module) {
   if (!isMainThread) parentPort.postMessage(batch(workerData));
   else main().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -56,7 +56,7 @@ Object.assign(NightfrontEN, {
   "守线储备": "Reserves",
   "剩余防线较少的一方在己方缓冲区夺取强攻或防护，可储备 100 秒。最前方预设塔首次命中敌人时启用强攻，首次遇袭时启用防护。该线预设塔的效果提高至 25%。": "If you hold fewer lines, a home-gap Power Ammo or Armor Kit drop stays in reserve for up to 100s. Your front fixed towers trigger Power Ammo on their first hit or Armor Kit when hit. Those towers get a 25% bonus.",
   "迷雾": "Fog of war",
-  "蓝色虚线标出侦察范围。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。": "Dashed blue lines show sight range. Send scouts or drones ahead to spot targets for artillery. Enemies briefly reveal themselves when firing.",
+  "蓝色虚线标出侦察范围。末线预设塔尚存时，基地到末线之间持续可见。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。": "Dashed blue lines show sight range. Surviving final-line guns keep the corridor to HQ visible. Send scouts or drones ahead to spot targets for artillery. Enemies briefly reveal themselves when firing.",
   "配兵": "Combined arms",
   "步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。": "Rifle squads secure supplies. Rocket squads cover tanks and engage aircraft. Prism weapons can hit up to 5 infantry and flames burn whole ranks. Machine guns and splash damage stop demolition swarms.",
   "磁轨穿透": "Penetration",

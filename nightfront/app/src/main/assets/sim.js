@@ -3373,10 +3373,14 @@
     for (const team of s.teams) {
       const side = team.side;
       const spans = [];
+      // The final battery and HQ form one defended compound. Bridge only
+      // to the furthest surviving fixed gun, never to an outpost or scout.
+      let keep=0;
       for (const u of units) {
         if (u.returning || u.hp <= 0) continue;
         const pos = mirror(side, u.x);
         if (u.side === side) {
+          if(u.line===3 && u.id!=="base")keep=Math.max(keep,pos);
           const radius = sight(u);
           spans.push({left:Math.max(0,pos-radius), right:Math.min(WIDTH,pos+radius)});
         } else if (u.firedUntil > s.time) {
@@ -3388,6 +3392,7 @@
           spans.push({left:Math.max(0,pos-16), right:Math.min(WIDTH,pos+16)});
         }
       }
+      if(keep)spans.push({left:mirror(side,team.x),right:keep});
       if(s.shortMap)for(const span of spans){
         span.left=Math.max(span.left,mapStart(s,side));
         span.right=Math.min(span.right,mapEnd(s,side));

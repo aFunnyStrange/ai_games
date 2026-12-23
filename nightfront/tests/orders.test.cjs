@@ -169,6 +169,29 @@ test("the initial sight bands include the base and reserves before the first tic
   }
 });
 
+for(const side of [0,1])test("HQ and surviving keep share only their rear corridor on side "+side,()=>{
+  for(const attacker of [undefined,1-side]){
+    const s=create({ai:false,attacker});
+    const last=s.units.find(u=>u.side===side && u.line===3);
+    const contact={uid:s.nextUid++,id:"drone",hp:50,maxHp:50,side:1-side,x:world(side,720),y:130};
+    const hidden={...contact,uid:s.nextUid++,x:world(side,2600)};
+    s.units.push(contact,hidden);
+    updateVision(s);
+    assert.ok(visible(s,side,contact));
+    assert.ok(!visible(s,side,hidden));
+    assert.ok(!visible(s,1-side,last));
+    const projected=playerView(s,side);
+    assert.ok(projected.units.some(u=>u.uid===contact.uid));
+    assert.ok(!projected.units.some(u=>u.uid===hidden.uid));
+    s.units=s.units.filter(u=>u.side!==side || u.line!==3 || u===last);
+    updateVision(s);
+    assert.ok(visible(s,side,contact));
+    last.hp=0;
+    updateVision(s);
+    assert.ok(!visible(s,side,contact));
+  }
+});
+
 test("a moving aircraft scouts locally and the fog closes behind it", () => {
   const s = match();
   const team = s.teams[0];
