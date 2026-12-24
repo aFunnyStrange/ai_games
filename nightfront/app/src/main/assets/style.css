@@ -683,3 +683,20 @@ html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
 .labSummary>*{background:#0a162c;padding:1.05vh;color:#b7cbe3}
 .labSummary b{color:var(--cyan)}
 .labSummary b:nth-child(3n){color:#ff917e}
+
+#assist{padding:0 .9vh;border:1px solid #6c97b9;border-radius:.7vh;color:#e5f2ff;background:#193653;font:inherit;min-width:28%;height:5.1vh}
+#assist.on{color:#092337;background:var(--cyan)}
+#dialog:has(#assistGrid){width:min(93vw,175vh);padding:2.5vh 4vh}
+#dialog:has(#assistGrid) h2{margin:0 0 1.5vh;font-size:4.3vh}
+#assistGrid header{position:static;display:flex;gap:1vh;margin-bottom:1vh}
+#assistGrid header button,#dialog:has(#assistGrid) .options button{height:8vh;font-size:3.1vh}
+#assistGrid header button:last-child{flex:.55;margin-left:5vw}
+#assistGrid section,#assistGrid aside{display:grid;grid-template-columns:5% 13% repeat(3,1fr);gap:1vh;align-items:center;margin:1.3vh 0}
+#assistGrid aside,#assistGrid b{color:var(--cyan);font:600 2.8vh system-ui}
+#assistGrid section div{display:flex;min-width:0}
+#assistGrid select,#assistGrid input,#assistGrid section button{height:10vh;min-width:0;border-radius:1vh;border:1px solid #577794;background:#122b46;color:white;font:600 min(2.9vh,1.55vw) system-ui;padding:0 .65vh;touch-action:auto}
+#assistGrid select{flex:1;width:0}
+#assistGrid section button{color:#ffafa2;font-size:4vh;min-width:7vh;margin-left:.45vh}
+#assistGrid input{user-select:text;-webkit-user-select:text;color:var(--gold);text-align:center;appearance:textfield}
+#assistGrid small{display:block;color:#bbd2e9;font-size:2.7vh}
+#dialog:has(#assistGrid) .options{margin-top:1.8vh}

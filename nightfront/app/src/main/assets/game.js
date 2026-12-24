@@ -235,13 +235,14 @@
         ["建议起飞","按主力与战机到达已知目标的时间差提示，尽量让飞机提前约 2 秒接敌。遇到移动目标或减速时会有偏差，实际起飞由你决定。"],
         ["全军撤退","撤到最前方仍存的己方防线，包含前哨。失守时自动改往下一线，全部失守则撤回基地。撤退不受探索减速。"],
         ["召回战机","点「全军撤退」也会召回战斗机和轰炸机。停止开火和投弹，已投航弹照常落下。掉头不重置一屏受击距离，提前返航不补血。整备中的飞机也会回基地待命，再次出击需重新下令。"],
-        ["自爆冲锋","点「主力出击」让地面自爆队跟随最前方的主战、重坦或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。"],
+        ["自爆冲锋","点「主力出击」让地面自爆队跟随最前方的主战、重坦、鼠式或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。"],
         ["分批出击","待命数按编队计，每班自爆兵、每辆自爆战车、每架神风战机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
         ["神风战机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
+        ["战场托管","点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。"],
         ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
       ],
       fronts:[
-        ["烟幕工兵","每班首次接敌或驻守自动布烟，半径 100，地面部队直射减伤 30%。双方共享，持续 5 秒，不叠加。"],
+        ["烟幕工兵","驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。"],
         ["反炮兵侦测车","停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。"],
         ["拦截炮塔","每 4 秒拦下落点距塔 245 以内的一发抛射弹，连续齐射可以突破拦截。"],
         ["攻守换边赛","房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。只需突破末线双塔即可攻打基地，换边重置经济和部队。"],
@@ -271,7 +272,7 @@
         ["坦克掩护","主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
         ["拦截","用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
         ["空中堡垒","主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。"],
-        ["无人母舰","下单占 3 个兵力名额，满载 4 架舰载机。放在坦克后方侦察，舰载机能被防空击落，幸存者返舰回满耐久。青格为在舱，蓝箭头为出动，金色进度每 5 秒补回 1 架损失机。舰载机不另占名额。"],
+        ["无人母舰","占 3 格，整队出动 10 架，防空可拦截。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。"],
         ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
         ["防空","把防空车跟在坦克后面，别让轰炸机一次炸穿整列车队。建多座防空塔时试试间隔 210，能减少同一枚航弹波及的塔数。"],
         ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机和神风战机对固定塔的伤害仅有 12%，有引导时为 35%。"],
@@ -309,11 +310,12 @@
   const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
   const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
   const weaponPower=d=>{
-    const count=d.burst||d.volleyOffsets?.length||d.bombCount;
+    const count=d.droneCap||d.burst||d.volleyOffsets?.length||d.bombCount;
     if(count)return d.damage+" × "+count+(d.bombCount?" 枚 / 架次":" 发");
     return d.heal?"治疗 "+d.heal:d.damage||"—";
   };
   const cadence=d=>{
+    if(d.droneCap)return window.Locale?.english?"Refit 3–10s":"整备 3～10 秒";
     if(d.suicide && !d.rammer)return "自爆一次";
     if(!d.reload)return "—";
     const form=d.heal?"治疗":d.bombCount?"投弹":d.burstInterval||d.automatic?"连射":"射击";
@@ -529,9 +531,9 @@
       groundTime+=slow*(1/.45-1)/d.speed;
     }
     let flight=Infinity;
-    const hasBomber=ready.some(u=>u.id==="bomber");
+    const hasBomber=ready.some(u=>Sim.catalog[u.id].bombCount);
     for(const u of ready){
-      if(hasBomber && u.id!=="bomber")continue;
+      if(hasBomber && !Sim.catalog[u.id].bombCount)continue;
       const jet=Sim.catalog[u.id];
       flight=Math.min(flight,Math.max(0,target-local(u.x)-(hasBomber?0:jet.range))/jet.speed);
     }
@@ -645,6 +647,7 @@
   let swapSeen=false;
   function hud() {
     const me=s.teams[side];
+    assistBadge();
     skillHud(me);
     sectorHud();
     routeHud(me);
@@ -753,7 +756,91 @@
     $("#progress").textContent=q.length+"/"+Sim.MAX_QUEUE;
   }
 
+  // Only the ordered rows persist. Each match starts under manual control.
+  const trAssist=(zh,en)=>window.Locale?.english?en:zh;
+  let helper,assistClock,assistTab;
+  function readAssist(){
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem("nightfront.assist"));}catch{}
+    const preset={buy:[{min:850,ids:["apocalypse","fortress"]},{min:550,ids:["fighter","bomber"]}],
+      skill:[{min:65,ids:["shield"]},{min:40,ids:["repair"]}]};
+    const result={orders:false,casts:false};
+    for(const key of ["buy","skill"]){
+      const cards=key==="buy"?Sim.catalog:Tactics.skills;
+      result[key]=Array.from({length:3},(_,i)=>{
+        const row=(saved?.[key]??preset[key])[i];
+        const ids=Array.isArray(row?.ids)?row.ids.filter(id=>typeof id==="string" && Object.hasOwn(cards,id) &&
+          (key==="skill" || cards[id].speed)).slice(0,3):[];
+        return {ids,min:Math.min(key==="buy"?99999:100,Math.max(0,Math.floor(Number(row?.min)||0),ids.length?cards[ids[0]].cost+(key==="buy"?300:0):0))};
+      });
+    }
+    return result;
+  }
+  function assistBadge(){
+    const b=$("#assist");
+    b.disabled=!!agent;
+    const on=!agent && (helper.orders||helper.casts);
+    b.classList.toggle("on",on);
+    b.textContent=agent?"MCP":on?trAssist("托管中","Auto ON"):trAssist("托管","Auto");
+  }
+  function assistPanel(key="buy"){
+    if(!s || agent || finished)return;
+    if(solo())paused=true;
+    assistTab=key;
+    const buying=key==="buy",enabled=helper[buying?"orders":"casts"];
+    const cards=buying?Sim.catalog:Tactics.skills;
+    const tr=trAssist;
+    const title=buying?tr("金币阈值","Gold"):tr("能量阈值","Energy");
+    const cells=helper[key].map(({min,ids},i)=>{
+      const slots=Array.from({length:3},(_,j)=>{
+        const choices=Object.keys(cards).filter(id=>!buying || cards[id].speed).map(id=>{
+          const d=cards[id];
+          return '<option value="'+id+'" '+(ids[j]===id?'selected':'')+'>'+ (window.Locale?.text(d.name)??d.name)+' · '+d.cost+'</option>';
+        });
+        return '<div><select aria-label="'+(i+1)+' / '+(j+1)+'" data-slot="'+i+'-'+j+'"><option value="">＋</option>'+choices.join("")+'</select>'+
+          (ids[j]?'<button data-remove="'+i+'-'+j+'" aria-label="'+tr("移除","Remove")+'">−</button>':'')+'</div>';
+      });
+      return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
+    });
+    const note=buying?tr("每笔留 300 金。按行从左到右下单，失败即停，下轮从第一行重试。","Keep 300 gold per order. Stop at first failure and retry from the top."):
+      tr("自动释放间隔 3 秒，按顺序重查能量。跳过冷却或无目标的技能，仍可手动释放。","Recheck energy every cast, 3s apart. Skip cooldowns or missing targets. Manual casts stay available.");
+    modal("assist",tr("战场托管","Battle assist"),'<div id="assistGrid"><header>'+
+      option("autoBuy",tr("自动下单","Orders")+(helper.orders?" ●":""),buying)+option("autoSkill",tr("自动技能","Skills")+(helper.casts?" ●":""),!buying)+
+      option("autoToggle",enabled?tr("已开启","ON"):tr("已关闭","OFF"),enabled)+'</header><aside><span>#</span><span>'+title+'</span><span>1</span><span>2</span><span>3</span></aside>'+
+      cells.join("")+'<small>'+note+'</small></div>'+row(option("back",tr("返回战场","Resume"),true)));
+  }
+  function changeAssist(i,j,value){
+    const buying=assistTab==="buy";
+    const row=helper[assistTab][i];
+    if(j===null)row.min=Math.min(buying?99999:100,Math.max(0,Math.floor(Number(value)||0)));
+    else if(value)row.ids[Math.min(j,row.ids.length)]=value;
+    else row.ids.splice(j,1);
+    if(row.ids.length)row.min=Math.max(row.min,(buying?Sim.catalog:Tactics.skills)[row.ids[0]].cost+(buying?300:0));
+    else if(j!==null)row.min=0;
+    assistClock.next=0;
+    try{localStorage.setItem("nightfront.assist",JSON.stringify({buy:helper.buy,skill:helper.skill}));}catch{}
+    if(j===null)$("#assistGrid input[data-minimum='"+i+"']").value=row.min;
+    else assistPanel(assistTab);
+  }
+  document.addEventListener("change",e=>{
+    if(page!=="assist")return;
+    const {minimum,slot}=e.target.dataset;
+    if(slot)changeAssist(...slot.split("-").map(Number),e.target.value);
+    else if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
+  });
+  function runAssist(){
+    if(agent || !helper || page==="assist" || (!helper.orders && !helper.casts))return;
+    Tactics.assist(s,side,helper,assistClock,action=>{
+      if(!s)return false;
+      if(side)Room.send(JSON.stringify(action));
+      else if(Sim.command(s,side,action))return false;
+      window.Diagnostics?.order(action);
+      return !!s;
+    });
+  }
   function start(which,state) {
+    helper=readAssist();
+    assistClock={};
     gesture=lastTap=null;
     cancelSelection();
     dismiss();
@@ -779,6 +866,7 @@
     $("#pause").innerHTML=icon(solo()?"pause":"menu");
     $("#pause").ariaLabel=solo()?"暂停":"对局菜单";
     $("#speed").ariaLabel=solo()?"切换速度":"音效";
+    assistBadge();
     if(solo())showDifficulty();
     switchTab("build");
     Renderer.magnify(null);
@@ -1342,6 +1430,10 @@
     if(["hosting","join","webHost","webJoin","lobby"].includes(page))return lan();
     if(page==="joining"){Room.close();return join();}
     if(page==="result" || page==="dropped")return home();
+    if(page==="assist" && !started && ((helper.orders && helper.buy.some(r=>r.ids.length)) || (helper.casts && helper.skill.some(r=>r.ids.length)))){
+      started=true;
+      $("#ready").hidden=true;
+    }
     if(showing()){dismiss();paused=false;now=performance.now();return;}
     if(s)return pause();
     window.Room?.exitGame();
@@ -1371,6 +1463,13 @@
     relay:()=>chooseMap("relay"),
     maps,classic:()=>chooseMap(undefined),assault:()=>chooseMap(0),defend:()=>chooseMap(1),
     soloMcp(){if(solo() && !started)pause();},
+    assist:()=>assistPanel(),autoBuy:()=>assistPanel(),autoSkill:()=>assistPanel("skill"),
+    autoToggle(){
+      const key=assistTab==="buy"?"orders":"casts";
+      helper[key]=!helper[key];
+      assistBadge();
+      assistPanel(assistTab);
+    },
     delegate:toggleMcp,
     settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
     ready:toggleReady,leaveLobby:lan,copyCode,submitCode,
@@ -1451,7 +1550,7 @@
     },
     track(){
       const jets=airborne().filter(u=>!u.returning);
-      const jet=jets.find(u=>u.id==="bomber")||jets[0];
+      const jet=jets.find(u=>Sim.catalog[u.id].bombCount)||jets[0];
       tracking=tracking===null && jet?jet.uid:null;
       hud();
     },
@@ -1582,6 +1681,7 @@
     if(agent && !finished && (diff!==undefined || spell || tab || key || (action && !watcherAction(action))))return;
     if(page==="bindings" && !action)return desktop.button(b);
     if(!["attack","charge","raid","retreat"].includes(action))Sfx.play("tap");
+    if(page==="assist" && b.dataset.remove)return changeAssist(...b.dataset.remove.split("-").map(Number),"");
     if(b.dataset.mod)return toggleModifier(b,b.dataset.mod);
     if(page==="review" && !action)return BattleReview.select(b.dataset);
     if(sector)return jump(sector);
@@ -2096,6 +2196,8 @@
         window.Diagnostics?.update(s);
         logMatch();
       }
+      runAssist();
+      if(!s)return;
       airSupport();
       if(tracking!==null) {
         const jet=s.units.find(u=>u.uid===tracking);

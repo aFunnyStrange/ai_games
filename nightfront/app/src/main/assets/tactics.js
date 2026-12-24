@@ -498,7 +498,7 @@
             if (!power) continue;
             const d = Sim.catalog[u.id];
             if (d.flyby || d.suicide) urgent = true;
-            risk += u.id === "bomber" ? 150 : power * 2;
+            risk += Sim.catalog[u.id]?.bombCount ? 150 : power * 2;
           }
           return Math.min(shieldPower(ally), risk);
         });
@@ -575,7 +575,53 @@
     if (s.ai && s.variant!=="trial") computer(s);
   }
 
-  globalThis.Tactics = { init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
+  // Each client owns its preferences. Guests reserve queue entries locally
+  // for this pass only. The host still validates every ordinary command.
+  function assist(s,side,config,clock,send){
+    if(s.winner!==null)return;
+    const team=s.teams[side], now=Sim.elapsed(s);
+    if(config.orders && now>=(clock.buy||0)){
+      clock.buy=now+.5;
+      let funds=team.gold;
+      const booked=new Set();
+      let slots=Sim.armyCount(s,side),queued=team.queue.length;
+      orders:for(const row of config.buy){
+        if(!row.ids.length)continue;
+        if(funds<row.min)break;
+        for(const id of row.ids){
+          const d=Sim.catalog[id];
+          if(funds<d.cost+300 || queued>=Sim.MAX_QUEUE || booked.has(id) ||
+              (!Sim.unlimitedArmy(s,side) && slots+(d.slots||1)>Sim.MAX_ARMY) ||
+              Sim.reason(s,side,id) || !send({type:"buy",id}))break orders;
+          funds-=d.cost;
+          queued++;
+          slots+=d.slots||1;
+          booked.add(id);
+        }
+      }
+    }
+    if(!config.casts || now<(clock.cast||0))return;
+    clock.cast=now+.25;
+    const sequence=config.skill.flatMap(row=>row.ids.map((id,i)=>({id,min:i?skills[id].cost:row.min})));
+    for(let i=0;i<sequence.length;i++){
+      const index=((clock.next||0)+i)%sequence.length;
+      const {id,min}=sequence[index];
+      if(team.energy<min)return;
+      if(reason(s,side,id))continue;
+      const action={type:"skill",id};
+      if(targeted(id)){
+        action.position=plan(s,side,id).position;
+        if(action.position===undefined)continue;
+      }
+      if(send(action)){
+        clock.next=(index+1)%sequence.length;
+        clock.cast=now+3;
+      }
+      return;
+    }
+  }
+
+  globalThis.Tactics = { assist, init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
     combatModifier, COMBAT_SECONDS, RESERVE_SECONDS, FIELD_BONUS, LINE_BONUS,
     repairable, repairPlan, aimTargets, plan, absorb, shieldPower, strikeWorth, landingAt };
 })();

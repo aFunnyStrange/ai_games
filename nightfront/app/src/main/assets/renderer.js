@@ -132,7 +132,7 @@
     return y<=78?y:78+(y-78)*Math.min(1,Math.max(.4,(349/scale-78)/163));
   }
 
-  const depthOf=u=>u.file===2?24:u.file===1?12:0;
+  const depthOf=u=>12*Sim.visualFile(u);
   const turrets={tower:[4,66,22],flak:[-2,24,34],flakTower:[-5,33,35],fortress:[37,44,21]};
   function firingAngle(e) {
     const dir=e.side?-1:1;
@@ -237,7 +237,7 @@
     const x=e.x,y=-elevation(e.y)-depthOf(e),tx=e.tx,ty=-elevation(e.ty)-(e.targetFile||0)*12,dx=tx-x,dy=ty-y;
     const p=age/duration;
     c.save();
-    if(e.id==="bomber" || e.id==="zeppelin"){
+    if((e.id==="bomber"||e.id==="veil") || e.id==="zeppelin"){
       fallingBomb(x,y,dx,dy,p);
     }else if(effect==="flame"){
       // Moving tongues of flame taper at the nozzle and spread along the ground.
@@ -477,10 +477,10 @@
           }
           continue;
         }
-        if(!death && (e.id==="bomber"||e.id==="zeppelin")){
+        if(!death && ((e.id==="bomber"||e.id==="veil")||e.id==="zeppelin")){
           if(age<1.2){
             c.save();
-            const k=e.id==="bomber"?1:1.35;
+            const k=(e.id==="bomber"||e.id==="veil")?1:1.35;
             c.translate(x,y);c.scale(k,k);
             c.globalAlpha=(1-age/1.2)*.73;
             for(let i=0;i<9;i++){
@@ -1168,7 +1168,7 @@
   // A separate strip below the hull leaves health, shield and order markers
   // clear. Slots in flight are still owned, so only real losses start a refill.
   function hangarStock(u,x,y) {
-    const {droneCap,droneBuild}=Sim.catalog.carrier;
+    const {droneCap}=Sim.catalog.carrier;
     const left=x-droneCap*6, top=y+8;
     const total=u.drones+u.inFlight;
     c.fillStyle="#041323ee";
@@ -1180,11 +1180,9 @@
       if(i>=u.drones && i<total){
         stroke(a+1,top+5,a+5,top+1,"#9fceff",2);
         stroke(a+5,top+1,a+9,top+5,"#9fceff",2);
-      }else if(i===total && u.rebuild>0){
-        c.fillStyle="#ffce63";
-        c.fillRect(a,top,10*limit(u.rebuild/droneBuild,0,1),6);
       }
     }
+    if(u.refit){c.fillStyle="#ffce63";c.fillRect(left,top+8,droneCap*12*limit(u.rebuild/u.refit,0,1),3);}
   }
 
   function battlefield(s,side,t,selected,plan,squad,preview) {
@@ -1213,7 +1211,7 @@
       for(let k=0;k<3;k++){c.beginPath();c.arc(0,-106,4+((t*12+8*k)%24),0,Math.PI*2);c.stroke();}
       c.restore();
     }
-    if(s.units.some(u=>u.file && Math.abs(map(u.x)-pan)<half+90 && Sim.visible(s,side,u))){
+    if(s.units.some(u=>Sim.visualFile(u) && Math.abs(map(u.x)-pan)<half+90 && Sim.visible(s,side,u))){
       const verge=c.createLinearGradient(0,-29,0,0);
       verge.addColorStop(0,"#18263500");verge.addColorStop(.28,"#142332e0");verge.addColorStop(1,"#030914");
       c.fillStyle=verge;c.fillRect(pan-half,-29,half*2,30);
@@ -1270,9 +1268,17 @@
       if(p.until<=s.time || !Sim.visible(s,side,p))continue;
       c.save();
       const cx=map(p.x);
+      if(p.start>s.time){
+        const f=limit((p.start-s.time)/.4,0,1);
+        const x=cx+(p.side===side?-1:1)*144*f,y=-elevation(163)*(2*f-f*f);
+        stroke(x-3,y-6,x+3,y+6,color[p.side^side],6);
+        glow(c,x,y,15,"#a7e6ff99");
+        c.restore();
+        continue;
+      }
       c.globalAlpha=Math.min(1,(p.until-s.time)*2);
       for(let i=0;i<10;i++)glow(c,cx-85+18*i+6*sin(t+i),-38-13*sin(t*.9+i*2),58,"#b4cee959");
-      stroke(cx-100,-4,cx+100,-4,"#d6eafa",3);
+      stroke(cx-100,-4,cx+100,-4,p.airdrop?color[p.side^side]:"#d6eafa",3);
       c.restore();
     }
     const echo=s.teams[side].echo;

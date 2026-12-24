@@ -165,7 +165,8 @@ globalThis.RangeLab=(()=>{
       row.count++;
       if(Sim.rangeCost(armies[i]).slots>Sim.MAX_ARMY){row.count--;return full();}
     }
-    if(op==="minus")row.count=Math.max(1,row.count-1);
+    if(op==="minus" && --row.count===0)armies[i].splice(+j,1);
+    selected=Math.max(0,Math.min(selected,armies[i].length-1));
     refresh(i);
   }
   function full(){$("#labHint").textContent=tr("该方已达兵力上限","Army limit reached");}

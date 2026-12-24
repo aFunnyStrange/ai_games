@@ -24,15 +24,15 @@ function keepOnePerOrder(s) {
   });
 }
 
-test("all 66 cards have distinct ids, real counters and produce the advertised units", () => {
+test("all 68 cards have distinct ids, real counters and produce the advertised units", () => {
   const cards = Object.values(catalog);
-  assert.equal(cards.length, 66);
+  assert.equal(cards.length, 68);
   assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar"]);
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
   for (const group of ["inf", "armor", "air", "build", "turret", "special", "vehicle", "fleet", "elite", "frontier"]) {
-    const expected = group === "inf" ? 8 : ["armor","air","vehicle","elite","frontier"].includes(group) ? 7 : group === "build" ? 5 : 6;
+    const expected = group === "inf" ? 10 : group === "air" ? 8 : ["armor","vehicle","frontier"].includes(group) ? 7 : group === "build" ? 5 : 6;
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {
@@ -641,7 +641,7 @@ test("prism beams fork simultaneously from the impact and cannot recursively spl
 
 test("superheavy fires two alternating barrels, and armor hunters prioritize it over infantry", () => {
   const others = Object.values(catalog).filter(d => d.speed && !d.altitude && d.id !== "apocalypse");
-  assert.ok(others.every(d => d.hp < catalog.apocalypse.hp && d.cost < catalog.apocalypse.cost));
+  assert.ok(others.every(d => (d.id==="maus" || d.hp < catalog.apocalypse.hp) && d.cost < catalog.apocalypse.cost));
   const duel = skirmish(["apocalypse"], ["wall"]);
   step(duel.s, .7);
   const shots = duel.s.events.filter(e => e.id === "apocalypse" && e.type === "shot");
@@ -917,7 +917,8 @@ test("air fleet weapons specialize in hovering bombing, drones, chain lightning 
   const x = bomb.own[0].x;
   attack(bomb.s);
   step(bomb.s, 2.4);
-  assert.equal(bomb.own[0].x, x);
+  assert.ok(bomb.own[0].x>x && Math.abs(bomb.own[0].x-bomb.foes[0].x)<=12);
+  step(bomb.s,1);
   assert.ok(bomb.foes[0].hp < bomb.foes[0].maxHp / 2);
   const drones = skirmish(["carrier"], ["tank"]);
   step(drones.s, .5);

@@ -80,6 +80,7 @@
           ...(u.convoy?{convoy:true}:{}),
           ...(own && u.id==="apc" && !u.convoy?{passengers:u.empty?0:2}:{}),
           ...(own && u.depart?{departIn:(u.depart-s.tick)/30}:{}),
+          ...(own && u.id==="carrier"?{docked:u.drones,airborne:u.inFlight,refit:Math.max(0,(u.refit||0)-u.rebuild)}:{}),
           ...(own && u.id==="listener"?{setup:u.setup||0}:{}),
           ...(u.line?{fixedLine:u.line}:{}),...(u.stacks?{stacks:u.stacks}:{}),
           ...(own && Sim.catalog[u.id].speed?{order:u.retreating?"retreat":u.holding?"reserve":u.guard?"guard":u.moving?"moving":"engaged"}:{})});
@@ -92,7 +93,7 @@
       this.lastError=null;
       return {phase:"battle",...score,lastError,front,mapWidth:Sim.WIDTH,...(s.shortMap?{playable:[Sim.mapStart(s,side),Sim.mapEnd(s,side)]}:{}),screen:[left,right],units,airborne,
         ...(me.echo?.until>s.time?{artilleryArea:[local(me.echo.x)-120,local(me.echo.x)+120]}:{}),
-        ...(s.smoke?{smoke:s.smoke.map(p=>({x:local(p.x),seconds:p.until-s.time}))}:{}),
+        ...(s.smoke?{smoke:s.smoke.filter(p=>!(p.start>s.time)).map(p=>({x:local(p.x),seconds:p.until-s.time,cover:p.airdrop?(p.side===side?"ally":"enemy"):"both-direct"}))}:{}),
         sight:me.sightBands.map(b=>[Math.ceil(b.left),Math.floor(b.right)]),
         sectors:Array.from({length:s.shortMap?5:Sim.SECTORS},(_,i)=>{
           if(s.shortMap)i+=Sim.mapStart(s,side)/Sim.SCREEN;
@@ -227,7 +228,7 @@
         if(typeof params?.protocolVersion!=="string")return fail(id,-32602,"Missing protocolVersion");
         phase="negotiated";
         return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.11.3"},
+          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.12.0"},
           instructions:fairPlay+" "+(solo?"You control the human seat against the built-in AI. Observe first. If in lobby, call ready with ready=true. Stop at finished.":
             (attached?"Observe your seat and host or join when disconnected. ":"Join an existing room. ")+"Ready your seat when both players arrive.")});
       }

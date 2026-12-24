@@ -54,7 +54,7 @@ for(const side of [0,1]){
     Sim.step(s,1/30);
     const damage=u=>1000-u.hp;
     assert.deepEqual(armor.map(damage),[100,80,64,50,38,28,20,14,0]);
-    assert.deepEqual(foot.slice(0,5).map(damage),[80,80,80,72,64]);
+    assert.deepEqual(foot.slice(0,5).map(damage),[80,80,80,72,62]);
     assert.equal(damage(foot.at(-1)),0);
     assert.deepEqual(walls.slice(0,5).map(damage),[80,80,80,80,60]);
     assert.equal(damage(walls.at(-1)),0);

@@ -377,6 +377,16 @@
     light(c, color, 58, 35, 1.2);
   }
 
+  function maus(c,color,time,move,flash){
+    tracks(c,2,41,88,8,move?time*8:0);
+    shape(c,'M0 28L10 21H72L92 30V42H4L0 37Z M7 10L14 3H45L56 10V24H7Z M19 3V0H33V4Z');
+    shape(c,'M48 11H69V13H105V18H68V20H48Z');
+    stroke(c,1,10,10,7,0);
+    c.fillRect(60,17,12,6);
+    for(let i=0;i<6;i++)light(c,color,10+i*12,34,1);
+    light(c,color,43,8,2);
+    muzzle(c,flash,105,15,18);
+  }
   function behemoth(c, color, time, move, flash) {
     const phase = move ? time * 10 : 0;
     tracks(c, 2, 36, 32, 3, phase);
@@ -529,6 +539,11 @@
     muzzle(c, flash, 53, 17, 12);
   }
 
+  function veil(c,color,time,move,flash){
+    bomber(c,color,time,move,flash);
+    shape(c,'M8 10L1 1H5L17 12Z M20 20H39L43 26H22Z M46 23H65L61 27H48Z');
+    for(let i=0;i<3;i++)light(c,color,24+i*6,23,1.4);
+  }
   function bomber(c, color, time, move, flash) {
     // Heavy high-wing bomber with a glazed nose, paired engine pods and
     // a bomb bay whose doors open around the release point at (52,23).
@@ -1192,7 +1207,7 @@
     if (flash) light(c, '#ffc66a', 89, 54, 4 * flash);
   }
 
-  function carrier(c, color, time, move, flash, deck = 4) {
+  function carrier(c, color, time, move, flash, deck = 10) {
     // An uninterrupted flight deck runs past an offset command island.
     shape(c, 'M2 25H152L147 30H61L49 35H23L5 29ZM14 35H78L94 30H105V44H95L88 48H35L31 44H14Z');
     shape(c, 'M19 26V18H25L23 12H20V9H45V13H41L44 23H56V26Z M27 11H32V15H27Z M34 11H39V15H34Z', 'evenodd');
@@ -1202,10 +1217,10 @@
     rail(c, 4, 25, 15, 4);
     // Icons and enemy ships use a fixed silhouette. Only the owning side
     // receives the actual number waiting on the flight deck.
-    for (let i = 0; i < 4 && i < deck; i++) {
+    for (let i = 0; i < 10 && i < deck; i++) {
       c.save();
-      c.translate(65 + i * 23, 22);
-      c.scale(.78, .78);
+      c.translate(57 + i * 9.7, 23);
+      c.scale(.39, .60);
       shape(c, 'M-12 -6H-9L-5 -2H5L13 1 3 2H-10Z M-4 0H-2V4H-4ZM5 0H7V4H5Z');
       c.fillRect(-3, -3.5, 4, 2);
       light(c, color, -8, -.2, 1);
@@ -1885,7 +1900,7 @@
     flak: [68, 44, flak], howitzer: [84, 49, howitzer], behemoth: [90, 48, behemoth],
     drone: [46, 20, drone], heli: [78, 31, heli], fighter: [74, 28, fighter],
     kamikaze: [60, 26, kamikaze],
-    bomber: [88, 31, bomber], gunship: [90, 36, gunship], airship: [100, 36, airship],
+    veil:[88,31,veil], maus:[106,50,maus], bomber: [88, 31, bomber], gunship: [90, 36, gunship], airship: [100, 36, airship],
     mine: [60, 56, mine], factory: [64, 56, factory], bunker: [60, 30, bunker],
     tower: [54, 76, tower], sam: [60, 50, sam], cannon: [66, 40, cannon],
     wall: [60, 39, wall], radar: [64, 70, radar],

@@ -114,6 +114,8 @@
   add("air", "bomber", "轰炸机", "优先轰炸密集装甲，每轮 6 枚航弹，返航补修", 260, 5, 310, 240, 390, 64, 12.5, 88,
     { altitude: 163, flyby: true, turnaround: 5, bombCount: 6, burstInterval: .1,
       armor: 1.4, build: 1.65, splash: 97, missile: true, cooldown: 13 });
+  add("air","veil","烟幕轰炸机","掠袭投下 3 枚轻弹，掩护最前方友军。烟内己方地面单位和建筑减伤 30%，持续 5 秒",285,5.2,310,240,390,45,12.5,88,
+    {altitude:163,flyby:true,turnaround:5,bombCount:3,burstInterval:.1,armor:1.4,build:1.65,splash:97,missile:true,cooldown:14});
   add("air", "gunship", "炮艇机", "持续压制地面部队，可对空", 295, 5.4, 292, 52, 241, 7, .13, 90,
     { altitude: 136, automatic: true, air: .7, splash: 43 });
   add("air", "airship", "浮空艇", "重装对地火力，远程破阵", 410, 7, 540, 34, 280, 115, 2.35, 100,
@@ -177,11 +179,11 @@
     { altitude: 157, muzzle: 6, offset: 57 / 150, blast: true, splash: 80, missile: true,
       secondary: { muzzle: 44, offset: 58 / 150, range: 225, reload: .13, damage: 4, automatic: true,
         air: 1, airOnly: true, width: 150 } });
-  add("fleet", "zeppelin", "轰炸飞艇", "悬停连续投下重磅炸弹，对建筑增伤", 370, 6.3, 480, 27, 97, 105, 1.55, 140,
-    { altitude: 110, muzzle: 4, offset: 19 / 140, splash: 106, build: 1.7, missile: true });
-  add("fleet", "carrier", "无人母舰", "后排侦察，满载 4 架。返舰回满耐久，每 5 秒补造 1 架损失机", 360, 6.1, 325, 31, 405, 55, 1.2, 152,
+  add("fleet", "zeppelin", "轰炸飞艇", "抵近悬停，每 0.5 秒投一枚范围炸弹，对建筑增伤", 370, 6.3, 1050, 39, 97, 56, .5, 140,
+    { altitude: 110, muzzle: 4, offset: 19 / 140, splash: 106, build: 1.35, missile: true });
+  add("fleet", "carrier", "无人母舰", "整队放飞 10 架，返舰回满耐久。全返整备 3 秒，每损失一架加 0.7 秒", 360, 6.1, 475, 31, 405, 32, 3, 152,
     { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2, slots:3,
-      droneCap:4, droneBuild:5, droneHp:28, homing:true });
+      droneCap:10, droneBuild:.7, droneHp:38, homing:true });
   add("fleet", "storm", "雷暴飞艇", "空地连锁闪电，扫荡密集编队", 325, 5.7, 350, 32, 245, 59, 1.3, 126,
     { altitude: 129, muzzle: 6, offset: 28 / 126, air: 1.1, effect: "tesla", inf: 1.25, armor: .8 });
   add("fleet", "support", "维修飞艇", "随队修复友军飞机和空舰，每秒恢复 32 点", 220, 4.3, 223, 53, 215, 0, 1, 124,
@@ -190,16 +192,18 @@
     { altitude: 106, muzzle: 40, offset: 53 / 134, missile: true, effect: "missile", burst: 3, burstInterval: .13,
       air: 1.35, splash: 43, flakRadius:185, flakPower:.88, priority: "air", inf: .3, armor: .24, build: .24, groundRange: 168 });
 
-  add("elite", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 60, 54, 314, 16, 2.6, 34,
+  add("elite", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 78, 54, 325, 24, 2.4, 34,
     { kind: "inf", muzzle: 27, offset: 11 / 34, effect: "psychic", priority: "armor", build: .25 });
-  add("elite", "pyro", "烈焰兵", "近距离火焰覆盖前方，克制步兵群", 100, 2.4, 81, 72, 143, 6, .43, 38,
+  add("inf", "pyro", "烈焰兵", "近距离火焰覆盖前方，克制步兵群", 100, 2.4, 81, 72, 143, 6, .43, 38,
     { kind: "inf", muzzle: 22, offset: 15 / 38, effect: "flame", inf: 1.65, armor: .4, build: .6 });
-  add("elite", "grenadier", "掷弹兵", "高抛榴弹，爆破地面集群及建筑", 130, 2.7, 57, 49, 255, 23, 1.85, 30,
+  add("inf", "grenadier", "掷弹兵", "高抛榴弹，爆破地面集群及建筑", 130, 2.7, 57, 49, 255, 23, 1.85, 30,
     { kind: "inf", muzzle: 33, offset: .3, missile: true, blast: true, splash: 82, arc: 87, inf: 1.35, armor: .6, build: 1.6 });
   add("elite", "hunter", "坦克杀手", "远程穿甲枪优先瞄准战车，对装甲双倍伤害", 165, 3.2, 61, 46, 312, 39, 2.4, 46,
     { kind: "inf", muzzle: 25, offset: 22 / 46, priority: "armor", armor: 2, inf: .45, build: .45 });
   add("elite", "prismTank", "光棱坦克", "主光束分叉至 2 个地面目标，另可折射至 2 名步兵", 340, 5.7, 268, 42, 333, 72, 2.15, 79,
     { muzzle: 39, offset: 12 / 79, effect: "prism", inf: 1.65, armor: .85 });
+  add("elite","maus","鼠式坦克","超重装甲吸引塔火，低伤单发穿甲弹，无溅射。仅对地",510,8,2000,28,180,37,2.4,106,
+    {muzzle:35,offset:.49,missile:true,cooldown:27});
   add("elite", "apocalypse", "天启坦克", "双管重炮交替开火，各自装填，重甲仅对地", 550, 8, 990, 29, 252, 92, 2.45, 100,
     { muzzle: 32, offset: .47, burst: 2, independentBarrels: true, burstInterval: .16, missile: true, blast: true, splash: 84, armor: 1.3, build: 1.2, cooldown: 30 });
 
@@ -216,13 +220,13 @@
   add("frontier", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
     { muzzle: 51, offset: 19 / 68, effect: "volley", missile: true, blast: true, splash: 69, arc: 120, armor: .85 });
 
-  add("elite","engineer","烟幕工兵","首次驻守或接敌时全班施放一次烟幕，圈内双方地面部队直射减伤 30%，持续 5 秒",150,3.4,62,58,152,5,.72,32,
+  add("elite","engineer","烟幕工兵","驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒",150,3.4,83,61,186,8,.6,32,
     {kind:"inf",muzzle:25,offset:.5,armor:.5});
   add("vehicle","listener","反炮兵侦测车","无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒",165,4,240,65,470,0,0,68);
   add("frontier","interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
 
   const counters = {
-    engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
+    maus:"坦克杀手、磁轨炮", veil:"战斗机、防空车", engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
     sapper: "机枪塔、喷火塔、光棱坦克", ram: "反坦克炮、坦克杀手、急冻战车",
     mortarCrew: "狙击手、直升机、火箭炮车",
     rifle: "喷火战车、光棱坦克", smg: "喷火塔、烈焰兵", sniper: "侦察车、直升机",
@@ -239,7 +243,7 @@
     rail: "轰炸机、直升机", sonic: "炮艇机、榴弹炮", flakTower: "主战坦克、火箭炮车",
     inferno: "主战坦克、直升机", coil: "火箭兵、穿甲歼击车", lancer: "狙击手、机枪兵",
     breaker: "直升机、炮艇机", cryo: "导弹战车、直升机", volley: "直升机、战斗机",
-    fortress: "防空塔、激光塔", zeppelin: "高射炮、防空车", carrier: "防空塔、防空巡舰",
+    fortress: "防空塔、激光塔", zeppelin: "防空塔、防空巡舰", carrier: "防空塔、防空巡舰",
     storm: "高射炮、战斗机", support: "防空巡舰、战斗机", bastion: "防空车、防空塔",
     psychic: "狙击手、磁暴坦克", pyro: "重坦克、直升机", grenadier: "狙击手、突击兵",
     hunter: "狙击手、无人机", prismTank: "导弹战车、直升机", apocalypse: "反坦克炮、坦克杀手、直升机",
@@ -249,7 +253,7 @@
   // Horizontal sensor radii are independent of weapon reach. A spotter can
   // guide several batteries, but a lone gun must approach until it sees a target.
   const sensors = {
-    engineer:235,listener:310,interceptor:260,
+    maus:246,veil:510,engineer:285,listener:310,interceptor:260,
     sapper:272, ram:286,
     rifle:222, smg:188, sniper:355, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
@@ -259,7 +263,7 @@
     tesla:280, frost:270, laser:315, rail:255, sonic:260, flakTower:370,
     inferno:220, coil:260, lancer:295, breaker:310, cryo:245, volley:200,
     fortress:325, zeppelin:210, carrier:520, storm:285, support:260, bastion:400,
-    psychic:314, pyro:175, grenadier:218, hunter:294, prismTank:270, apocalypse:265,
+    psychic:331, pyro:175, grenadier:218, hunter:294, prismTank:270, apocalypse:265,
     prism:305, antitank:290, acid:265, jammer:325, harpoon:395, battery:235,
   };
   for (const card of Object.values(catalog)) {
@@ -280,8 +284,9 @@
   // Depth is a ground formation slot, never a flight altitude. Keep
   // demolition vehicles on their separate escort/charge orders.
   const armored = d => d.kind==="armor" && d.speed && !d.altitude && !d.suicide;
+  const visualFile=u=>u.file || (u.uid && u.id && def(u)?.kind==="inf" && !u.parachute ? u.uid%3 : 0);
   const rankLane = (u,height) => u.file ? -u.file : Math.round(u.y/height);
-  const escortTank = u => u.id === "tank" || u.id === "apocalypse" || u.id === "behemoth";
+  const escortTank = u => u.id === "maus" || u.id === "tank" || u.id === "apocalypse" || u.id === "behemoth";
 
   // The commander changes its decisions, never the team's production or combat rules.
   const difficulties = [
@@ -687,6 +692,13 @@
 
   function deal(s, shot, u, damage) {
     if (protectedTarget(s,u) || u.returning || damage <= 0 || u.hp <= 0) return 0;
+    if(!u.y && s.smoke?.length){
+      const d=catalog[shot.id];
+      const direct=u.id!=="base" && def(u).kind!=="build" && shot.power!=null && !d?.altitude &&
+        !d?.arc && !d?.suicide && d?.effect!=="flame";
+      if(s.smoke.some(p=>p.until>s.time && !(p.start>s.time) && Math.abs(p.x-u.x)<=100 &&
+          (p.airdrop?p.side===u.side:direct)))damage=Math.round(damage*.7);
+    }
     startPass(u);
     if(s.attacker!==undefined && shot.side===s.attacker && catalog[shot.id]?.speed)damage=Math.round(damage*SIEGE.damage);
     if (u.id!=="base" && shot.id!=="base" && shot.id!=="strike" && shot.side!==u.side) {
@@ -1359,7 +1371,7 @@
     for (const u of group) {
       clearOrders(u);
       if (s.counterFire) delete s.counterFire[-u.uid];
-      if (raid && u.id === "bomber" && waitForEscort(s,u,fighters)) continue;
+      if (raid && def(u).bombCount && waitForEscort(s,u,fighters)) continue;
       if (deploy(u)) sent.add(unitKey(u));
       if (!moving && def(u).rammer) u.ramming=true;
       if (target !== undefined) u.focusUid = target;
@@ -1657,11 +1669,11 @@
       u.setup=u.moving || u.disabledUntil>s.time ? 0 : Math.min(3,(u.setup||0)+1/FPS);
       return;
     }
-    if(u.id!=="engineer" || u.smoked || u.disabledUntil>s.time || u.holding || u.retreating)return;
-    if(!u.guard && !s.units.some(v=>v.side!==u.side && !v.y && Math.abs(u.x-v.x)<220 && visible(s,u.side,v)))return;
+    if(u.id!=="engineer" || u.smoked>s.time+1e-8 || u.disabledUntil>s.time || (u.holding && u.x!==u.post) || u.retreating)return;
+    if(!u.guard && !(u.holding && u.post!==undefined) && !s.units.some(v=>v.side!==u.side && !v.y && Math.abs(u.x-v.x)<220 && visible(s,u.side,v)))return;
     s.smoke??=[];
-    if(s.smoke.some(p=>p.until+7>s.time && Math.abs(p.x-u.x)<175))return;
-    for(const v of s.units)if(unitKey(v)===unitKey(u))v.smoked=true;
+    if(s.smoke.some(p=>!p.airdrop && p.until+5>s.time+1e-8 && Math.abs(p.x-u.x)<175))return;
+    for(const v of s.units)if(unitKey(v)===unitKey(u))v.smoked=s.time+10;
     s.smoke.push({x:u.x,until:s.time+5});
     milestone(s,u.side,"施放烟幕");
   }
@@ -1729,7 +1741,7 @@
 
   // The second rank can fire from behind the first. Close-range troops can pass artillery.
   function rankAhead(s, u, d) {
-    if (u.holding || !d.speed) return null;
+    if (u.holding || !d.speed || d.kind==="inf") return null;
     let nearest = null;
     let closest = Infinity;
     for (const ally of vicinity(u, 160)) {
@@ -1827,7 +1839,7 @@
       u.firedUntil = s.time + 4;
       u.firedAt = victim.x ?? tx;
     }
-    const duration = u.id === "bomber" ? .5 : u.id === "zeppelin" ? .58 : u.id === "carrier" ? .8
+    const duration = d.bombCount ? .5 : u.id === "zeppelin" ? .58 : u.id === "carrier" ? .8
       : d.arc ? .39 + Math.abs(tx - x) / 820 : d.blast ? .09 + Math.abs(tx - x) / 1170
       : d.automatic ? .1 : d.missile ? .15 + Math.abs(tx - x) / 840
       : d.effect === "laser" || d.effect === "flame" ? .22 : .13;
@@ -1847,7 +1859,7 @@
     }
     // Shells land at a fixed point. Lead a moving ground target, but don't
     // follow it if it stops or reverses after the gun fires.
-    if (d.blast && !victim.y && !d.effect) {
+    if ((d.blast || d.id==="zeppelin") && !victim.y && !d.effect) {
       const goal = travelGoal(victim) ?? victim.station;
       if (goal !== undefined || (victim.moving && !victim.guard)) {
         const dir = goal !== undefined ? Math.sign(goal - victim.x) : victim.side ? -1 : 1;
@@ -1859,8 +1871,8 @@
     // Store the firing platform separately from the muzzle. A fast aircraft can
     // cross overhead between the moment of firing and the predicted intercept.
     const traceEnd = d.penetration ? groundRay(s,u.side,u.x,tx,d.penetration) : tx;
-    emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration,
-      ...(u.file?{file:u.file}:{}),...(victim.file?{targetFile:victim.file}:{}), focus: u.focus || 0, automatic: !!d.automatic,
+    if(!d.droneCap || u.drones===d.droneCap)emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration,
+      ...(visualFile(u)?{file:visualFile(u)}:{}),...(visualFile(victim)?{targetFile:visualFile(victim)}:{}), focus: u.focus || 0, automatic: !!d.automatic,
       ...(d.rammer ? {diveAngle:u.diveAngle || 0} : {}),
       ...(d.independentBarrels ? { barrel: u.round } : {}),
       ...(d.arc ? { arc: Math.min(d.arc, Math.abs(tx-x) * .48) } : {}),
@@ -1871,7 +1883,8 @@
     if (d === def(u).secondary) shot.secondary = true;
     if (u.fixedTower || (u.line && u.id !== "base")) shot.fixedTower = u.fixedTower || u.line;
     if (jumps) shot.jumps = jumps;
-    if (homing) shot.seq = s.seq;
+    // Wings have their own live trajectories. Their hits resolve by target ID.
+    if (homing && !d.droneCap) shot.seq = s.seq;
     if(d.droneCap) {
       u.drones--;
       u.inFlight++;
@@ -1919,6 +1932,27 @@
       tx = Math.max(0, Math.min(WIDTH, u.x + dir * range));
       ty = 20;
     }
+    if(d.droneCap){
+      // Split a sortie across nearby targets after assigning lethal force.
+      const options=[victim];
+      if(!u.focusUid && victim.hp<power*d.droneCap*1.2){
+        for(const v of vicinity(u,range)){
+          if(v===victim || v.side===u.side || v.hp<=0 || v.motherUid || v.returning ||
+              Math.abs(v.x-u.x)>range || !visible(s,u.side,v) || protectedTarget(s,v))continue;
+          options.push(v);
+        }
+      }
+      let index=0,assigned=0;
+      for(let i=0;i<d.droneCap;i++){
+        const v=options[index];
+        const lane=i-(d.droneCap-1)/2;
+        launch(s,u,v,u.x+lane*11,y+(i%2)*9,v.x,v.y+12,power,null,d);
+        s.wings.at(-1).lane=lane;
+        assigned+=Math.round(power*(d[targetClass(v)]||1));
+        if(assigned>=v.hp){index=(index+1)%options.length;assigned=0;}
+      }
+      return;
+    }
     if (d.effect === "volley") {
       // Rockets fly to the original target area. Movement can evade this salvo.
       u.salvo = { tick: s.tick, x: tx, y: ty, uid: victim.uid, power, next: 0 };
@@ -1948,13 +1982,13 @@
     if (++a.next === d.volleyOffsets.length) delete u.salvo;
   }
 
-  // Six releases, 100 ms apart. Center the pattern over the predicted target position
+  // Three or six releases, 100 ms apart. Center the pattern over the predicted target position
   // at the middle of the run. Once released, each bomb keeps the plane's forward speed.
   function carpetBomb(s, u, d) {
     if (u.dropped === d.bombCount || u.nextBomb > s.tick) return;
     const dir = u.side ? -1 : 1;
     if (!u.dropped) {
-      // Score adjacent lanes under a single six-bomb pass. A cheap scout
+      // Score adjacent lanes under a single pass. A cheap scout
       // ahead of a column no longer soaks the payload intended for the tanks.
       const bins = [0,0,0,0,0,0];
       let release = false;
@@ -1966,10 +2000,11 @@
         const movingAway = goal !== undefined && (goal - v.x) * dir > 0;
         const velocity = v.moving && !(v.empUntil > s.time)
           ? (v.convoy?78:def(v).speed * (v.slowUntil > s.time ? .45 : 1)) * (movingAway ? 1 : -1) : 0;
-        const projected = dx + velocity * .75;
+        const middle=.5+(d.bombCount-1)*d.burstInterval/2;
+        const projected = dx + velocity * middle;
         const index = Math.max(0,Math.min(5,Math.floor((projected - 105) / 75)));
         bins[index] += v.uid === u.focusUid ? 25 : targetClass(v) === "armor" ? 3 : v.line ? 2 : 1;
-        if (dx <= d.range && projected <= d.speed * .75 + 8) release = true;
+        if (dx <= d.range && projected <= d.speed * middle + 8) release = true;
       };
       for (const other of vicinity(u,d.sight)) consider(other);
       consider(s.teams[1-u.side]);
@@ -1987,7 +2022,22 @@
     if (u.holding || u.returning || u.retreating) return;
     u.moving = true;
     if (u.disabledUntil > s.time) return;
-    if (u.id === "bomber") return carpetBomb(s, u, d);
+    if (d.bombCount) {
+      if(u.id==="veil" && !u.screened){
+        const dir=u.side?-1:1;
+        let front=null;
+        for(const v of s.units){
+          if(v.side!==u.side || v.y || v.hp<=0 || v.parachute || v.returning || v.convoy)continue;
+          if(!front || (v.x-front.x)*dir>0)front=v;
+        }
+        if(front && (front.x-u.x)*dir<=d.speed*.4){
+          u.screened=true;
+          const start=(s.tick+12)/FPS;
+          (s.smoke??=[]).push({side:u.side,x:front.x,start,until:start+5,airdrop:true});
+        }
+      }
+      return carpetBomb(s,u,d);
+    }
     const victim = target(s, u, d, d.range);
     if (victim && u.cooldown <= 1e-8) fire(s, u, d, victim, d.range);
   }
@@ -2048,13 +2098,12 @@
 
   function act(s, u) {
     const d = def(u);
-    if(d.droneCap){
-      u.drones??=d.droneCap;
-      u.inFlight??=0;
-      u.rebuild??=0;
-      if(u.drones+u.inFlight<d.droneCap && !(u.disabledUntil>s.time)){
-        u.rebuild+=1/FPS;
-        if(u.rebuild+1e-8>=d.droneBuild){u.drones++;u.rebuild=0;}
+    if(d.droneCap && u.refit){
+      if(!(u.disabledUntil>s.time))u.rebuild+=1/FPS;
+      if(u.rebuild+1e-8>=u.refit){
+        u.drones=d.droneCap;
+        u.rebuild=0;
+        delete u.refit;
       }
     }
     if (d.suicide && !d.rammer) return charge(s,u,d);
@@ -2101,7 +2150,7 @@
     if (victim && u.counterUid) u.intercept = u.x;
     if (u.tankLock && victim?.uid !== u.tankLock) delete u.tankLock;
     if (d.effect === "laser" && (!victim || victim.uid !== u.lock)) u.lock = null;
-    if (victim && !disabled && (!d.droneCap || u.drones && !u.retreating) && u.cooldown <= 1e-8 &&
+    if (victim && !disabled && (!d.droneCap || !u.refit && !u.retreating && u.drones===d.droneCap) && u.cooldown <= 1e-8 &&
         (!d.independentBarrels || u.barrelTimers[u.round] <= 1e-8)) fire(s, u, d, victim, range);
     if (u.salvo && !disabled) barrage(s, u, d);
     const pass = leader && leader.id !== u.id && (!leader.moving || d.speed > def(leader).speed + 14);
@@ -2112,6 +2161,14 @@
         (u.file||0)<2 && (victim.x-u.x)*(u.side?-1:1) > (d.groundRange||d.range)-(2-(u.file||0))*17 &&
         vicinity(u,130).some(v=>v.side===u.side && v.file>(u.file||0) && !v.holding && Math.abs(v.x-u.x)<130))
       u.moving=true;
+    // Riflemen move a few steps inside their real range. Spread across
+    // three files, without waiting for a soldier in front to die.
+    if(victim && d.kind==="inf" && !u.holding && !u.guard && !u.salvo &&
+        (victim.x-u.x)*(u.side?-1:1)>d.range-((u.uid*7)%29)*Math.min(2,d.range/90))u.moving=true;
+    if(u.id==="zeppelin" && victim && !u.guard && !u.holding){
+      u.moving=Math.abs(victim.x-u.x)>12;
+      u.hoverDir=Math.sign(victim.x-u.x);
+    }else if(u.hoverDir)delete u.hoverDir;
     // Close on a designated target even when another enemy crosses the path.
     if (u.focusUid && !u.salvo && victim?.uid !== u.focusUid) {
       const goal = s.units.find(v => v.uid === u.focusUid);
@@ -2224,8 +2281,6 @@
     u.hitUntil = Math.max(u.hitUntil || 0,s.time + (shot.id==="drone" || shot.id==="scout" ? 3 : .6));
     const d = weapon(shot);
     const group = targetClass(u);
-    if(s.smoke && (group==="armor" || group==="inf") && !d.altitude && !d.arc && !d.suicide && d.effect!=="flame" &&
-        s.smoke.some(p=>p.until>s.time && Math.abs(u.x-p.x)<=100))power*=.7;
     // In overtime, pushing a siege line is increasingly effective against fortifications.
     if (d.speed && group === "build" && s.time > OVERTIME) {
       power *= 1 + Math.min(1.5, (s.time - OVERTIME) / 20);
@@ -2306,7 +2361,7 @@
   const chargeEdgeLoss = .48;
   const blastRanks={
     armor:[1,.80,.64,.50,.38,.28,.20,.14],
-    inf:[1,1,1,.90,.80,.70,.60,.50,.40,.32,.25,.20,.16,.12,.10],
+    inf:[1,1,1,.90,.78,.64,.51,.39,.30,.23,.18,.14,.11,.08,.06],
     build:[1,1,1,1,.75,.55,.40,.30,.20,.10],
     air:[1,1,.85,.70,.55,.40,.30,.20]
   };
@@ -2385,7 +2440,7 @@
         const edgeLoss = d.suicide && def(u).speed ? chargeEdgeLoss : .75;
         splash(u, power * (1 - falloff * edgeLoss),distance);
       }
-    } else if (shot.id === "bomber" || shot.id === "zeppelin") {
+    } else if (d.bombCount || shot.id === "zeppelin") {
       for (const u of [...s.units, hq]) {
         if (u.side === shot.side || u.y) continue;
         const distance = Math.abs(u.x - shot.x);
@@ -2759,8 +2814,8 @@
   const columns = {
     patrol: ["rifle","tank","rocket","heavy","smg","mortarCrew","tank","heli","flak","howitzer"],
     combined: ["rocket","tank","mortarCrew","lancer","heavy","behemoth","flak","sniper","howitzer","coil","fighter","prismTank"],
-    siege: ["behemoth","volley","sniper","cryo","apocalypse","howitzer","bastion","psychic","carrier","volley","hunter","prismTank"],
-    wings: ["tank","fighter","carrier","behemoth","bastion","volley","fortress","support","apocalypse","bomber","storm","rocket"],
+    siege: ["maus","volley","sniper","cryo","apocalypse","howitzer","bastion","psychic","carrier","volley","hunter","prismTank"],
+    wings: ["tank","fighter","veil","carrier","behemoth","bastion","volley","fortress","support","apocalypse","bomber","storm","rocket"],
     disrupt: ["sniper","mortarCrew","psychic","cryo","ram","prismTank","bomber","bastion","hunter","volley","apocalypse","carrier"],
   };
 
@@ -3124,7 +3179,7 @@
     const exposedAA = ai.exposedAA?.until > time && near(ai.exposedAA,anchor);
     if(veteran && artillery && !buildings.some(u=>u.id==="interceptor") && time>45 &&
         team.gold>=catalog.interceptor.cost && construct("interceptor",anchor-130,240))return;
-    if(!full && veteran && time>60 && !number("engineer") && number("tank","behemoth","apocalypse")>=2 &&
+    if(!full && veteran && time>60 && !number("engineer") && number("tank","behemoth","maus","apocalypse")>=2 &&
         lastOrder("engineer")<time-40 && team.gold>=150 && choose(["engineer"]))return;
     const repeatedDives = level===4 && a.dives>=2;
     const raids = sappers+rams;
@@ -3250,7 +3305,7 @@
     if (!ai.recruited || ai.recruited % (veteran ? 4 : 3) !== 0) {
       const siege = number("volley","howitzer","mortarCrew");
       const cover = number("fighter","flak","bastion");
-      const hulls = number("tank","behemoth","apocalypse","apc","heavy");
+      const hulls = number("tank","behemoth","maus","apocalypse","apc","heavy");
       const antiTank = number("hunter","lancer","breaker","psychic","rocket");
       const density = a.enemy.filter(u => !u.y && mobile(u.id)).length;
       if (level === 4 && ai.plan === "wings" && air && !number("fighter") && choose(["fighter"])) return;
@@ -3522,8 +3577,8 @@
       const x=w.back?ship.x:target.x;
       const y=w.back?ship.y+12:Math.max(54,target.y+32);
       w.dir=x<w.x?-1:1;
-      w.x=w.fromX+(x-w.fromX)*p;
-      w.y=w.fromY+(y-w.fromY)*p+Math.sin(Math.PI*p)*(w.back?30:18);
+      w.x=w.fromX+(x-w.fromX)*p+Math.sin(Math.PI*p)*(w.lane||0)*7;
+      w.y=w.fromY+(y-w.fromY)*p+Math.sin(Math.PI*p)*((w.back?30:18)+(w.lane||0)*7);
     }
     for (const w of s.wings) s.units.push(w);
   }
@@ -3543,6 +3598,11 @@
       // gets full HP. Only a confirmed loss opens space on the assembly line.
       if(w.hp>0)ship.drones++;
       else emit(s,"wingLoss",ship,w.x,w.y);
+      if(!ship.inFlight){
+        const d=def(ship);
+        ship.refit=d.reload+(d.droneCap-ship.drones)*d.droneBuild;
+        ship.rebuild=0;
+      }
       return false;
     });
   }
@@ -3592,6 +3652,7 @@
       delete u.returnAt;
       delete u.passEnd;
       delete u.dropped;
+      delete u.screened;
       delete u.nextBomb;
     }
     updateVision(s);
@@ -3613,7 +3674,7 @@
     }
     if(s.wings.length)moveWings(s);
     indexUnits(s);
-    if(s.smoke)s.smoke=s.smoke.filter(p=>p.until+7>s.time);
+    if(s.smoke)s.smoke=s.smoke.filter(p=>p.until+(p.airdrop?0:5)>s.time);
     for(const u of s.units)if(u.id==="listener" || u.id==="engineer")fieldSupport(s,u);
     for (const team of s.teams) if(!team.entry)act(s, team);
     for (const u of s.units) if (!u.convoy && !u.parachute && !u.motherUid) act(s, u);
@@ -3677,7 +3738,7 @@
         u.x = mirror(u.side, Math.min(exit, distance));
         if (distance >= exit) finishPass(s,u);
       } else if (u.moving) {
-        u.x += (u.side ? -1 : 1) * speed / FPS;
+        u.x += (u.hoverDir || (u.side ? -1 : 1)) * speed / FPS;
       }
       if (!u.y && !s.sandbox && mirror(u.side,u.x)>barriers[u.side])
         u.x = mirror(u.side,barriers[u.side]);
@@ -3766,7 +3827,7 @@
     if (s.winner !== null) s.fraction = 0;
   }
 
-  globalThis.Sim = { mapStart,mapEnd,duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
+  globalThis.Sim = { visualFile,mapStart,mapEnd,duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
     front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,

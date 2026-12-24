@@ -254,6 +254,7 @@
     }
   }
   function press(e) {
+    if(["SELECT","INPUT"].includes(e.target?.tagName))return;
     if(e.isComposing || e.metaKey)return;
     updateModifiers(e);
     const {page,inGame}=api.state();

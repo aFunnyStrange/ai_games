@@ -240,14 +240,14 @@
   function combat(e, d) {
     if (e.type === "shot") {
       if (e.automatic || d?.automatic) play("auto");
-      else if (e.id === "bomber" || e.id === "zeppelin") play("bomb");
+      else if (e.id === "bomber" || e.id === "veil" || e.id === "zeppelin") play("bomb");
       else if (d?.effect) play(d.effect);
       else if (e.id === "grenadier") play("fire");
       else if (d?.blast || e.id === "antitank") play("cannon");
       else play(d?.missile ? "missile" : "fire");
       if (d?.flyby) play("pass");
     } else if (e.type === "hit") {
-      if (e.id === "bomber" || e.id === "zeppelin") play("strike");
+      if (e.id === "bomber" || e.id === "veil" || e.id === "zeppelin") play("strike");
       else if (!e.automatic && (e.radius || d?.blast)) {
         if (d?.effect === "volley" || e.id === "grenadier") play("grenade");
         else play(d?.damage >= 80 ? "heavy" : "shell");

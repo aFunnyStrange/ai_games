@@ -284,7 +284,7 @@ test("army bypass alone retains prices, card timers, skill costs and queued rese
   assert.equal(team.queue.length,0);
   assert.equal(Sim.armyCount(s,0),Sim.MAX_ARMY+4);
   assert.equal(s.units.filter(u=>!u.side && u.squadId).length,catalog.rifle.squad);
-  assert.equal(s.units.find(u=>!u.side && u.id==="carrier").drones,4);
+  assert.equal(s.units.find(u=>!u.side && u.id==="carrier").drones,10);
   assert.equal(buy(s,"mine"),"");
   assert.match(buy(s,"tank"),/兵力/);
   const lost=s.units.filter(u=>!u.side && u.id==="tank").slice(-5);

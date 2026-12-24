@@ -1,6 +1,8 @@
 // Manual paragraphs and tutorial captions are translated as complete strings.
 Object.assign(NightfrontEN, {
-  "下单占 3 个兵力名额，满载 4 架舰载机。放在坦克后方侦察，舰载机能被防空击落，幸存者返舰回满耐久。青格为在舱，蓝箭头为出动，金色进度每 5 秒补回 1 架损失机。舰载机不另占名额。":"A Carrier uses 3 slots from purchase and carries 4 drones at no extra slot cost. Keep it behind tanks to scout. AA can shoot drones down. Survivors fully heal on docking. Teal means docked, blue arrows mean airborne and gold shows replacement progress, one loss every 5s.",
+  "战场托管":"Battle assist",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
+  "占 3 格，整队出动 10 架，防空可拦截。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。":"Uses 3 slots. Launches 10 interceptible drones together. Survivors fully heal on docking. Refit takes 3s plus 0.7s per loss, up to 10s. Teal slots show stock, arrows show sorties and gold shows refit.",
   "掠袭机分批出击":"Time your air raid",
   "先点「主力出击」。等「掠袭出击」亮起建议提示再点，战斗机先接触防空，轰炸机跟进投弹。":"Tap Main Push first. When Launch now lights up, tap Air Raid. Fighters draw AA fire before the Bombers arrive.",
   "提示只供参考，随时可以起飞。再次点掠袭只派待命战机，已出击的飞机继续往返。":"Launch at any time. Air Raid only sends ready jets. Those already flying continue their runs.",
@@ -25,7 +27,7 @@ Object.assign(NightfrontEN, {
   "召回战机": "Recall jets",
   "点「全军撤退」也会召回战斗机和轰炸机。停止开火和投弹，已投航弹照常落下。掉头不重置一屏受击距离，提前返航不补血。整备中的飞机也会回基地待命，再次出击需重新下令。": "Retreat recalls fighters and bombers. They stop firing, but released bombs still land. Turning back keeps the original exposure limit and skips repairs. Jets already refitting will also wait at base for fresh orders.",
   "自爆冲锋": "Charge",
-  "点「主力出击」让地面自爆队跟随最前方的主战、重坦或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。": "Main Push sends ground demolition teams behind the leading Main Tank, Heavy Tank or Apocalypse. Wait for Cover, then tap Charge. If their tank falls, they follow another or hold position.",
+  "点「主力出击」让地面自爆队跟随最前方的主战、重坦、鼠式或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。": "Main Push sends ground demolition teams behind the leading Main Tank, Heavy Tank, Maus or Apocalypse. Wait for Cover, then tap Charge. If their tank falls, they follow another or hold position.",
   "分批出击": "Send a wave",
   "待命数按编队计，每班自爆兵、每辆自爆战车、每架神风战机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。": "Each Sapper squad, Bomb Car or Kamikaze counts as one team. Select a group and tap Attack to send it separately. You can also move teams to a staging point and charge from there.",
   "点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。": "Use Charge to launch. Main Push and Air Raid hold the jet in reserve. Its gun strafes air and ground targets, including flyby jets. It rams non-flyby aircraft first, then ground targets. Direct impacts explode at full power. If shot down, it explodes on the spot at half power. Fighters and Bombers are immune to both blasts.",
@@ -64,7 +66,7 @@ Object.assign(NightfrontEN, {
   "自爆": "Demolition",
   "自爆兵和自爆战车接敌或被击毁时原地炸一次，只伤敌方地面目标，半径分别为 108 和 133。直接撞上固定塔可造成全额基础伤害，提前被击毁和波及邻塔仍按范围衰减。": "Sappers and Bomb Cars explode once on contact or death, hitting enemy ground targets within 108 or 133 units respectively. A direct collision deals full base damage to a fixed tower. Early blasts and splash damage fall off with distance.",
   "坦克掩护": "Tank cover",
-  "主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 3 秒，距该坦克 280 以内的冲锋队只承受固定塔 40% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。": "After Main Push, charge when a Main Tank, Heavy Tank or Apocalypse fires on a fixed tower. For 3s, charging teams within 280 units take only 40% of fixed tower damage. Cover ends if the tank retreats, is disabled or dies.",
+  "主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 3 秒，距该坦克 280 以内的冲锋队只承受固定塔 40% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。": "After Main Push, charge when a Main Tank, Heavy Tank, Maus or Apocalypse fires on a fixed tower. For 3s, charging teams within 280 units take only 40% of fixed tower damage. Cover ends if the tank retreats, is disabled or dies.",
   "拦截": "Interception",
   "用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 192 内缺少掩护的自爆单位停顿 1.3 秒。": "Prism Tanks and machine gun towers stop Sappers. Tank hunters and anti-tank guns counter Bomb Cars. The sonic tower on Line 3 stalls uncovered demolition teams within 192 units of impact for 1.3s.",
   "空中堡垒": "Sky Fort",
@@ -190,6 +192,8 @@ Object.assign(NightfrontEN, {
 });
 
 Object.assign(NightfrontEN, {
+  "战场托管":"Battle assist",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
   "基础操作": "Basics",
   "混编战术": "Formations",
   "查看编组": "Lineup",
@@ -253,6 +257,8 @@ NightfrontRules.push(
 );
 
 Object.assign(NightfrontEN, {
+  "战场托管":"Battle assist",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
   "神风战机俯冲": "Kamikaze Dive",
   "点「掠袭出击」时神风战机留守，点「自爆冲锋」才起飞。边扫射边俯冲，优先撞非掠袭敌机，其次撞地面目标。": "Air Raid holds the Kamikaze back. Tap Charge to launch. It strafes as it dives, aiming for non-flyby aircraft first, then ground targets.",
   "撞中目标时爆炸威力为 100%，被击落则原地爆炸，威力为 50%。机炮能打战斗机和轰炸机，撞击和爆炸伤不到它们。": "The blast has 100% power on impact and 50% where the jet is shot down. Only its gun can hit Fighters and Bombers.",

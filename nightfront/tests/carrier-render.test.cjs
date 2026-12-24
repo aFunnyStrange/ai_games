@@ -78,21 +78,21 @@ test("interception spark is short-lived and invisible through fog", () => {
 
 test("deck and stock reflect parked, flying and rebuilding drones only for the owner", () => {
   const {frame,mid,s} = fixture();
-  const ship = {id:"carrier",side:0,uid:77,x:mid,y:181,hp:325,maxHp:325,drones:4,inFlight:0,rebuild:0};
+  const ship = {id:"carrier",side:0,uid:77,x:mid,y:181,hp:325,maxHp:325,drones:10,inFlight:0,rebuild:0};
   s.units = [ship];
   const full = frame(), enemy = frame(1);
-  assert.equal(full.slots.length,4);
+  assert.equal(full.slots.length,10);
   assert.equal(enemy.slots.length,0);
-  Object.assign(ship,{drones:1,inFlight:2,rebuild:2.5});
+  Object.assign(ship,{drones:7,inFlight:2,rebuild:0});
   const partial = frame();
   assert.equal(full.shapes - partial.shapes,3);
   assert.equal(partial.chevrons,4);
-  assert.deepEqual(partial.slots.map(([,w])=>w), [10,10,10,10,5]);
+  assert.deepEqual(partial.slots.map(([,w])=>w), Array(10).fill(10));
   assert.deepEqual(frame(1),enemy);
-  Object.assign(ship,{drones:0,inFlight:4,rebuild:0});
+  Object.assign(ship,{drones:0,inFlight:10,rebuild:0});
   const airborne = frame();
-  assert.equal(full.shapes - airborne.shapes,4);
-  assert.equal(airborne.chevrons,8);
-  assert.equal(airborne.slots.length,4);
+  assert.equal(full.shapes - airborne.shapes,10);
+  assert.equal(airborne.chevrons,20);
+  assert.equal(airborne.slots.length,10);
   assert.deepEqual(frame(1),enemy);
 });
