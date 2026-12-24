@@ -162,6 +162,7 @@
   function tutorial() {
     modal("tutorial","新手教程",
       '<div class="lessonTabs"><button data-action="lessonBasics">基础操作</button>'+
+      '<button data-action="lessonAssist">自动托管</button>'+
       '<button data-action="lessonTactics">混编战术</button></div>'+
       '<div class="lesson"><canvas id="demo" width="1200" height="720" aria-label="循环操作演示"></canvas>'+
       '<div class="lessonText" aria-live="polite"><div class="lessonProgress"><strong></strong>'+
@@ -169,7 +170,7 @@
       '<h3></h3><p></p><aside></aside></div></div>'+
       '<div class="lessonNav">'+option("back","退出教程")+option("lessonRoster","查看编组")+option("lessonPrev","上一步")+
       option("lessonNext","下一步",true)+'</div>',false);
-    lesson={paint:Tutorial.create($("#demo")),chapters:[0,Tutorial.tacticsStart]};
+    lesson={paint:Tutorial.create($("#demo")),chapters:[0,Tutorial.assistStart,Tutorial.tacticsStart]};
     showLesson(0);
   }
   function showLesson(index) {
@@ -177,8 +178,10 @@
     if(index===Tutorial.steps.length)return dismiss();
     const step=Tutorial.steps[index];
     const mixed=index>=Tutorial.tacticsStart;
-    lesson.chapters[+mixed]=index;
-    for(const [id,active] of [["lessonBasics",!mixed],["lessonTactics",mixed]]){
+    const chapter=mixed?2:index>=Tutorial.assistStart?1:0;
+    lesson.chapters[chapter]=index;
+    for(const [i,id] of ["lessonBasics","lessonAssist","lessonTactics"].entries()){
+      const active=chapter===i;
       const tab=$('[data-action="'+id+'"]');
       tab.classList.toggle("active",active);
       tab.setAttribute("aria-pressed",String(active));
@@ -189,8 +192,8 @@
     $("#demo").setAttribute("aria-label","循环操作演示");
     lesson.index=index;
     lesson.start=performance.now();
-    const first=mixed?Tutorial.tacticsStart:0;
-    const count=mixed?Tutorial.steps.length-first:Tutorial.tacticsStart;
+    const bounds=[0,Tutorial.assistStart,Tutorial.tacticsStart,Tutorial.steps.length];
+    const first=bounds[chapter],count=bounds[chapter+1]-first;
     $(".lessonProgress strong").textContent=String(index+1-first).padStart(2,"0")+" / "+String(count).padStart(2,"0");
     all(".lessonProgress i").forEach((el,i)=>{
       el.hidden=i>=count;
@@ -216,8 +219,8 @@
   function guide() {
     guidePage("orders");
   }
-  function guidePage(section) {
-    const groups={orders:"指挥操作",fronts:"攻防与补给",base:"建设与复盘",skills:"战术技能"};
+  function guidePage(section,fromAssist=false) {
+    const groups={orders:"指挥操作",assist:"自动托管",fronts:"攻防与补给",base:"建设与复盘",skills:"战术技能"};
     const nav=Object.entries(groups).map(([id,name])=>'<button data-manual="'+id+'" class="'+
       (id===section?"active":"")+'">'+name+'</button>').join("");
     const items={
@@ -240,6 +243,15 @@
         ["神风战机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
         ["战场托管","点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。"],
         ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
+      ],
+      assist:[
+        ["开启与关闭","点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。"],
+        ["排列优先级","每页 3 行，每行最多 3 项。点「＋」添加，点「−」移除。按从上到下、从左到右的顺序执行，空行跳过。"],
+        ["自动下单","每 0.5 秒从首项开始。进入每行前检查金币阈值，最低为首单价格加 300 金。每笔都要留 300 金。钱不够、冷却中、队列或兵力已满，本轮就停。"],
+        ["下单示例","第一行设 850 金，选天启坦克和空中堡垒。两笔都成功至少要 1320 金。第二行设 550 金，第一行买完还剩 550 金才会继续。"],
+        ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。"],
+        ["失败重试","能量不足、冷却中、无合适目标或释放失败时，本轮结束，下轮从第一个技能重试。首项一直无法释放，后续技能也会等待。"],
+        ["手动指挥","托管只负责生产移动单位和施放技能。建造、调兵和出击由你控制。人机中打开面板会暂停，联机不会暂停。MCP 接管时无法开启托管。"],
       ],
       fronts:[
         ["烟幕工兵","驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。"],
@@ -301,9 +313,9 @@
         ["空中支援","空袭扫过前线一屏，削弱地面目标。速射让全军攻速增加 35%，持续 8 秒。"],
       ],
     };
-    modal("guide","作战手册",'<nav class="guideTabs">'+nav+'</nav><div class="guide">'+
-      items[section].map(([name,body])=>'<p><b>'+name+'</b>'+body+'</p>').join("")+'</div>'+
-      row(option("compare","兵种对比",true)));
+    const details='<div class="guide">'+items[section].map(([name,body])=>'<p><b>'+name+'</b>'+body+'</p>').join("")+'</div>';
+    if(fromAssist)return modal("assistHelp","托管说明",details+row(option("back","返回设置",true)));
+    modal("guide","作战手册",'<nav class="guideTabs">'+nav+'</nav>'+details+row(option("compare","兵种对比",true)));
   }
   const pair=["tank","apocalypse"];
   let picker=0, returnGuide=false;
@@ -804,11 +816,11 @@
       return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
     });
     const note=buying?tr("每笔留 300 金。按行从左到右下单，失败即停，下轮从第一行重试。","Keep 300 gold per order. Stop at first failure and retry from the top."):
-      tr("自动释放间隔 3 秒，按顺序重查能量。跳过冷却或无目标的技能，仍可手动释放。","Recheck energy every cast, 3s apart. Skip cooldowns or missing targets. Manual casts stay available.");
+      tr("成功后等 3 秒再试下一项。能量不足、冷却或无目标时，下轮从首项重试。","After a cast, wait 3s. Low energy, cooldown or no target resets the next check to the first skill.");
     modal("assist",tr("战场托管","Battle assist"),'<div id="assistGrid"><header>'+
       option("autoBuy",tr("自动下单","Orders")+(helper.orders?" ●":""),buying)+option("autoSkill",tr("自动技能","Skills")+(helper.casts?" ●":""),!buying)+
       option("autoToggle",enabled?tr("已开启","ON"):tr("已关闭","OFF"),enabled)+'</header><aside><span>#</span><span>'+title+'</span><span>1</span><span>2</span><span>3</span></aside>'+
-      cells.join("")+'<small>'+note+'</small></div>'+row(option("back",tr("返回战场","Resume"),true)));
+      cells.join("")+'<small>'+note+'</small></div>'+row(option("assistHelp","托管说明"),option("back",tr("返回战场","Resume"),true)));
   }
   function changeAssist(i,j,value){
     const buying=assistTab==="buy";
@@ -830,11 +842,13 @@
     else if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
   });
   function runAssist(){
-    if(agent || !helper || page==="assist" || (!helper.orders && !helper.casts))return;
+    if(agent || !helper || page==="assist" || page==="assistHelp" || (!helper.orders && !helper.casts))return;
     Tactics.assist(s,side,helper,assistClock,action=>{
       if(!s)return false;
-      if(side)Room.send(JSON.stringify(action));
-      else if(Sim.command(s,side,action))return false;
+      if(side){
+        if(action.type==="skill")action.autoCast=assistClock.serial=(assistClock.serial||0)+1;
+        Room.send(JSON.stringify(action));
+      }else if(Sim.command(s,side,action))return false;
       window.Diagnostics?.order(action);
       return !!s;
     });
@@ -1427,10 +1441,17 @@
       } else if(mode==="host") {
         if(!["attack","retreat","charge","buy","sell","strike","move","skill","delay","unload"].includes(m.type))return;
         const error=Sim.command(s,1,m);
-        if(error)Room.send(JSON.stringify({type:"error",error}));
+        if(error){
+          const autoCast=m.type==="skill" && Number.isSafeInteger(m.autoCast)?m.autoCast:undefined;
+          Room.send(JSON.stringify({type:"error",error,autoCast}));
+        }
       } else if(mode==="guest") {
         if(m.type==="lobby" || m.type==="ready")return;
         if(m.type==="error"){
+          if(s && m.autoCast && m.autoCast===assistClock?.serial){
+            assistClock.next=0;
+            assistClock.cast=Sim.elapsed(s)+.25;
+          }
           if(agent)agent.lastError=String(m.error).slice(0,80);
           if(raidPending || chargePending || retreatPending){raidPending=chargePending=retreatPending=false;hud();}
           return toast(String(m.error).slice(0,38));
@@ -1460,6 +1481,7 @@
     if(["hosting","join","webHost","webJoin","lobby"].includes(page))return lan();
     if(page==="joining"){Room.close();return join();}
     if(page==="result" || page==="dropped")return home();
+    if(page==="assistHelp")return assistPanel(assistTab);
     if(page==="assist" && !started && ((helper.orders && helper.buy.some(r=>r.ids.length)) || (helper.casts && helper.skill.some(r=>r.ids.length)))){
       started=true;
       $("#ready").hidden=true;
@@ -1493,6 +1515,7 @@
     relay:()=>chooseMap("relay"),
     maps,classic:()=>chooseMap(undefined),assault:()=>chooseMap(0),defend:()=>chooseMap(1),
     soloMcp(){if(solo() && !started)pause();},
+    assistHelp:()=>guidePage("assist",true),
     assist:()=>assistPanel(),autoBuy:()=>assistPanel(),autoSkill:()=>assistPanel("skill"),
     autoToggle(){
       const key=assistTab==="buy"?"orders":"casts";
@@ -1516,7 +1539,7 @@
       try {Room.exportLogs();}
       catch {window.logExported("error");}
     },
-    tutorial,lessonRoster,lessonBasics:()=>showLesson(lesson.chapters[0]),lessonTactics:()=>showLesson(lesson.chapters[1]),
+    tutorial,lessonRoster,lessonBasics:()=>showLesson(lesson.chapters[0]),lessonAssist:()=>showLesson(lesson.chapters[1]),lessonTactics:()=>showLesson(lesson.chapters[2]),
     lessonPrev:()=>showLesson(lesson.index-1), lessonNext:()=>showLesson(lesson.index+1),
     back:goBack,solo:()=>start("solo"),guide,compare,lan,host,join,connect,pause,home,cancelBuild,
     review:()=>BattleReview.open(modal),

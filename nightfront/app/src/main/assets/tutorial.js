@@ -34,6 +34,15 @@
   ];
   // The roster is a complete purchase example. The stage isolates its
   // decisive exchange instead of stacking dozens of silhouettes on a phone.
+  const assistStart=steps.length;
+  steps.push(
+    {title:"开启战场托管", action:"点生产队列旁的「托管」，选「自动下单」或「自动技能」，点「已关闭」开启。两项可分别设置。",
+      tip:"配置会保留，每局要重新开启。建造、调兵和出击仍由你指挥。", scene:assistSetup},
+    {title:"给建造留 300 金", action:"首行设 850 金，依次选天启和空中堡垒。手上有 1000 金时，买天启花 550，剩下 450，买不了堡垒。",
+      tip:"下单失败就停，下轮从首项重试。想持续补兵，把冷却短的兵种放在前面。", scene:assistOrders},
+    {title:"技能失败回到首项", action:"先放铁幕，3 秒后再试抢修。如果前线没有伤员，抢修失败，下轮从铁幕重新检查。",
+      tip:"首项冷却时也会停下。想马上放其他技能，可以手动释放。", scene:assistSkills}
+  );
   const tacticsStart=steps.length;
   const formations=[
     {title:"步坦空协同", scene:combinedArms,
@@ -172,6 +181,69 @@
     if(t>.37 && t<1.2)touch(c,239,controls+3,t);
     if(t>2.58 && t<3.45)touch(c,422,controls+3,t);
     if(m)chip(c,"+"+Sim.catalog.mine.income,297,106-Math.sin(t*3)*4,gold);
+  }
+  function assistSetup(c,t) {
+    const panel=t>=1 && t<4.7,on=t>=2.25;
+    unit(c,t,"factory",120,134);
+    unit(c,t,"tank",274+ease(phase(t,4.7,6))*96,132,0,t>=4.7);
+    unit(c,t,"tower",503,84);
+    if(!panel){
+      chip(c,"生产队列",300,47);
+      button(c,on?"托管中":"托管",300,true,188);
+      if(t>.3 && t<1)touch(c,329,controls,t);
+      return;
+    }
+    rect(c,27,20,546,210,"#081832fa","#6182a4");
+    for(const [i,text] of ["自动下单","自动技能",on?"已开启":"已关闭"].entries()){
+      const active=i===0 || i===2 && on;
+      rect(c,46+i*174,42,158,53,active?gold:"#17314b");
+      label(c,text,125+i*174,68,active?"#101b2b":white,22,146);
+    }
+    label(c,"01",75,149,teal);
+    for(const [i,text] of ["850","天启坦克","空中堡垒","＋"].entries()){
+      rect(c,102+i*113,121,106,58,"#132d46","#5883a4");
+      label(c,text,155+i*113,150,i?white:gold,20,98);
+    }
+    label(c,on?"独立开关":"开启下单",300,205,teal,20);
+    button(c,"返回战场",300,true,230);
+    if(t>1.6 && t<2.55)touch(c,481,72,t);
+    if(t>3.9)touch(c,328,controls,t);
+  }
+  function assistOrders(c,t) {
+    const tank=Sim.catalog.apocalypse,ship=Sim.catalog.fortress;
+    const bought=t>=1.6,blocked=t>=3.2,retry=t>=4.7;
+    const funds=1000-(bought?tank.cost:0);
+    chip(c,"首行阈值",112,42);label(c,String(tank.cost+300),219,42,gold,25);
+    chip(c,"保留 300 金",444,42,gold);
+    for(const [i,id] of ["apocalypse","fortress"].entries()){
+      const x=162+276*i,active=i?bought&&!retry:!bought||retry;
+      rect(c,x-118,82,236,149,active?"#1f3852e6":"#0d213adc",active?gold:"#537295");
+      unit(c,t,id,x,147,0,false,i?170+5*Math.sin(3*t):170);
+      label(c,Sim.catalog[id].name,x-28,204,white,21,145);
+      label(c,"−"+(i?ship:tank).cost,x+88,204,gold,19,58);
+    }
+    label(c,retry?"←":"→",300,151,gold,34);
+    label(c,String(funds),115,controls,gold,36);
+    button(c,retry?"回到首项":blocked?"金币不足":bought?"下单成功":"自动下单",363,!blocked,288);
+    if(t>.8 && t<1.6)touch(c,182,169,t);
+    if(t>2.4 && t<3.2)touch(c,445,169,t);
+    if(t>=4.7)touch(c,162,169,t);
+  }
+  function assistSkills(c,t) {
+    const cast=t>=1,failed=t>=4,retry=t>=5;
+    unit(c,t,"tank",252,146);
+    unit(c,t,"flak",400,122);
+    for(const x of [252,400])health(c,x-36,120,1);
+    if(cast){
+      c.save();c.translate(322,ground);c.scale(1,.92+.05*Math.sin(4*t));c.fillStyle="#6dd5ff21";c.strokeStyle=teal;c.lineWidth=4;
+      c.beginPath();c.arc(0,0,158,Math.PI,2*Math.PI);c.fill();c.stroke();c.restore();
+    }
+    chip(c,retry?"等待冷却":failed?"没有伤员":cast?"等待 3 秒":"前线完好",300,39,failed?red:teal);
+    button(c,"铁幕",135,!cast||retry,190);
+    button(c,"抢修",465,cast&&!retry,190);
+    label(c,retry?"←":failed?"×":cast?Math.ceil(4-t)+"s":"→",300,controls,failed?red:gold,31);
+    if(t>.25 && t<1.1 || retry)touch(c,160,controls,t);
+    if(t>3.4 && t<4.4)touch(c,485,controls,t);
   }
   function train(c,t) {
     const p=ease(phase(t,1.2,4.8)),q=ease(phase(t,3.2,5.4));
@@ -546,5 +618,5 @@
       rect(c,0,355,t*100,5,teal);
     };
   }
-  globalThis.Tutorial={steps,tacticsStart,create};
+  globalThis.Tutorial={steps,assistStart,tacticsStart,create};
 })();

@@ -52,7 +52,8 @@ test("every tutorial page animates the production silhouettes, then loops withou
     art.chargeCloud(c,event,age,...args);
   }};
   const paint=env.Tutorial.create({width:1200,height:720,getContext:()=>pen});
-  assert.equal(env.Tutorial.tacticsStart,14);
+  assert.equal(env.Tutorial.assistStart,14);
+  assert.equal(env.Tutorial.tacticsStart-env.Tutorial.assistStart,3);
   assert.ok(env.Tutorial.steps.slice(0,env.Tutorial.tacticsStart).some(step=>step.title==="神风战机俯冲"));
   for(const [i,step] of env.Tutorial.steps.entries()) {
     const frame=t=>{

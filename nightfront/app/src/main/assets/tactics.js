@@ -603,21 +603,20 @@
     if(!config.casts || now<(clock.cast||0))return;
     clock.cast=now+.25;
     const sequence=config.skill.flatMap(row=>row.ids.map((id,i)=>({id,min:i?skills[id].cost:row.min})));
-    for(let i=0;i<sequence.length;i++){
-      const index=((clock.next||0)+i)%sequence.length;
-      const {id,min}=sequence[index];
-      if(team.energy<min)return;
-      if(reason(s,side,id))continue;
-      const action={type:"skill",id};
-      if(targeted(id)){
-        action.position=plan(s,side,id).position;
-        if(action.position===undefined)continue;
-      }
-      if(send(action)){
-        clock.next=(index+1)%sequence.length;
-        clock.cast=now+3;
-      }
-      return;
+    // One attempt per check. Only a successful cast advances the sequence.
+    if(!sequence.length){clock.next=0;return;}
+    const index=(clock.next||0)%sequence.length;
+    clock.next=0;
+    const {id,min}=sequence[index];
+    if(team.energy<min || reason(s,side,id))return;
+    const action={type:"skill",id};
+    if(targeted(id)){
+      action.position=plan(s,side,id).position;
+      if(action.position===undefined)return;
+    }
+    if(send(action)){
+      clock.next=(index+1)%sequence.length;
+      clock.cast=now+3;
     }
   }
 

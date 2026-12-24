@@ -1897,3 +1897,36 @@ test("horizontal swipes scroll production without a purchase or tower placement"
   b.touch(box.children[0],[[203,435],[204,433]]);
   assert.equal(b.read().state.teams[0].queue[0].id,"rifle");
 });
+
+test("assist chapter remembers its page and in-match help returns to skill settings",()=>{
+  const b=battlefield(false,{fresh:true}),{$,action,tutorial}=b;
+  tutorial.create=()=>()=>{};
+  action("home");action("tutorial");action("lessonAssist");
+  assert.equal($(".lessonProgress strong").textContent,"01 / 03");
+  action("lessonNext");action("lessonTactics");action("lessonAssist");
+  assert.equal($(".lessonProgress strong").textContent,"02 / 03");
+  assert.equal($('[data-action="lessonRoster"]').hidden,true);
+  action("back");action("solo");action("assist");action("autoSkill");action("autoToggle");
+  const panel=$("#dialog").innerHTML;
+  action("assistHelp");
+  assert.match($("#dialog").innerHTML,/第一个技能重试/);
+  b.back();
+  assert.equal($("#dialog").innerHTML,panel);
+});
+
+test("guest retries first auto skill after host rejects the cast",()=>{
+  const h=enterRoom("host"),g=enterRoom(true);
+  transfer(h,g);g.action("ready");transfer(g,h);h.action("ready");transfer(h,g);
+  g.state.teams[1].energy=100;
+  h.state.teams[1].energy=0;
+  g.action("assist");g.action("autoSkill");g.action("autoToggle");g.back();
+  g.wait(50);
+  assert.equal(g.room.sent.at(-1)?.id,"shield");
+  transfer(g,h);
+  assert.equal(h.room.sent.at(-1)?.autoCast,1);
+  transfer(h,g);
+  g.state.time+=1;
+  g.wait(50);
+  assert.equal(g.room.sent.at(-1)?.id,"shield");
+  assert.equal(g.room.sent.at(-1)?.autoCast,2);
+});

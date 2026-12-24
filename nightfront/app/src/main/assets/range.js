@@ -93,7 +93,7 @@ globalThis.RangeLab=(()=>{
     side=i;selected=j;
     for(const el of root.querySelectorAll("[data-army]"))el.classList.toggle("current",Number(el.dataset.army)===i);
     for(const el of root.querySelectorAll(".labRow"))el.classList.toggle("chosen",el.dataset.row===i+"-"+j);
-    $("#labHint").textContent=names()[i]+tr(" · 点卡添加一组，滑动调整距中线距离，0 为中心。镜像会复制对方阵容。"," · Tap a card to add a group. Slide to set distance from center. Mirror copies the other side.");
+    $("#labHint").textContent=names()[i]+tr(" · 点左右阵容区切换阵营，点卡添加一组。滑杆调整距中线距离，镜像复制对方阵容。"," · Tap either panel to switch sides. Tap a card to add a group. Slide to set distance from center. Mirror copies the other side.");
   }
   function refresh(i){
     const el=roster(i),scroll=el.scrollTop;
@@ -122,7 +122,13 @@ globalThis.RangeLab=(()=>{
     e.stopPropagation();
     if(drag?.moved){drag=null;return;}
     const b=e.target.closest("[data-lab]");
-    if(!b || b.disabled)return;
+    if(!b){
+      const panel=e.target.closest("[data-army]");
+      if(!panel)return;
+      const i=Number(panel.dataset.army),row=e.target.closest("[data-row]");
+      return focus(i,row?Number(row.dataset.row.split("-")[1]):i===side?selected:0);
+    }
+    if(b.disabled)return;
     const id=b.dataset.lab,[op,arg,j]=id.split("-");
     if(id==="exit")return back();
     if(id==="play" || id==="preview")return start(id==="preview");

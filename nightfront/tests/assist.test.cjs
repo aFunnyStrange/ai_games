@@ -103,3 +103,36 @@ test("Maus is a single-target shield, not another area gun",()=>{
   Sim.step(s,1);
   assert.equal(s.units.filter(u=>u.hp<u.maxHp).length,1);
 });
+
+for(const side of [0,1]) for(const failure of ["threshold","cooldown","no repair target","rejected"]){
+  test("auto skills restart at the first nonempty slot after "+failure+" side "+side,()=>{
+    const s=Sim.create({ai:false}),team=s.teams[side],clock={};
+    const second=failure==="no repair target"?"repair":"drop";
+    const config={casts:true,skill:[tier(0),tier(45,"haste"),tier(55,second,"shield")]};
+    team.energy=100;
+    const view=()=>side?Sim.playerView(s,side):s;
+    const sent=[];
+    const check=()=>Tactics.assist(view(),side,config,clock,action=>{
+      sent.push(action.id);
+      return failure!=="rejected" || action.id!==second;
+    });
+    check();
+    assert.deepEqual(sent,["haste"]);
+    Sim.step(s,3);
+    if(failure==="threshold")team.energy=50;
+    if(failure==="cooldown")team.skillReadyAt.drop=9;
+    check();
+    assert.equal(clock.next,0);
+    assert.deepEqual(sent,failure==="rejected"?["haste","drop"]:["haste"]);
+    team.energy=100;
+    Sim.step(s,.3);
+    check();
+    assert.equal(sent.at(-1),"haste");
+    Sim.step(s,3);
+    clock.next=0;
+    team.skillReadyAt.haste=99;
+    const before=sent.length;
+    check();
+    assert.equal(sent.length,before,"a blocked first skill must not fall through");
+  });
+}
