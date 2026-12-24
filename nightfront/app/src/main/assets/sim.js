@@ -75,7 +75,7 @@
     { muzzle: 26, offset: .5, air: .75, armor: .6 });
   add("inf", "smg", "突击兵", "高速突进，贴身扫射压制单体射手", 70, 1.7, 68, 84, 113, 2, .13, 27,
     { muzzle: 26, offset: .5, automatic: true, inf: 1.5, armor: .5 });
-  add("inf", "sniper", "狙击手", "超远射程，优先狙杀步兵", 115, 2.8, 46, 52, 349, 36, 2.15, 40,
+  add("inf", "sniper", "狙击手", "超远射程，优先狙杀步兵", 115, 2.8, 46, 52, 390, 36, 2.15, 40,
     { muzzle: 26, offset: .5, inf: 1.65, armor: .4, build: .4, priority: "inf" });
   add("inf", "rocket", "火箭兵", "优先拦截装甲，对空破片克制扎堆的掠袭机", 125, 2.6, 57, 48, 254, 29, 2, 37,
     { muzzle: 28, offset: .5, armor: 1.8, air: 1.65, airSplash:60, flakRadius:95, flakPower:.7,
@@ -256,7 +256,7 @@
   const sensors = {
     maus:246,veil:510,engineer:285,listener:310,interceptor:260,
     sapper:272, ram:286,
-    rifle:222, smg:188, sniper:355, rocket:265, medic:185, heavy:210, mortarCrew:190,
+    rifle:222, smg:188, sniper:400, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
     drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305, kamikaze:425,
     mine:110, factory:145, bunker:245, wall:90, radar:590,

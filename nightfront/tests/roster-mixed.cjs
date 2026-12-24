@@ -211,13 +211,13 @@ async function runAll(args,jobs) {
   return args.tasks.map((_,i)=>raw[i%jobs][Math.floor(i/jobs)]);
 }
 
-function experiments({assets,seconds,ids,vs,distances}) {
+function experiments({assets,seconds,ids,vs,distances,controls}) {
   const sim = load(assets), start = empty(sim);
   const all = Object.values(sim.catalog).filter(d=>d.speed).map(d=>({
     id:d.id,name:d.name,cost:d.cost,time:d.time,cooldown:d.cooldown,squad:d.squad||1,
   }));
-  const cards = ids ? all.filter(d=>ids.includes(d.id)) : all;
-  assert.ok(cards.length && (!ids || ids.length===cards.length),"兵种筛选无效");
+  const cards = controls ? [] : ids ? all.filter(d=>ids.includes(d.id)) : all;
+  assert.ok(controls || (cards.length && (!ids || ids.length===cards.length)),"兵种筛选无效");
   assert.ok(vs.length && vs.every(id=>opponents.includes(id)),"对照编队无效");
   sim.step(start,saving);
   assert.ok(start.teams[0].gold+windowSeconds*start.teams[0].income>=budget);
@@ -228,9 +228,9 @@ function experiments({assets,seconds,ids,vs,distances}) {
     if (info.kind==="swap") assert.ok(info.flexReady.length,"替换兵种没能出厂 "+info.id);
     return info;
   });
-  const regular = plans.filter(p=>p.kind==="regular").map(p=>p.id);
-  const tasks = regular.flatMap((a,i)=>regular.slice(i+1).map(b=>[a,b]));
-  for (const p of plans) if (p.kind!=="regular") for (const b of vs) tasks.push([p.id,b]);
+  const regular = plans.filter(p=>p.kind==="regular" && !controls?.has(p.id)).map(p=>p.id);
+  const tasks = regular.flatMap((a,i)=>(controls ? [...controls] : regular.slice(i+1)).map(b=>[a,b]));
+  if (!controls) for (const p of plans) if (p.kind!=="regular") for (const b of vs) tasks.push([p.id,b]);
   const scenarios = distances.flatMap(distance=>[
     {distance,formation:"dense",frontage:420,spacing:.72},
     {distance,formation:"spread",frontage:880,spacing:1.2},
@@ -245,6 +245,10 @@ function experiments({assets,seconds,ids,vs,distances}) {
       "常规组两两对战。每个底队保留原班底，将标准混编替补换成预算内同一种卡，再与没有替补的底队配对比较。",
       "delta 比标准混编替补，added 比空位。胜负为场次，其他为每场平均值。margin 为己方剩余价值减敌方剩余价值，非胜率。",
     ]};
+  if (controls) {
+    settings.opponents=[...controls];
+    settings.notes.splice(3,2,"每种掩护编队分别挑战原始 14 队，不含掩护编队内战。");
+  }
   return {args:{assets,settings,templates,tasks},cards,plans};
 }
 
@@ -335,6 +339,7 @@ function print({settings,summary,marginals}) {
   for (const p of [...summary].sort((a,b)=>b.margin-a.margin))
     console.log([p.name,p.spent+"/"+p.fielded,[p.wins,p.losses,p.draws,p.unresolved].join("/"),
       p.damage,p.remaining,p.margin].join("\t"));
+  if(!marginals.length)return;
   console.log("替补\t席位实付/出厂\t胜/负/同归/未决\t相对标准增胜\t净剩余变化\t相对空位每百金净增\t修复增量");
   for (const p of [...marginals].sort((a,b)=>b.deltaMargin-a.deltaMargin))
     console.log([p.name,p.slotSpent+"/"+p.slotFielded,[p.wins,p.losses,p.draws,p.unresolved].join("/"),
@@ -344,16 +349,29 @@ function print({settings,summary,marginals}) {
 async function main() {
   const {values:v} = parseArgs({options:{
     assets:{type:"string"},jobs:{type:"string",default:String(Math.min(4,availableParallelism()))},
-    escorted:{type:"boolean"},json:{type:"boolean"},help:{type:"boolean",short:"h"},ids:{type:"string"},vs:{type:"string"},
+    sniper:{type:"boolean"},escorted:{type:"boolean"},json:{type:"boolean"},help:{type:"boolean",short:"h"},ids:{type:"string"},vs:{type:"string"},
     distances:{type:"string",default:"240,600"},seconds:{type:"string",default:"24"},
   }});
   if (v.help) {
     console.log("node tests/roster-mixed.cjs [--assets 目录] [--jobs 1..4] [--json]");
+    console.log("--sniper 加测鼠式掩护、反装甲与防空混编，以及等价步兵对照组。");
     console.log("--escorted 用一艘防空巡舰替换穿甲与干扰的两班坦克杀手，保留相同对手。");
     console.log("默认 14 编队交叉、两种底队逐一替补、空位消融。--ids medic,flak 仅筛选替补兵种。");
     console.log("--vs "+opponents.join(",")+" 选替补对手。--distances 240,600 --seconds 24 适用于所有组合。");
     return;
   }
+  const controls = new Set([...Object.keys(choices),...Object.keys(cores)]);
+  if(v.sniper) Object.assign(choices,{
+    singleSniper:["鼠式与一班狙击手","maus hunter flak howitzer sniper coil"],
+    doubleSniper:["鼠式与两班狙击手","maus hunter flak howitzer sniper rocket sniper"],
+    doubleControl:["鼠式与火力支援组","maus hunter flak howitzer pyro rocket grenadier"],
+    massSniper:["鼠式与八班狙击手","maus sniper sniper sniper sniper sniper sniper sniper sniper"],
+    hunterSniper:["鼠式与反装甲狙击组","maus hunter rocket sniper hunter sniper sniper sniper"],
+    hunterControl:["鼠式与反装甲步兵组","maus hunter rocket heavy hunter heavy rocket smg"],
+    airSniper:["鼠式与防空狙击组","maus flak gunship sniper sniper sniper sniper"],
+    airControl:["鼠式与防空步兵组","maus flak gunship heavy heavy rocket smg"],
+    tankSniper:["主战坦克与狙击组","tank sniper flak rocket tank sniper scout sniper sniper sniper"],
+  });
   if(v.escorted) choices.pierce=["穿甲与干扰 · 巡舰护航","tank breaker breaker hunter psychic bastion"];
   const jobs = Number(v.jobs), seconds = Number(v.seconds);
   const distances = [...new Set(v.distances.split(",").map(Number))];
@@ -363,7 +381,7 @@ async function main() {
   assert.ok(Number.isInteger(seconds) && seconds>=1 && seconds<=30,"时限范围 1～30 秒");
   assert.ok(distances.every(n=>Number.isInteger(n) && n>=1 && n<=2000),"阵距范围 1～2000");
   const assets = path.resolve(v.assets||path.join(__dirname,"../app/src/main/assets"));
-  const {args,plans,cards} = experiments({assets,seconds,ids,vs,distances});
+  const {args,plans,cards} = experiments({assets,seconds,ids,vs,distances,controls:v.sniper?controls:null});
   const result = analyze(await runAll(args,jobs),plans,cards,args.settings);
   if (v.json) console.log(JSON.stringify(result));
   else print(result);
