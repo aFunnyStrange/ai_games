@@ -272,7 +272,7 @@
         ["坦克掩护","主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
         ["拦截","用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
         ["空中堡垒","主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。"],
-        ["无人母舰","占 3 格，整队出动 10 架，防空可拦截。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。"],
+        ["无人母舰","占 3 格，10 架掠袭。每架对地投 1 弹，对空扫射 3 发，越过目标再折返，途中可被击落。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。"],
         ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
         ["防空","把防空车跟在坦克后面，别让轰炸机一次炸穿整列车队。建多座防空塔时试试间隔 210，能减少同一枚航弹波及的塔数。"],
         ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机和神风战机对固定塔的伤害仅有 12%，有引导时为 35%。"],
@@ -310,12 +310,13 @@
   const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
   const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
   const weaponPower=d=>{
-    const count=d.droneCap||d.burst||d.volleyOffsets?.length||d.bombCount;
+    if(d.droneCap)return window.Locale?.english?"Ground 32 / Air 8 × 3":"地 32 / 空 8 × 3";
+    const count=d.burst||d.volleyOffsets?.length||d.bombCount;
     if(count)return d.damage+" × "+count+(d.bombCount?" 枚 / 架次":" 发");
     return d.heal?"治疗 "+d.heal:d.damage||"—";
   };
   const cadence=d=>{
-    if(d.droneCap)return window.Locale?.english?"Refit 3–10s":"整备 3～10 秒";
+    if(d.droneCap)return window.Locale?.english?"Gun 0.1s · Refit 3–10s":"机炮 0.1 秒 · 整备 3～10 秒";
     if(d.suicide && !d.rammer)return "自爆一次";
     if(!d.reload)return "—";
     const form=d.heal?"治疗":d.bombCount?"投弹":d.burstInterval||d.automatic?"连射":"射击";
@@ -342,7 +343,7 @@
   }
   function splashInfo(d) {
     if(d.rammer)return "机炮对空 "+d.airSplash+" / 爆炸 "+d.ramRadius;
-    const radius=d.splash||(d.airSplash?"对空 "+d.airSplash:"");
+    const radius=d.wingRadius||d.splash||(d.airSplash?"对空 "+d.airSplash:"");
     return d.flakRadius?radius+" / 掠袭 "+d.flakRadius:radius;
   }
   function compare() {

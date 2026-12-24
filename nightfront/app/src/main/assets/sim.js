@@ -181,9 +181,9 @@
         air: 1, airOnly: true, width: 150 } });
   add("fleet", "zeppelin", "轰炸飞艇", "抵近悬停，每 0.5 秒投一枚范围炸弹，对建筑增伤", 370, 6.3, 1050, 39, 97, 56, .5, 140,
     { altitude: 110, muzzle: 4, offset: 19 / 140, splash: 106, build: 1.35, missile: true });
-  add("fleet", "carrier", "无人母舰", "整队放飞 10 架，返舰回满耐久。全返整备 3 秒，每损失一架加 0.7 秒", 360, 6.1, 475, 31, 405, 32, 3, 152,
+  add("fleet", "carrier", "无人母舰", "10 架掠袭，对地投弹或对空三连射，越过目标再返舰回满耐久。整备 3 秒，每损失一架加 0.7 秒", 360, 6.1, 475, 31, 405, 32, 3, 152,
     { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2, slots:3,
-      droneCap:10, droneBuild:.7, droneHp:38, homing:true });
+      droneCap:10, droneBuild:.7, droneHp:32, wingRadius:38, gunRounds:3, gunInterval:.1 });
   add("fleet", "storm", "雷暴飞艇", "空地连锁闪电，扫荡密集编队", 325, 5.7, 350, 32, 245, 59, 1.3, 126,
     { altitude: 129, muzzle: 6, offset: 28 / 126, air: 1.1, effect: "tesla", inf: 1.25, armor: .8 });
   add("fleet", "support", "维修飞艇", "随队修复友军飞机和空舰，每秒恢复 32 点", 220, 4.3, 223, 53, 215, 0, 1, 124,
@@ -1783,7 +1783,8 @@
     u.moving = !!d.speed && !u.holding && front - mirror(u.side, u.x) > 68 && !rankAhead(s, u, d);
   }
 
-  const weapon = shot => shot.secondary ? def(shot).secondary : def(shot);
+  const wingBomb={...catalog.carrier,blast:true,splash:catalog.carrier.wingRadius};
+  const weapon = shot => shot.wingBomb ? wingBomb : shot.secondary ? def(shot).secondary : def(shot);
   const firepower = (s, side, d, damage=d.damage) =>
     damage * (s.units.some(ally => ally.side === side && ally.id === "radar" && !(ally.empUntil > s.time)) ? 1.15 : 1);
 
@@ -1839,7 +1840,7 @@
       u.firedUntil = s.time + 4;
       u.firedAt = victim.x ?? tx;
     }
-    const duration = d.bombCount ? .5 : u.id === "zeppelin" ? .58 : u.id === "carrier" ? .8
+    const duration = d.bombCount ? .5 : u.id === "zeppelin" ? .58
       : d.arc ? .39 + Math.abs(tx - x) / 820 : d.blast ? .09 + Math.abs(tx - x) / 1170
       : d.automatic ? .1 : d.missile ? .15 + Math.abs(tx - x) / 840
       : d.effect === "laser" || d.effect === "flame" ? .22 : .13;
@@ -1871,7 +1872,7 @@
     // Store the firing platform separately from the muzzle. A fast aircraft can
     // cross overhead between the moment of firing and the predicted intercept.
     const traceEnd = d.penetration ? groundRay(s,u.side,u.x,tx,d.penetration) : tx;
-    if(!d.droneCap || u.drones===d.droneCap)emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration,
+    emit(s, "shot", u, x, y, { tx:traceEnd, ty, duration,
       ...(visualFile(u)?{file:visualFile(u)}:{}),...(visualFile(victim)?{targetFile:visualFile(victim)}:{}), focus: u.focus || 0, automatic: !!d.automatic,
       ...(d.rammer ? {diveAngle:u.diveAngle || 0} : {}),
       ...(d.independentBarrels ? { barrel: u.round } : {}),
@@ -1883,18 +1884,7 @@
     if (d === def(u).secondary) shot.secondary = true;
     if (u.fixedTower || (u.line && u.id !== "base")) shot.fixedTower = u.fixedTower || u.line;
     if (jumps) shot.jumps = jumps;
-    // Wings have their own live trajectories. Their hits resolve by target ID.
-    if (homing && !d.droneCap) shot.seq = s.seq;
-    if(d.droneCap) {
-      u.drones--;
-      u.inFlight++;
-      // Match the flight clock exactly so rounding cannot turn a wing
-      // home a frame before its strike is resolved.
-      shot.due=(s.tick+Math.round(duration*FPS))/FPS;
-      shot.wingUid=s.nextUid++;
-      s.wings.push({uid:shot.wingUid,id:"drone",motherUid:u.uid,side:u.side,x,y,hp:d.droneHp,maxHp:d.droneHp,
-        dir:tx<x?-1:1,back:false,fromX:x,fromY:y,tx,ty,start:s.time,due:shot.due,targetUid:victim.uid});
-    }
+    if (homing) shot.seq = s.seq;
     if (d.penetration) shot.traceSeq = s.seq;
     if (d.effect === "flame" || d.effect === "rail") shot.origin = u.x;
     s.shots.push(shot);
@@ -1933,6 +1923,9 @@
       ty = 20;
     }
     if(d.droneCap){
+      s.lastCombat=s.time;
+      u.firedUntil=s.time+4;
+      u.firedAt=victim.x;
       // Split a sortie across nearby targets after assigning lethal force.
       const options=[victim];
       if(!u.focusUid && victim.hp<power*d.droneCap*1.2){
@@ -1946,8 +1939,13 @@
       for(let i=0;i<d.droneCap;i++){
         const v=options[index];
         const lane=i-(d.droneCap-1)/2;
-        launch(s,u,v,u.x+lane*11,y+(i%2)*9,v.x,v.y+12,power,null,d);
-        s.wings.at(-1).lane=lane;
+        const x=u.x+lane*(u.side?-10:10),y=u.y+12+(i%2)*8;
+        startPass(v);
+        u.drones--;
+        u.inFlight++;
+        s.wings.push({uid:s.nextUid++,id:"drone",motherUid:u.uid,side:u.side,x,y,hp:d.droneHp,maxHp:d.droneHp,
+          dir:v.x<u.x?-1:1,back:false,fromX:x,fromY:y,tx:v.x,ty:v.y,startTick:s.tick,targetUid:v.uid,
+          lane,power,rounds:0,cross:24+i%4});
         assigned+=Math.round(power*(d[targetClass(v)]||1));
         if(assigned>=v.hp){index=(index+1)%options.length;assigned=0;}
       }
@@ -2365,7 +2363,7 @@
     build:[1,1,1,1,.75,.55,.40,.30,.20,.10],
     air:[1,1,.85,.70,.55,.40,.30,.20]
   };
-  const explosive=d=>!!(d.blast || d.rammer || d.id==="bomber" || d.id==="zeppelin" ||
+  const explosive=d=>!!(d.wingRadius || d.blast || d.rammer || d.id==="bomber" || d.id==="zeppelin" ||
     (d.splash && (!d.effect || d.effect==="missile")));
   function resolve(s, shot) {
     const d = weapon(shot);
@@ -2390,7 +2388,7 @@
       }
       return;
     }
-    const hit = shot.burst?.ram ? {ram:true,radius:d.ramRadius} : {automatic:!!d.automatic};
+    const hit = shot.burst?.ram ? {ram:true,radius:d.ramRadius} : {automatic:!!d.automatic || (shot.id==="carrier" && shot.air)};
     if (d.blast) hit.radius = d.splash;
     let closest = Infinity;
     // Use the visible body under the impact point, before damage or knockback.
@@ -2547,17 +2545,9 @@
     if (arrivals.length) s.blasts = [];
     for (let i = 0; i < arrivals.length;) {
       const due = arrivals[i].due;
-      // Decide which strikes are still active before resolving the entire
-      // volley. Only an earlier loss of the aircraft or ship cancels a hit.
-      for(let j=i;j<arrivals.length && arrivals[j].due===due;j++){
-        const shot=arrivals[j];
-        if(!shot.wingUid)continue;
-        shot.cancelled=!s.wings.some(w=>w.uid===shot.wingUid && w.hp>0 && !w.back) ||
-          !s.units.some(u=>u.uid===shot.sourceUid && u.hp>0);
-      }
       do {
         const shot=arrivals[i++];
-        if(!shot.cancelled && !intercept(s,shot))resolve(s,shot);
+        if(!intercept(s,shot))resolve(s,shot);
       } while (i < arrivals.length && arrivals[i].due === due);
       for (const blast of s.blasts) resolve(s,blast);
       s.blasts.length = 0;
@@ -3532,7 +3522,7 @@
     const {time,tick,winner,seq,supply} = s;
     const wings=s.wings.filter(w=>visible(s,side,w)).map(w=>{
       const {id,uid,x,y,hp,maxHp,side:owner,dir,back}=w;
-      return {id,uid,x,y,hp,maxHp,side:owner,dir,back};
+      return {id,uid,x,y,hp,maxHp,side:owner,dir,back,bank:w.bank};
     });
     const view = {time,tick,winner,seq,supply,units,wings,teams,events,control:s.control,economy:economySnapshot(s)};
     if(s.variant)Object.assign(view,objectives(s));
@@ -3566,19 +3556,59 @@
     const units=new Map([...s.teams,...s.units].map(u=>[u.uid,u]));
     for(const w of s.wings){
       const ship=units.get(w.motherUid);
-      if(!ship || ship.hp<=0){w.hp=0;continue;}
+      if(!ship || ship.hp<=0 || w.hp<=0){w.hp=0;continue;}
       const target=units.get(w.targetUid);
-      if(!w.back && (ship.retreating || !target || target.returning || s.time>w.due+1e-8)){
+      const age=s.tick-w.startTick;
+      const valid=target && target.hp>0 && !target.returning && visible(s,w.side,target);
+      // Abort before weapons release if the target disappears. Once committed,
+      // finish the overflight even if the payload destroys the target.
+      if(!w.back && (ship.retreating || (!valid && !w.rounds) || age>=w.cross+9)){
         w.back=true;
         w.fromX=w.x;w.fromY=w.y;
-        w.start=s.time;w.due=s.time+1.2;
+        w.start=s.time;w.due=(s.tick+33)/FPS;
       }
-      const p=Math.min(1,(s.time-w.start)/(w.due-w.start));
-      const x=w.back?ship.x:target.x;
-      const y=w.back?ship.y+12:Math.max(54,target.y+32);
-      w.dir=x<w.x?-1:1;
-      w.x=w.fromX+(x-w.fromX)*p+Math.sin(Math.PI*p)*(w.lane||0)*7;
-      w.y=w.fromY+(y-w.fromY)*p+Math.sin(Math.PI*p)*((w.back?30:18)+(w.lane||0)*7);
+      if(w.back){
+        const p=Math.min(1,(s.time-w.start)/(w.due-w.start));
+        w.dir=ship.x<w.fromX?-1:1;
+        w.bank=Math.max(0,1-p*5);
+        w.x=w.fromX+(ship.x-w.fromX)*p*p;
+        w.y=w.fromY+(ship.y+12-w.fromY)*p+Math.sin(Math.PI*p)*(34+w.lane*4);
+        continue;
+      }
+      if(valid && age<=w.cross){
+        w.tx=target.x;
+        w.ty=target.y;
+      }
+      const p=Math.min(1,age/w.cross);
+      const turn=Math.max(0,(age-w.cross)/9);
+      const limit=s.range?WIDTH/2+2600:mapEnd(s,0);
+      const left=s.range?WIDTH/2-2600:mapStart(s,0);
+      // Cross the aim point before banking. A quarter sine eases forward
+      // speed to zero while the wing climbs into its return lane.
+      w.bank=turn;
+      const over=(97+w.lane*5)*Math.sin(Math.PI*turn/2);
+      w.x=Math.min(limit,Math.max(left,w.fromX+(w.tx-w.fromX)*p+w.dir*over));
+      w.y=w.fromY+(Math.max(85,w.ty+21)-w.fromY)*p+Math.sin(Math.PI*p)*23+
+        w.lane*7*p+turn*42;
+      if(!valid || age>=w.cross)continue;
+      const d=catalog.carrier,air=!!target.y;
+      if(w.rounds && w.strafing!==air)continue;
+      const trigger=air?w.cross-11+w.rounds*Math.round(d.gunInterval*FPS):w.cross-7;
+      if(age!==trigger || w.rounds>=(air?d.gunRounds:1))continue;
+      w.strafing=air;
+      w.rounds++;
+      const ticks=air?3:7,duration=ticks/FPS;
+      // A released round remains live after interception or recall.
+      const goal=travelGoal(target)??target.station;
+      const dir=goal!==undefined?Math.sign(goal-target.x):target.side?-1:1;
+      const lead=!air && (target.moving || goal!==undefined) && !(target.empUntil>s.time)?
+        Math.min(duration*(target.convoy?78:def(target).speed)*(target.slowUntil>s.time ? .45 : 1),
+          goal===undefined?Infinity:Math.abs(goal-target.x)):0;
+      const tx=Math.max(left,Math.min(limit,target.x+dir*lead)),ty=air?target.y+12:0;
+      const shot={id:"carrier",side:w.side,uid:target.uid,sourceUid:ship.uid,x:tx,y:ty,air,
+        power:air?w.power/d.gunRounds:w.power,due:(s.tick+ticks)/FPS,wingBomb:!air};
+      s.shots.push(shot);
+      emit(s,"shot",{...shot,uid:w.uid},w.x,w.y,{tx,ty,duration,flyover:true,automatic:air});
     }
     for (const w of s.wings) s.units.push(w);
   }

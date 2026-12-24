@@ -7,7 +7,7 @@ Object.assign(NightfrontEN, {
   "整备 3～10 秒": "Refit 3–10s",
   "超重装甲吸引塔火，低伤单发穿甲弹，无溅射。仅对地": "Heavy hull draws turret fire. Weak single-target shells, ground only.",
   "掠袭投下 3 枚轻弹，掩护最前方友军。烟内己方地面单位和建筑减伤 30%，持续 5 秒": "Drops 3 light bombs and covers the foremost ally. Allied ground units and structures in smoke take 30% less damage for 5s.",
-  "整队放飞 10 架，返舰回满耐久。全返整备 3 秒，每损失一架加 0.7 秒": "Launches 10 drones. Full heal on return. Refit takes 3s plus 0.7s per loss.",
+  "10 架掠袭，对地投弹或对空三连射，越过目标再返舰回满耐久。整备 3 秒，每损失一架加 0.7 秒": "10 drones bomb ground targets or fire 3 shots at aircraft. They fly past, bank and heal at the carrier. Refit takes 3s plus 0.7s per loss.",
   "抵近悬停，每 0.5 秒投一枚范围炸弹，对建筑增伤": "Hovers to drop an area bomb every 0.5s. Bonus against buildings.",
   "驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒": "Smoke every 10s on guard or contact. Ground troops on both sides take 30% less direct fire for 5s.",
   "烟幕工兵": "Smoke Squad",

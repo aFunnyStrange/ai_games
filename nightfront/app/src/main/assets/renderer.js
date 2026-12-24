@@ -223,8 +223,8 @@
   }
 
   function shot(e,age,side) {
-    // A carrier shot marks launch only. Live wings can turn back or be intercepted.
-    if(e.id==="carrier")return;
+    // Older snapshots also mark takeoff. Only draw actual wing ordnance.
+    if(e.id==="carrier" && !e.flyover)return;
     const d=Sim.catalog[e.id];
     const effect=d?.effect;
     if(e.automatic || d?.automatic){
@@ -237,7 +237,7 @@
     const x=e.x,y=-elevation(e.y)-depthOf(e),tx=e.tx,ty=-elevation(e.ty)-(e.targetFile||0)*12,dx=tx-x,dy=ty-y;
     const p=age/duration;
     c.save();
-    if((e.id==="bomber"||e.id==="veil") || e.id==="zeppelin"){
+    if(e.flyover || (e.id==="bomber"||e.id==="veil") || e.id==="zeppelin"){
       fallingBomb(x,y,dx,dy,p);
     }else if(effect==="flame"){
       // Moving tongues of flame taper at the nozzle and spread along the ground.
@@ -1158,8 +1158,12 @@
       c.save();
       c.translate(x,y);
       c.scale(dir,1);
+      if(u.bank){
+        c.rotate(-.63*u.bank);
+        c.scale(1-.58*u.bank,1);
+      }
       stroke(-7,-5,-25,-4,u.back?"#94caffbf":"#ffe9b69c",1.6);
-      Art.draw(c,"drone",0,28,t+u.uid*.52,true,0,true);
+      Art.draw(c,"fighter",0,32,t+u.uid*.52,true,0,true);
       disk(c,2,-4,1.9,color[team]);
       c.restore();
     }

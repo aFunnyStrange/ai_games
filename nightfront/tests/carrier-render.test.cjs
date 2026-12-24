@@ -30,7 +30,7 @@ function fixture() {
   const {Art,Renderer,Sim} = env;
   env.Art = {...Art, draw(...args) {
     model = args[1];
-    if (model === "drone") trace.wings.push([...origin,dir]);
+    if (model === "fighter") trace.wings.push([...origin,dir]);
     Art.draw(...args);
     model = null;
   }};

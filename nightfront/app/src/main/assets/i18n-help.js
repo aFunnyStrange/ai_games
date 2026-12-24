@@ -2,7 +2,7 @@
 Object.assign(NightfrontEN, {
   "战场托管":"Battle assist",
   "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
-  "占 3 格，整队出动 10 架，防空可拦截。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。":"Uses 3 slots. Launches 10 interceptible drones together. Survivors fully heal on docking. Refit takes 3s plus 0.7s per loss, up to 10s. Teal slots show stock, arrows show sorties and gold shows refit.",
+  "占 3 格，10 架掠袭。每架对地投 1 弹，对空扫射 3 发，越过目标再折返，途中可被击落。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。":"Uses 3 slots. Each of 10 drones drops one ground bomb or fires three rounds at aircraft, then banks past its target. AA can intercept both ways. Survivors fully heal on docking. Refit takes 3s plus 0.7s per loss, up to 10s. Teal slots show stock, arrows show sorties and gold shows refit.",
   "掠袭机分批出击":"Time your air raid",
   "先点「主力出击」。等「掠袭出击」亮起建议提示再点，战斗机先接触防空，轰炸机跟进投弹。":"Tap Main Push first. When Launch now lights up, tap Air Raid. Fighters draw AA fire before the Bombers arrive.",
   "提示只供参考，随时可以起飞。再次点掠袭只派待命战机，已出击的飞机继续往返。":"Launch at any time. Air Raid only sends ready jets. Those already flying continue their runs.",

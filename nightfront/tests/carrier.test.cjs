@@ -76,7 +76,13 @@ for(const side of [0,1]) {
     assert.equal(Sim.sectorStatus(s,side,7).kind,"empty");
     assert.equal(team.buildEdge,edge);
     assert.equal(team.queue.length,0);
-    Sim.step(s,.2+tick);
+    Sim.step(s,.4);
+    assert(s.wings.every(w=>!w.back && local(side,w.x)>local(side,target.x)));
+    const drops=s.events.filter(e=>e.flyover);
+    assert.equal(drops.length,10);
+    assert.equal(new Set(drops.map(e=>e.uid)).size,10);
+    assert(drops.every(e=>!e.automatic && local(side,e.x)<local(side,target.x)));
+    Sim.step(s,.25);
     assert.equal(target.hp,target.maxHp-320);
     assert.equal(team.stats.byUnit.carrier,320);
     assert(wing.back);
@@ -101,7 +107,14 @@ for(const side of [0,1]) {
   test("side "+side+" hits air, keeps a single sortie and recalls during withdrawal",()=>{
     const {s,ship,target}=matchup(side,"airship");
     Sim.step(s,1);
-    assert(target.hp<target.maxHp);
+    assert.equal(target.maxHp-target.hp,240);
+    const bursts=s.events.filter(e=>e.flyover && e.automatic);
+    assert.equal(bursts.length,30);
+    for(const w of s.wings){
+      const ticks=bursts.filter(e=>e.uid===w.uid).map(e=>Math.round(e.time*30));
+      assert.deepEqual(ticks,[ticks[0],ticks[0]+3,ticks[0]+6]);
+      assert(local(side,w.x)>local(side,target.x));
+    }
     assert.equal(s.wings.length,10);
     const sent=new Set(s.wings.map(w=>w.uid));
     assert.equal(sent.size,10);
@@ -139,7 +152,7 @@ for(const side of [0,1]) {
     const {s,ship,target}=matchup(side,"flakTower");
     const enemy=s.teams[1-side], own=s.teams[side];
     const start=Math.floor(s.time),gold=enemy.gold;
-    Sim.step(s,2.2);
+    Sim.step(s,2.5);
     assert(ship.drones<10);
     assert.equal(ship.inFlight,0);
     assert.equal(ship.refit,3+.7*(10-ship.drones));
@@ -165,21 +178,27 @@ test("destroying the mother ship cancels its flight and pending damage",()=>{
   assert.equal(s.teams[0].stats.losses,1);
 });
 
-test("an earlier lethal missile cancels the strike, while simultaneous hits land together in either queue order",()=>{
-  for(const early of [0,.001]) for(const first of [true,false]) {
+test("interception or recall after release cannot cancel airborne bombs",()=>{
+  for(const action of ["recall","killWing","killShip"]){
     const {s,ship,target}=matchup(0);
-    Sim.step(s,tick);
-    const strike=s.shots.find(p=>p.wingUid===s.wings[0].uid);
-    const missile={id:"sam",uid:ship.uid,side:1,x:ship.x,y:ship.y,air:true,
-      power:ship.maxHp+1,due:strike.due-early};
-    if(first) s.shots.unshift(missile);
-    else s.shots.push(missile);
-    Sim.step(s,.8+tick);
-    assert.equal(ship.hp,0);
-    assert.equal(s.wings.length,0);
-    assert.equal(target.maxHp-target.hp,early ? 0 : card.damage*10,
-      "lethal missile leads by "+early+" seconds, inserted first "+first);
+    Sim.step(s,21*tick);
+    assert.equal(s.shots.filter(p=>p.wingBomb).length,10);
+    assert.equal(target.hp,target.maxHp);
+    if(action==="recall")order(s,0,{type:"retreat"});
+    else if(action==="killWing")s.wings.forEach(w=>w.hp=0);
+    else ship.hp=0;
+    Sim.step(s,.5);
+    assert.equal(target.maxHp-target.hp,320);
   }
+});
+
+test("recalling a flight before weapons release cancels the attack",()=>{
+  const {s,target}=matchup(0);
+  Sim.step(s,.4);
+  order(s,0,{type:"retreat"});
+  Sim.step(s,2);
+  assert.equal(target.hp,target.maxHp);
+  assert.equal(s.wings.length,0);
 });
 
 for(const lost of [0,3,10])test("sortie replaces "+lost+" losses and refits before relaunch",()=>{
@@ -187,7 +206,7 @@ for(const lost of [0,3,10])test("sortie replaces "+lost+" losses and refits befo
   Sim.step(s,tick);
   const first=s.wings.map(w=>w.uid);
   assert.equal(first.length,10);
-  Sim.step(s,1);
+  Sim.step(s,1.25);
   assert(s.wings.every(w=>w.back));
   s.wings.forEach((w,i)=>w.hp=i<lost?0:1);
   for(let i=0;i<40 && s.wings.length;i++)Sim.step(s,tick);
