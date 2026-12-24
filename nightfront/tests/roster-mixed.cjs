@@ -344,15 +344,17 @@ function print({settings,summary,marginals}) {
 async function main() {
   const {values:v} = parseArgs({options:{
     assets:{type:"string"},jobs:{type:"string",default:String(Math.min(4,availableParallelism()))},
-    json:{type:"boolean"},help:{type:"boolean",short:"h"},ids:{type:"string"},vs:{type:"string"},
+    escorted:{type:"boolean"},json:{type:"boolean"},help:{type:"boolean",short:"h"},ids:{type:"string"},vs:{type:"string"},
     distances:{type:"string",default:"240,600"},seconds:{type:"string",default:"24"},
   }});
   if (v.help) {
     console.log("node tests/roster-mixed.cjs [--assets 目录] [--jobs 1..4] [--json]");
+    console.log("--escorted 用一艘防空巡舰替换穿甲与干扰的两班坦克杀手，保留相同对手。");
     console.log("默认 14 编队交叉、两种底队逐一替补、空位消融。--ids medic,flak 仅筛选替补兵种。");
     console.log("--vs "+opponents.join(",")+" 选替补对手。--distances 240,600 --seconds 24 适用于所有组合。");
     return;
   }
+  if(v.escorted) choices.pierce=["穿甲与干扰 · 巡舰护航","tank breaker breaker hunter psychic bastion"];
   const jobs = Number(v.jobs), seconds = Number(v.seconds);
   const distances = [...new Set(v.distances.split(",").map(Number))];
   const ids = v.ids ? [...new Set(v.ids.split(","))] : null;

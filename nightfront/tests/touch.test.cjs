@@ -680,7 +680,7 @@ test("LAN waits without starting either simulation, supports cancellation and st
   g.action("ready");
   g.action("ready"); // no double submission while waiting for the host's reply
   assert.equal(g.$(readyButton).disabled,true);
-  assert.deepEqual(g.room.sent,[{type:"ready",ready:true}]);
+  assert.deepEqual(g.room.sent,[{type:"wingCodec",version:1},{type:"ready",ready:true}]);
   transfer(g,h);
   transfer(h,g);
   assert.equal(g.$(readyButton).textContent,"取消准备");
@@ -714,6 +714,31 @@ test("LAN waits without starting either simulation, supports cancellation and st
   g.wait(100);
   assert.ok(h.state.time>0);
   assert.equal(g.state.time,h.state.time);
+});
+
+test("negotiated wing snapshots round-trip full coordinates, health, bank and heading",()=>{
+  const h=enterRoom("host"), g=enterRoom(true);
+  transfer(h,g);
+  g.action("ready");
+  transfer(g,h);
+  h.action("ready");
+  transfer(h,g);
+  const {sim}=h;
+  const rows=[[{id:"carrier",count:4,x:155}],[{id:"carrier",count:4,x:155}]];
+  const ships=sim.training(rows).units;
+  h.state.units=ships.map(u=>({...u,uid:h.state.nextUid++,cooldown:0}));
+  h.wait(100);
+  const packet=h.room.sent.at(-1);
+  assert.equal(packet.s.wingCodec,1);
+  assert.equal(packet.s.wings.length,80);
+  assert(packet.s.wings.every(w=>Array.isArray(w) && w.length===8));
+  transfer(h,g);
+  g.wait(100);
+  assert.equal(g.room.closed,0);
+  assert.deepEqual(JSON.parse(JSON.stringify(g.state.wings)),JSON.parse(JSON.stringify(sim.playerView(h.state,1).wings)));
+  packet.s.wings[0][1]="invalid";
+  g.room.receive(packet);
+  assert.equal(g.room.closed,1);
 });
 
 test("host ignores early commands, invalid ready flags and late lobby packets including from an MCP guest",()=>{
@@ -836,6 +861,7 @@ function joinFullMatch(game, action) {
     close() {}, join(ip) { assert.equal(ip, address); },
     send(text) {
       const order = JSON.parse(text);
+      if(order.type==="wingCodec"){assert.equal(order.version,1);return;}
       if(order.type==="ready") {
         assert.equal(order.ready,true);
         game.lanEvent("message",JSON.stringify({type:"lobby",ready:[true,true]}));

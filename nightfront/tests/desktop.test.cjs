@@ -186,7 +186,7 @@ test("standalone browsers exchange codes at their own pace and then use the norm
   g.lanEvent("connected","");
   g.receive(h.sent.shift());
   g.action("ready");
-  h.receive(g.sent.shift());
+  while(g.sent.length)h.receive(g.sent.shift());
   h.action("ready");
   h.sent.forEach(g.receive);
   assert.equal(g.$("#match").hidden,false);

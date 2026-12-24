@@ -16,14 +16,14 @@ const roles = {
   "战术控制": ["psychic","cryo"],
   "自爆突击": ["sapper","ram","kamikaze"],
   "机动装甲": ["scout","apc"],
-  "重装突击": ["tank","behemoth","apocalypse"],
+  "重装突击": ["tank","behemoth","apocalypse","maus"],
   "范围压制": ["inferno","coil","prismTank"],
   "防空拦截": ["flak","fighter","bastion"],
   "空中火力": ["drone","heli","gunship","storm","carrier"],
-  "对地轰炸": ["bomber","airship","zeppelin","fortress"],
-  "战场支援": ["medic","support"],
+  "对地轰炸": ["bomber","veil","airship","zeppelin","fortress"],
+  "战场支援": ["medic","support","engineer","listener"],
 };
-const escorts = { medic:"heavy", support:"heli" };
+const escorts = { medic:"heavy", support:"heli", listener:"howitzer" };
 const precision = x => Math.round(x * 100) / 100;
 const average = (rows, fn) => rows.length ? precision(rows.reduce((n,r) => n+fn(r),0)/rows.length) : null;
 const fps = 30, seed = 141, minimumSpend = 94, frontage = 880;
@@ -68,6 +68,7 @@ function deploy(sim, s, side, unit, batches, distance) {
       for (let i=0;i<(d.squad || 1);i++) {
         const u = { uid:s.nextUid++, side, id, y:d.altitude, hp:d.hp, maxHp:d.hp,
           holding:true, moving:false, cooldown:.25 + i*.1 };
+        if (d.droneCap) Object.assign(u,{drones:d.droneCap,inFlight:0,rebuild:0});
         if (d.squad) u.squadId = squadId;
         formation.push(u);
       }

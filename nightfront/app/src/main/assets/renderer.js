@@ -383,13 +383,13 @@
     c.restore();
   }
 
-  function effects(s,side) {
+  function effects(s,side,events) {
     const center=local(pan,side), radius=viewport()/2+145;
     let clouds;
     // At the army limit a single wave can release 720 bombs. Coalesce
     // simultaneous, overlapping effects only. Never edit the simulation queue.
     const clusters=s.events.length>160?new Set():null;
-    for (const e of s.events) {
+    for (const e of events) {
       if (Math.abs(e.x-center)>radius && (e.tx==null ||
           (e.tx-center)*(e.x-center)>0 && Math.abs(e.tx-center)>radius)) continue;
       const age=s.time-e.time;
@@ -1143,15 +1143,34 @@
 
   // Wings are combat effects for input purposes. Keep them outside the unit
   // list used for picking, formations and selection bounds.
+  // Four tiny, transparent sprites replace hundreds of path builds. Keep
+  // bank angle, position and heading per plane; only the silhouette is shared.
+  const wingSprites=[];
+  function wingSprite(team,back){
+    const key=team*2+Number(!!back);
+    if(wingSprites[key])return wingSprites[key];
+    const sprite=document.createElement("canvas");
+    sprite.width=96;sprite.height=64;
+    const ctx=sprite.getContext("2d");
+    ctx.setTransform(2,0,0,2,56,48);
+    ctx.strokeStyle=back?"#94caffbf":"#ffe9b69c";
+    ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(-7,-5);ctx.lineTo(-25,-4);ctx.stroke();
+    Art.draw(ctx,"fighter",0,32,0,true,0,true);
+    disk(ctx,2,-4,1.9,color[team]);
+    return wingSprites[key]=sprite;
+  }
   function carrierWings(s,side,t,half) {
     if(!s.wings?.length)return;
     const overlap=s.wings.length>24?new Set():null;
+    const dense=s.wings.length>=100 && document.createElement;
     for(const u of s.wings) {
       const x=local(u.x,side);
       if(u.hp<=0 || Math.abs(x-pan)>half+32 || !Sim.visible(s,side,u))continue;
       const y=-elevation(u.y), team=u.side^side, dir=side?-u.dir:u.dir;
       if(overlap) {
-        const key=[team,dir,u.back,Math.round(x/5),Math.round(y/4)].join("/");
+        const group=team*4+(dir>0?2:0)+(u.back?1:0);
+        const key=(group*16384+Math.round(x/(dense?10:5)))*4096+Math.round(y/(dense?7:4));
         if(overlap.has(key))continue;
         overlap.add(key);
       }
@@ -1162,9 +1181,12 @@
         c.rotate(-.63*u.bank);
         c.scale(1-.58*u.bank,1);
       }
-      stroke(-7,-5,-25,-4,u.back?"#94caffbf":"#ffe9b69c",1.6);
-      Art.draw(c,"fighter",0,32,t+u.uid*.52,true,0,true);
-      disk(c,2,-4,1.9,color[team]);
+      if(dense)c.drawImage(wingSprite(team,u.back),-28,-24,48,32);
+      else {
+        stroke(-7,-5,-25,-4,u.back?"#94caffbf":"#ffe9b69c",1.6);
+        Art.draw(c,"fighter",0,32,t+u.uid*.52,true,0,true);
+        disk(c,2,-4,1.9,color[team]);
+      }
       c.restore();
     }
   }
@@ -1246,7 +1268,8 @@
     const units=[...s.teams.filter(t=>t.side!==s.attacker),...buildings,...troops];
     if(inspected)units.push(inspected);
     const firing=new Map();
-    for(const e of s.events){
+    const events=Sim.displayEvents(s,side);
+    for(const e of events){
       if(e.type==="shot" && s.time-e.time<.52 && Math.abs(map(e.x)-pan)<half+185 && Sim.eventVisible(s,side,e) &&
           !["tesla","prism"].includes(Sim.catalog[e.id]?.effect)){
         firing.set(e.uid,e);
@@ -1443,7 +1466,7 @@
       if(team.strike)strikePass(team.strike,s.time-team.strike.start,team.side^side);
     }
     if(side) {c.translate(Sim.WIDTH,0); c.scale(-1,1);}
-    effects(s,side);
+    effects(s,side,events);
     c.restore();
     if(squad?.box) {
       const {x1,x2,y1,y2}=squad.box, f=800/innerHeight;

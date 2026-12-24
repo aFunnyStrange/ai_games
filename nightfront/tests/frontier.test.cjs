@@ -68,9 +68,12 @@ test("switch resets economy and orders, carries report and scores net loss",()=>
   s.teams[0].stats.damage=70;
   s.units.find(u=>u.line===3).hp-=400;
   jump(s,479+29/30);
-  assert.ok(Math.abs(s.first.damage-400/6400)<1e-9);
+  assert.ok(Math.abs(s.first.damage-400/4700)<1e-9);
   assert.equal(s.attacker,1);assert.equal(s.time,0);assert.equal(s.winner,null);
   assert.equal(s.teams[0].gold,500);
+  assert.equal(s.teams[1].gold,1100);
+  assert.equal(s.teams[1].income,33);
+  assert.equal(Sim.productionRate(s,1),1.7);
   assert.ok(s.units.every(u=>u.uid>=old));
   assert.equal(Sim.playerView(s,1).report,undefined);
   jump(s,479+29/30);

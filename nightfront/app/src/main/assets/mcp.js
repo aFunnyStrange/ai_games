@@ -228,7 +228,7 @@
         if(typeof params?.protocolVersion!=="string")return fail(id,-32602,"Missing protocolVersion");
         phase="negotiated";
         return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.12.1"},
+          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.12.2"},
           instructions:fairPlay+" "+(solo?"You control the human seat against the built-in AI. Observe first. If in lobby, call ready with ready=true. Stop at finished.":
             (attached?"Observe your seat and host or join when disconnected. ":"Join an existing room. ")+"Ready your seat when both players arrive.")});
       }

@@ -7,6 +7,7 @@ import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
@@ -19,6 +20,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.WebMessage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -35,9 +37,15 @@ public final class MainActivity extends Activity {
     private boolean exporting;
     private WebView game;
     private Room room;
-    private final LanLink link = new LanLink((type, data) -> runOnUiThread(() ->
-        script("window.lanEvent && lanEvent(" + JSONObject.quote(type) + "," +
-            JSONObject.quote(data) + ")")));
+    // Send data, not a different JavaScript program for each snapshot. All
+    // LAN events share one ordered channel. file: has an opaque origin, so
+    // only post while the bundled, navigation-locked document is active.
+    private final LanLink link = new LanLink((type, data) -> runOnUiThread(() -> {
+        if (game != null && GAME_URL.equals(game.getUrl())) {
+            game.postWebMessage(new WebMessage("nightfront/" + type + "\n" +
+                    (data == null ? "" : data)), Uri.EMPTY);
+        }
+    }));
 
     private final class Room {
         private final LocalMcp mcp = new LocalMcp(this::mcpEvent);

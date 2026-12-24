@@ -4,7 +4,7 @@ Object.assign(NightfrontEN,{
   "驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。":"Squads cover both sides against direct fire every 10s on guard or contact. Smoke bombers cover friendly front-line troops and buildings against all hits. Both reduce damage by 30% for 5s within 100. No stacking.",
   "停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。": "Park for 3s. Arc impacts nearby reveal a 240-wide area. Tap Artillery to inspect it. Fog remains.",
   "每 4 秒拦下落点距塔 245 以内的一发抛射弹，连续齐射可以突破拦截。": "Stops one arcing shell landing within 245 every 4s. A salvo can overwhelm it.",
-  "房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。只需突破末线双塔即可攻打基地，换边重置经济和部队。": "Host attacks first. Each side has two screens and eight minutes. Fight for supplies in the center and destroy both towers to expose HQ. Troops and gold reset.",
+  "房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。攻方额外获得 600 初始金币、每秒 18 金币和 0.5 倍基础产速。击毁末线双塔后进攻基地，换边重置。": "Host attacks first. Each side has two screens and eight minutes. Attackers get 600 extra gold, +18 gold/s and +0.5× base production. Destroy both towers to expose HQ. Sides reset.",
   "点比分定位可见的金色菱形撤离车。第 28、88、148 秒发车。护送两辆抵达基地，或追击并摧毁两辆。": "Tap the score to find visible gold-diamond trucks. Departures at 28, 88 and 148s. Escort two home or destroy two.",
   "固定版本、种子、预算与五波敌军。禁空军和经济建筑。用战报对比基地耐久、用时和损失。": "Same version, seed, budget and five enemy waves. No air or industry. Compare HQ HP, time and losses in reports.",
   "攻守换边赛": "Switch Sides",

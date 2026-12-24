@@ -28,6 +28,7 @@ function trial(gun,enemy,distance,side,spacing=0) {
     const x=mid+(owner?1:-1)*depth;
     const u={id:d.id,uid:s.nextUid++,side:owner,x,y:d.altitude,hp:d.hp,maxHp:d.hp,
       holding:!!d.speed,moving:false,cooldown:.25};
+    if (d.droneCap) Object.assign(u,{drones:d.droneCap,inFlight:0,rebuild:0});
     if (!d.speed) u.slot=owner?sim.WIDTH-x:x;
     if (squadId) u.squadId=squadId;
     s.units.push(u);

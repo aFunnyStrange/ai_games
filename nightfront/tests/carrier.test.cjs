@@ -314,3 +314,20 @@ test("both players at the carrier cap can sustain simultaneous sorties within LA
   }
   assert(peak===ships*20,"each carrier launches a full squadron");
 });
+
+test("dense tracers merge only in a visible presentation, never in live combat",()=>{
+  const s=Sim.create({ai:false,seed:471});
+  s.teams[1].sightBands=[{left:center-8,right:center+8}];
+  const shot={id:"carrier",type:"shot",side:0,x:center,y:175,time:0,flyover:true,
+    automatic:true,duration:.1,tx:center,ty:120};
+  s.events=Array.from({length:200},(_,seq)=>({...shot,seq,x:seq?center:center+10}));
+  s.events.push({...shot,seq:200,side:1},{...shot,seq:201,ty:20},
+    {...shot,seq:202,type:"wingLoss"},{...shot,seq:203,id:"fighter"});
+  const before=JSON.stringify(s);
+  assert.deepEqual(Sim.playerView(s,1).events.map(e=>e.seq),[1,200,201,202,203]);
+  assert.equal(JSON.stringify(s),before);
+  s.time=.2;
+  assert.deepEqual(Sim.displayEvents(s,1).map(e=>e.seq),[202,203]);
+  s.events=[shot,{...shot,seq:2}];
+  assert.equal(Sim.displayEvents(s,1).length,2);
+});

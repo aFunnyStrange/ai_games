@@ -43,7 +43,7 @@
   $("#keyboard").hidden=!desktop;
 
   let s=null, side=0, mode="home", page="", started=false, paused=false, finished=false;
-  let lobby=null, mapChoice;
+  let lobby=null, mapChoice, compactWings=false;
   const mission=(attacker,side)=>attacker==="swap"?"攻守换边赛":attacker==="trial"?"同题挑战 01":
     attacker==="escort" || attacker==="pursuit" ? Sim.scenario(attacker).attacker===side?"断后追击":"断后护送":
     attacker==="relay"?"中继站争夺":attacker===undefined?"经典对战":attacker===side?"限时进攻":"限时防守";
@@ -245,7 +245,7 @@
         ["烟幕工兵","驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。"],
         ["反炮兵侦测车","停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。"],
         ["拦截炮塔","每 4 秒拦下落点距塔 245 以内的一发抛射弹，连续齐射可以突破拦截。"],
-        ["攻守换边赛","房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。只需突破末线双塔即可攻打基地，换边重置经济和部队。"],
+        ["攻守换边赛","房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。攻方额外获得 600 初始金币、每秒 18 金币和 0.5 倍基础产速。击毁末线双塔后进攻基地，换边重置。"],
         ["断后护送","点比分定位可见的金色菱形撤离车。第 28、88、148 秒发车。护送两辆抵达基地，或追击并摧毁两辆。"],
         ["同题挑战 01","固定版本、种子、预算与五波敌军。禁空军和经济建筑。用战报对比基地耐久、用时和损失。"],
         ["中继站争夺","点比分定位中继站。首班进圈的步兵会驻守，再次下令可穿过。地面部队能干扰接通，自爆队和飞机不占点。"],
@@ -847,6 +847,7 @@
     dismiss();
     if(which==="solo")stopMcp();
     usedMcp=!!agent?.port;
+    compactWings=which==="host" && !!lobby?.compactWings;
     lobby=null;
     mode=which;
     side=which==="guest"?1:0;
@@ -1320,10 +1321,28 @@
     lobbyHud();
   }
   function sendState() {
-    Room.send(JSON.stringify({type:"state",s:Sim.playerView(s,1)}));
+    const view=Sim.playerView(s,1);
+    // Ordered, reliable LAN transport. A legacy guest never opts into tuples.
+    if(compactWings && view.wings.length>=32){
+      view.wingCodec=1;
+      view.wings=view.wings.map(w=>[w.uid,w.x,w.y,w.hp,w.side,w.dir,w.back,w.bank]);
+    }
+    Room.send(JSON.stringify({type:"state",s:view}));
     lastSend=performance.now();
   }
   function validState(v) {
+    if(v?.wingCodec===1){
+      if(!Array.isArray(v.wings) || v.wings.length>2*Sim.MAX_ARMY*Sim.catalog.carrier.droneCap/Sim.catalog.carrier.slots)return false;
+      for(let i=0;i<v.wings.length;i++){
+        const row=v.wings[i];
+        if(!Array.isArray(row) || row.length!==8)return false;
+        const [uid,x,y,hp,side,dir,back,bank]=row;
+        if(!Number.isSafeInteger(uid) || typeof back!=="boolean" ||
+           (bank!==null && (!Number.isFinite(bank) || bank<0 || bank>1)))return false;
+        v.wings[i]={id:"drone",uid,x,y,hp,maxHp:Sim.catalog.carrier.droneHp,side,dir,back,bank:bank??undefined};
+      }
+      delete v.wingCodec;
+    }
     const pos=u=>Number.isFinite(u.x)&&Number.isFinite(u.y)&&[0,1].includes(u.side);
     return Number.isFinite(v?.time) && Array.isArray(v.teams?.[1]?.sightBands) &&
       v.teams[1].sightBands.every(b=>Number.isFinite(b.left)&&Number.isFinite(b.right)&&b.left<=b.right&&b.left>=0&&b.right<=Sim.WIDTH) &&
@@ -1346,6 +1365,14 @@
         Array.isArray(b.queue)&&b.queue.length<=Sim.MAX_QUEUE&&b.queue.every(q=>typeof q.id==="string"&&Sim.catalog[q.id])) &&
       Sim.matchesScenario(v,lobby?lobby.attacker:s?.relay?"relay":s?.variant??s?.attacker) && v.winner===Sim.outcome(v) &&
       Array.isArray(v.events) && v.events.length<1600 && v.events.every(pos);
+  }
+  // Android WebView posts trusted strings to the bundled top-level page.
+  if(window.location?.href==="file:///android_asset/index.html" && window.Room){
+    window.addEventListener("message",e=>{
+      if(!e.isTrusted || e.source || typeof e.data!=="string" || !e.data.startsWith("nightfront/"))return;
+      const split=e.data.indexOf("\n");
+      if(split>11)window.lanEvent(e.data.slice(11,split),e.data.slice(split+1));
+    });
   }
   window.lanEvent=(type,data)=>{
     if(mode==="home" || solo() || finished)return;
@@ -1374,6 +1401,7 @@
     try {
       const m=JSON.parse(data);
       if(mode==="hostLobby") {
+        if(m.type==="wingCodec" && m.version===1){lobby.compactWings=true;return;}
         if(m.type==="player" && ["mcp","human"].includes(m.kind)) {
           lobby.mcpGuest=m.kind==="mcp";
           lobbyHud();
@@ -1389,6 +1417,7 @@
         if(m.type==="lobby"){
           const first=!lobby;
           receiveLobby(m.ready,m.attacker);
+          if(first && lobby)Room.send(JSON.stringify({type:"wingCodec",version:1}));
           if(first && agent && lobby)announceSeat();
           return;
         }

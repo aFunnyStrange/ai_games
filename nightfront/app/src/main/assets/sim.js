@@ -33,7 +33,8 @@
   const OVERTIME = 780;
   const SIEGE = Object.freeze({seconds:900, income:1.25, production:1.2, cooldown:.8, damage:1.15});
   const cooldownFor = (s,side,seconds) => s.attacker===side ? Math.round(seconds*SIEGE.cooldown*FPS)/FPS : seconds;
-  const incomeOf = (s,side,m,f) => Math.round(incomeFor(m,f)*(s.attacker===side?SIEGE.income:1));
+  const swapSupport=(s,side)=>s.variant==="swap" && s.attacker===side;
+  const incomeOf = (s,side,m,f) => (swapSupport(s,side)?18:0)+Math.round(incomeFor(m,f)*(s.attacker===side?SIEGE.income:1));
   function siegeInfo(attacker,side,time=0,seconds=SIEGE.seconds){
     if(Object.hasOwn(variants,attacker))return {variant:attacker,...siegeInfo(variants[attacker],side,time,duration({variant:attacker}))};
     if(attacker==='relay')return relayInfo(newRelay(),0,side);
@@ -168,7 +169,7 @@
   add("vehicle", "lancer", "导弹战车", "空地跟踪导弹，双倍装甲伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
     { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, airSplash:62,
       flakRadius:146, inf: .55, priority: "armor" });
-  add("vehicle", "breaker", "穿甲歼击车", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 268, 46, 352, 86, 2.5, 86,
+  add("vehicle", "breaker", "穿甲歼击车", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 315, 46, 388, 86, 2.5, 86,
     { muzzle: 23, offset: .5, effect: "rail", armor: 2, inf: .6, build: .8 });
   add("vehicle", "cryo", "急冻战车", "范围减速 55%，压制突击部队攻速", 205, 3.9, 285, 53, 245, 27, 1.65, 68,
     { muzzle: 31, offset: .26, effect: "frost", splash: 105, inf: 1.25 });
@@ -192,7 +193,7 @@
     { altitude: 106, muzzle: 40, offset: 53 / 134, missile: true, effect: "missile", burst: 3, burstInterval: .13,
       air: 1.35, splash: 43, flakRadius:185, flakPower:.88, priority: "air", inf: .3, armor: .24, build: .24, groundRange: 168 });
 
-  add("elite", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 78, 54, 325, 24, 2.4, 34,
+  add("elite", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 86, 54, 355, 24, 2.4, 34,
     { kind: "inf", muzzle: 27, offset: 11 / 34, effect: "psychic", priority: "armor", build: .25 });
   add("inf", "pyro", "烈焰兵", "近距离火焰覆盖前方，克制步兵群", 100, 2.4, 81, 72, 143, 6, .43, 38,
     { kind: "inf", muzzle: 22, offset: 15 / 38, effect: "flame", inf: 1.65, armor: .4, build: .6 });
@@ -391,7 +392,7 @@
     }
   }
   const SWAP_START=10*SCREEN;
-  const SWAP_TOWER_HP=3200;
+  const SWAP_TOWER_HP=2350;
   const SWAP_GUNS=FORTS[2].guns.filter(([id])=>id==="rail" || id==="sam");
   // Keep a shared world grid for LAN and replay coordinates. Each leg uses
   // two deployment screens on each side and one neutral screen.
@@ -526,6 +527,7 @@
         t.entry=true;
         t.buildEdge=6*SCREEN;
         if(variant==="swap"){
+          t.gold+=600;
           t.x=mirror(side,SWAP_START+95);
           t.buildEdge=SWAP_START+2*SCREEN;
           t.rally=t.buildEdge-340;
@@ -1618,7 +1620,7 @@
     for (const u of s.units) {
       if (u.side === side && u.hp > 0 && u.id === "factory" && !(u.empUntil > s.time)) factories += u.stacks || 1;
     }
-    return rateFor(factories)*(s.attacker===side?SIEGE.production:1);
+    return (swapSupport(s,side)?0.5:0)+rateFor(factories)*(s.attacker===side?SIEGE.production:1);
   }
 
   function production(s, team) {
@@ -1701,7 +1703,7 @@
     let chosen = null;
     let best = Infinity;
     const priority = u.focusUid ?? u.counterUid ?? u.tankLock;
-    for (const other of vicinity(u, range)) {
+    for (const other of vicinity(u, range, d.droneCap)) {
       if (other.side === u.side || other.returning || (other.y && !d.air) || (!other.y && d.airOnly)) continue;
       if (u.counterUid && !mobile(other.id) && !def(other).damage) continue;
       if(other.motherUid && (d.droneCap || other.hp<=0))continue;
@@ -3467,8 +3469,26 @@
 
   // A piercing volley can generate a hit effect per target per shooter. Keep
   // network frames under the transport limit without touching combat or fog.
+  // Only coalesce visible cosmetic events. Combat, review and interception
+  // use the full host queues. Sparse volleys keep their individual effects.
+  function displayEvents(s,side) {
+    if(s.events.length<=160)return s.events;
+    const seen=new Set();
+    return s.events.filter(e=>{
+      if(e.id!=="carrier" || (e.type!=="shot" && e.type!=="hit"))return true;
+      const shot=e.type==="shot",age=s.time-e.time;
+      if(shot && (!e.flyover || age>=e.duration) || !shot && e.automatic && age>.17)return false;
+      if(!eventVisible(s,side,e))return false;
+      const key=[e.side,shot,!!e.automatic,Math.round(e.time*15),Math.round(e.x/36),
+        Math.round(e.y/20),Math.round((e.tx||0)/48),Math.round((e.ty||0)/32)].join("/");
+      if(seen.has(key))return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   function viewEvents(s, side) {
-    const events = s.events.filter(e => eventVisible(s, side, e) && (!e.automatic || s.time-e.time < .32));
+    const events = displayEvents(s,side).filter(e => eventVisible(s, side, e) && (!e.automatic || s.time-e.time < .32));
     let extra = events.length - MAX_VIEW_EVENTS;
     if (extra <= 0) return events;
     // Trim oldest hit effects first, then tracers. Keep the sequence order so
@@ -3536,18 +3556,27 @@
   // The combat pass is synchronous. Reuse range lists across ticks and keep
   // insertion order for equal-distance targets on either side of a bucket.
   const buckets = Array.from({length: Math.ceil(WIDTH/720)+2}, () => []);
+  // Deck aircraft cannot target other deck aircraft. Keep the original
+  // insertion order for carriers, and the complete list for every AA gun.
+  const carrierTargets=buckets.map(()=>[]);
   function indexUnits(s) {
     for (const bucket of buckets) bucket.length = 0;
+    for (const bucket of carrierTargets) bucket.length = 0;
     for (const u of s.units) {
       const i = Math.max(1,Math.min(buckets.length-2,1+Math.floor(u.x/720)));
       buckets[i-1].push(u);
       buckets[i].push(u);
       buckets[i+1].push(u);
+      if(s.wings.length && !u.motherUid){
+        carrierTargets[i-1].push(u);
+        carrierTargets[i].push(u);
+        carrierTargets[i+1].push(u);
+      }
     }
   }
-  function vicinity(u,range) {
+  function vicinity(u,range,carrier=false) {
     const i = Math.max(1,Math.min(buckets.length-2,1+Math.floor(u.x/720)));
-    return buckets[i];
+    return carrier && carrierTargets[i].length ? carrierTargets[i] : buckets[i];
   }
 
   // Only the combat pass sees deck aircraft as units. They never participate
@@ -3859,7 +3888,7 @@
 
   globalThis.Sim = { visualFile,mapStart,mapEnd,duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
-    front, sight, updateVision, visible, eventVisible, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
+    front, sight, updateVision, visible, eventVisible, displayEvents, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,
     incomeFor,rateFor,report,recordRepair,economySnapshot,SCREEN,SECTORS,sectorAt,OPEN_SECTORS,
     activeLine,defensePoint,isTower,outpostCount,canFortify,sectorStatus,LINES,FORTS,ESCORT,coverActive,SONIC_INTERCEPT,GAPS,routeClear,recharge };
