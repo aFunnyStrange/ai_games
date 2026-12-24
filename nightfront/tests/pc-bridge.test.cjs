@@ -24,7 +24,7 @@ test("standalone HTML includes its license, WebRTC and all scripts with exact ha
   assert.ok(names.includes("desktop.js") && !names.includes("room.js"));
   assert.doesNotMatch(html,/<(?:script|link)\b[^>]*\b(?:src|href)=/i);
   assert.match(html,/default-src 'none'; script-src 'sha256-/);
-  assert.match(html,/connect-src 'none'/);
+  assert.ok(html.includes("connect-src https://api.github.com/repos/aFunnyStrange/ai_games/releases/tags/games;"));
   assert.doesNotMatch(html,/script-src[^;]*unsafe/);
   for(const [i,script] of scripts.entries()) {
     const directory=names[i]==="web-peer.js"?"pc/":"app/src/main/assets/";

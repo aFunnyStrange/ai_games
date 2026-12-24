@@ -20,10 +20,15 @@
       <button class="utility" id="exportLogs" data-action="exportLogs" hidden><span data-icon="download"></span>导出日志</button>
       <button class="utility" id="keyboard" data-action="bindings" hidden><span data-icon="keyboard"></span>快捷键</button>
       <button class="utility" data-action="keyMouse" aria-pressed="false" hidden><span data-icon="select"></span>键盘鼠标</button>
+      <button class="tool github" data-action="github" title="GitHub Releases" aria-label="GitHub Releases">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5A11.8 11.8 0 0 0 8.27 23.49c.6.11.82-.26.82-.57v-2.23c-3.34.73-4.04-1.41-4.04-1.41-.54-1.39-1.33-1.76-1.33-1.76-1.1-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.48.99.1-.77.42-1.3.77-1.6-2.66-.31-5.46-1.33-5.46-5.91 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.53.12-3.18 0 0 1.01-.32 3.31 1.23a11.5 11.5 0 0 1 6.04 0c2.3-1.55 3.31-1.23 3.31-1.23.66 1.65.25 2.88.12 3.18.78.84 1.24 1.91 1.24 3.22 0 4.59-2.8 5.6-5.48 5.9.43.38.82 1.11.82 2.24v3.27c0 .31.22.69.83.57A11.8 11.8 0 0 0 12 .5Z"/>
+        </svg>
+      </button>
       <button class="tool sound" data-action="sound" aria-label="音效"></button>
     </div>
     <section id="brand">
-      <div class="wordmark"><i></i><i></i><i></i> NIGHTFRONT <span></span></div>
+      <div class="wordmark"><i></i><i></i><i></i> NIGHTFRONT <small id="buildVersion">v1.13.0</small><span></span></div>
       <h1><canvas id="title" width="1440" height="372" aria-label="夜幕战线">夜幕战线</canvas></h1>
       <button id="mapChoice" data-action="maps"><span data-icon="fort"></span><b>经典对战</b><small>切换战场　›</small></button>
       <div class="modes">
@@ -174,6 +179,7 @@
   <script src="tutorial.js"></script>
   <script src="desktop.js"></script>
   <script src="range.js"></script>
+  <script src="updates.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

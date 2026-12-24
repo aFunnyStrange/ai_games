@@ -23,7 +23,7 @@ function loadAssets() {
     files.set("/"+ent.name, fs.readFileSync(path.join(assets, ent.name)));
   }
   const html = files.get("/index.html").toString("utf8")
-    .replace("connect-src 'none'", "connect-src 'self'")
+    .replace("connect-src 'none'", "connect-src 'self' https://api.github.com/repos/aFunnyStrange/ai_games/releases/tags/games")
     .replace("</head>", '  <script src="room.js"></script>\n</head>');
   files.set("/index.html", Buffer.from(html));
   files.set("/room.js", fs.readFileSync(path.join(__dirname, "room.js")));

@@ -1,4 +1,5 @@
 Object.assign(NightfrontEN,{
+  "稍后再说":"Later","立即更新":"Update now",
   "框选第二梯队，点「延后 2 秒」原地等待，随后自动进攻。新指令会覆盖等待。掠袭机、神风战机不参与。": "Select the second wave and tap Delay 2s. A new order cancels the wait. Flybys and kamikazes are excluded.",
   "选中运兵车，点「下车」释放两名步枪兵，需要两个空位。空车继续作战，摧毁时不会再次出兵。": "Select a loaded APC and tap Unload. Two riflemen need two slots. The empty APC keeps fighting and cannot release more troops.",
   "驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。":"Squads cover both sides against direct fire every 10s on guard or contact. Smoke bombers cover friendly front-line troops and buildings against all hits. Both reduce damage by 30% for 5s within 100. No stacking.",

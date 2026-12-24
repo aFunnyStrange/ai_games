@@ -1504,6 +1504,9 @@
     settings,settingsDone:goBack,keyMouse:()=>desktop?.toggleMouse(),
     ready:toggleReady,leaveLobby:lan,copyCode,submitCode,
     language:()=>Locale.toggle(),
+    github:()=>Updates.open(),
+    later:()=>dismiss(),
+    downloadUpdate(){dismiss();Updates.open(availableVersion);},
     bindings(){
       if(s && solo() && !agent)paused=true;
       desktop.open(modal);
@@ -2263,5 +2266,13 @@
     scrollPlacement(dt);
     Renderer.frame(s,side,animation,selected,plan,squad,preview);
   }
+  let availableVersion="";
+  window.Updates?.check($("#buildVersion").textContent.slice(1),version=>{
+    if(mode!=="home" || s || showing() || suspended || window.RangeLab?.active)return;
+    availableVersion=version;
+    const detail=Locale.english?"Download the new version from GitHub and open the file to update.":"从 GitHub 下载新版，完成后请打开文件更新。";
+    modal("update",Locale.english?"Nightfront v"+version+" available":"发现新版本 v"+version,
+      "<p>"+detail+"</p>"+row(option("later","稍后再说"),option("downloadUpdate","立即更新",true)));
+  });
   requestAnimationFrame(loop);
 })();

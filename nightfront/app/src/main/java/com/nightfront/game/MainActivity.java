@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -63,6 +64,39 @@ public final class MainActivity extends Activity {
             generation++;
         }
         @JavascriptInterface public void diagnose(String text) { journal.record("game", text); }
+        private final String userAgent = game.getSettings().getUserAgentString();
+        private boolean checkedRelease;
+
+        @JavascriptInterface public synchronized void checkRelease() {
+            if (disposed || checkedRelease) return;
+            checkedRelease = true;
+            new Thread(() -> {
+                try {
+                    String version = ReleaseCheck.query(userAgent);
+                    journal.record("update", "public release " + version);
+                    runOnUiThread(() -> {
+                        if (room == this && game != null) {
+                            script("window.nightfrontRelease && window.nightfrontRelease(" +
+                                    JSONObject.quote(version) + ")");
+                        }
+                    });
+                } catch (Exception error) {
+                    journal.record("update", "skipped " + error.getClass().getSimpleName());
+                }
+            }, "nightfront-update").start();
+        }
+
+        @JavascriptInterface public void openRelease(String version) {
+            runOnUiThread(() -> {
+                if (room != this || game == null) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseCheck.destination(version))));
+                } catch (RuntimeException error) {
+                    journal.record("update", "browser unavailable");
+                }
+            });
+        }
+
         @JavascriptInterface public void exportLogs() { runOnUiThread(MainActivity.this::exportLogs); }
         @JavascriptInterface public void exitGame() {
             dispose();

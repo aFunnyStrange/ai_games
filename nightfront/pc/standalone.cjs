@@ -30,7 +30,7 @@ function standalone() {
       return "<script>"+code+"</script>";
     });
   const policy = "default-src 'none'; script-src " + hashes.join(" ") +
-    "; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+    "; style-src 'unsafe-inline'; connect-src https://api.github.com/repos/aFunnyStrange/ai_games/releases/tags/games; base-uri 'none'; form-action 'none'";
   const csp = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/;
   if (!hashes.length || !csp.test(html) || /<(?:script|link)\b[^>]*\b(?:src|href)=/i.test(html))
     throw Error("Expected local assets and a CSP in index.html");
