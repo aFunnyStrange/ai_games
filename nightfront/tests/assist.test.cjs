@@ -25,7 +25,7 @@ for(const side of [0,1]){
       if(n){
         t.gold=3000;
         Sim.step(s,.5);
-        assert.deepEqual(auto(s,side,config,clock,!!side),[]);
+        assert.deepEqual(auto(s,side,config,clock,!!side),config.buy.flatMap(r=>r.ids).slice(n));
         delete t.buyReady.apocalypse;
         Sim.step(s,.5);
         assert.equal(auto(s,side,config,clock,!!side)[0],"apocalypse");
@@ -104,35 +104,61 @@ test("Maus is a single-target shield, not another area gun",()=>{
   assert.equal(s.units.filter(u=>u.hp<u.maxHp).length,1);
 });
 
-for(const side of [0,1]) for(const failure of ["threshold","cooldown","no repair target","rejected"]){
-  test("auto skills restart at the first nonempty slot after "+failure+" side "+side,()=>{
+for(const side of [0,1]){
+  test("850 tier skips cooling Apocalypse without bypassing the next threshold "+side,()=>{
     const s=Sim.create({ai:false}),team=s.teams[side],clock={};
-    const second=failure==="no repair target"?"repair":"drop";
-    const config={casts:true,skill:[tier(0),tier(45,"haste"),tier(55,second,"shield")]};
-    team.energy=100;
-    const view=()=>side?Sim.playerView(s,side):s;
-    const sent=[];
-    const check=()=>Tactics.assist(view(),side,config,clock,action=>{
-      sent.push(action.id);
-      return failure!=="rejected" || action.id!==second;
-    });
-    check();
-    assert.deepEqual(sent,["haste"]);
-    Sim.step(s,3);
-    if(failure==="threshold")team.energy=50;
-    if(failure==="cooldown")team.skillReadyAt.drop=9;
-    check();
-    assert.equal(clock.next,0);
-    assert.deepEqual(sent,failure==="rejected"?["haste","drop"]:["haste"]);
-    team.energy=100;
-    Sim.step(s,.3);
-    check();
-    assert.equal(sent.at(-1),"haste");
-    Sim.step(s,3);
-    clock.next=0;
-    team.skillReadyAt.haste=99;
-    const before=sent.length;
-    check();
-    assert.equal(sent.length,before,"a blocked first skill must not fall through");
+    const plan={orders:true,buy:[tier(850,"apocalypse","fortress"),tier(500,"carrier")]};
+    const check=gold=>{team.gold=gold;return auto(s,side,plan,clock,!!side);};
+    assert.deepEqual(check(850),["apocalypse"]);
+    assert.equal(team.gold,300);
+    Sim.step(s,.5);
+    assert.deepEqual(check(850),["fortress"]);
+    assert.equal(team.gold,380);
+    Sim.step(s,.5);
+    assert.deepEqual(check(849),[]);
+    Sim.step(s,.5);
+    assert.deepEqual(check(850),["carrier"]);
   });
+  test("automatic skills skip cooldowns and missing targets but respect each threshold "+side,()=>{
+    const s=Sim.create({ai:false}),team=s.teams[side],clock={};
+    const plan={casts:true,skill:[tier(65,"shield","repair"),tier(55,"drop","haste")]};
+    const check=energy=>{team.energy=energy;return auto(s,side,plan,clock,!!side);};
+    team.skillReadyAt.shield=40;
+    assert.deepEqual(check(64),[]);
+    Sim.step(s,.3);
+    assert.deepEqual(check(65),["drop"]);
+    Sim.step(s,2.9);
+    assert.deepEqual(check(100),[]);
+    Sim.step(s,.1);
+    assert.deepEqual(check(45),["haste"]);
+    Sim.step(s,3);
+    assert.deepEqual(check(100),[]);
+    assert.equal(clock.next,0);
+  });
+  for(const failure of ["threshold","rejected"]){
+    test("auto skills restart after "+failure+" side "+side,()=>{
+      const s=Sim.create({ai:false}),team=s.teams[side],clock={},sent=[];
+      const config={casts:true,skill:[tier(0),tier(45,"haste"),tier(55,"drop","shield")]};
+      const check=()=>Tactics.assist(side?Sim.playerView(s,side):s,side,config,clock,action=>{
+        sent.push(action.id);
+        return action.id!=="drop";
+      });
+      team.energy=100;
+      check();
+      Sim.step(s,3);
+      if(failure==="threshold")team.energy=50;
+      check();
+      assert.equal(clock.next,0);
+      assert.deepEqual(sent,failure==="rejected"?["haste","drop"]:["haste"]);
+      team.energy=100;
+      Sim.step(s,.3);
+      check();
+      assert.equal(sent.at(-1),"haste");
+    });
+  }
 }
+test("assist cannot buy or cast for the computer seat",()=>{
+  const s=Sim.create({ai:true});
+  s.teams[1].gold=3000;s.teams[1].energy=100;
+  assert.deepEqual(auto(s,1,{...config,casts:true,skill:[tier(45,"haste")]}),[]);
+});

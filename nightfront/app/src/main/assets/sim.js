@@ -12,15 +12,16 @@
   const OPEN_SECTORS = [2,4,6,7,8,10,12];
   const ORIGINAL_LINE = Array.from({length:SECTORS},(_,i)=>LINES.findIndex(x=>sectorAt(x)===i)+1);
   const mapSector = (side,i) => side ? SECTORS-1-i : i;
-  // [type, ground reach, air reach]. Stagger the ground batteries so the
-  // back rank joins the fight only after the attacker closes on the front.
+  // The second gun sits one slot behind the line. Cover the full 410
+  // units in front of the first gun, even when a sniper stops there.
+  const FORT_SPACING=84, BACK_GUN_REACH=410+FORT_SPACING;
   const FORTS = [
     {hp:3000, ground:1.10, air:1.20, guns:[
-      ["tower",310,350], ["cannon",350], ["sam",0,529]]},
+      ["tower",310,350], ["cannon",BACK_GUN_REACH,0,350], ["sam",0,529]]},
     {hp:4100, ground:1.20, air:1.53, guns:[
-      ["prism",320,380], ["battery",385], ["flakTower",0,488], ["rail",410]]},
+      ["prism",320,380], ["battery",BACK_GUN_REACH,0,385], ["flakTower",0,488], ["rail",410]]},
     {hp:5800, ground:1.35, air:1.96, guns:[
-      ["sonic",406], ["rail",375], ["sam",0,585], ["battery",550], ["prism",507,628]]},
+      ["sonic",406], ["rail",410,0,375], ["sam",0,585], ["battery",550], ["prism",507,628]]},
   ];
   // Coordinates are relative to the advancing side, so both players cross
   // the same two open sectors, in the same order.
@@ -140,12 +141,12 @@
     { muzzle: 66, automatic: true, air: 1, inf: 1.5, armor: .65 });
   add("turret", "flame", "喷火塔", "前方扇区灼烧 2 秒，克制密集步兵", 155, 3.2, 310, 0, 253, 16, .48, 64,
     { muzzle: 39, effect: "flame", inf: 2, armor: .6 });
-  add("turret", "cannon", "重炮塔", "远程对地，擅长反装甲", 225, 4.7, 340, 0, 327, 86, 2.2, 66,
+  add("turret", "cannon", "重炮塔", "远程对地，擅长反装甲", 225, 4.7, 340, 0, 410, 86, 2.2, 66,
     { muzzle: 25, offset: .5, blast: true, splash: 72, armor: 1.45, missile: true });
   add("turret", "mortar", "迫击炮", "高抛爆破，远程覆盖密集地面部队", 245, 4.8, 215, 0, 423, 89, 3, 64,
     { muzzle: 30, offset: .20, blast: true, splash: 116, arc: 137, missile: true, armor: .72, inf: 1.3 });
   add("turret", "missile", "导弹塔", "空地跟踪，优先打击装甲目标", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
-    { muzzle: 48, offset: .34, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
+    { muzzle: 48, offset: .34, groundRange:420, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
   add("turret", "sam", "防空塔", "制导弹拦截重型空舰，破片克制密集掠袭机群", 155, 3.4, 380, 0, 419, 115, 1.25, 60,
     { muzzle: 45, air: 1, airOnly: true, homing: true, splash: 70, flakRadius: 175, missile: true });
 
@@ -155,7 +156,7 @@
     { muzzle: 60, offset: .05, effect: "frost", splash: 102 });
   add("special", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
     { muzzle: 48, effect: "laser", air: 1 });
-  add("special", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 367, 83, 2.9, 68,
+  add("special", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
     { muzzle: 43, effect: "rail", armor: 1.65, inf: .7 });
   add("special", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
     { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
@@ -210,7 +211,7 @@
 
   add("frontier", "prism", "光棱塔", "主光束分叉至 2 个空地目标，另可折射至 2 名步兵", 275, 4.9, 250, 0, 352, 62, 1.8, 64,
     { muzzle: 62, offset: 1 / 64, effect: "prism", air: 1, inf: 1.6, armor: .75 });
-  add("frontier", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 354, 80, 1.95, 68,
+  add("frontier", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
     { muzzle: 25, offset: .5, priority: "armor", armor: 2, inf: .4 });
   add("frontier", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
     { muzzle: 41, offset: 25 / 64, effect: "acid", splash: 90, missile: true });
@@ -260,7 +261,7 @@
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
     drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305, kamikaze:425,
     mine:110, factory:145, bunker:245, wall:90, radar:590,
-    tower:310, flame:260, cannon:275, mortar:230, missile:300, sam:435,
+    tower:310, flame:260, cannon:275, mortar:230, missile:420, sam:435,
     tesla:280, frost:270, laser:315, rail:255, sonic:260, flakTower:370,
     inferno:220, coil:260, lancer:295, breaker:310, cryo:245, volley:200,
     fortress:325, zeppelin:210, carrier:520, storm:285, support:260, bastion:400,
@@ -581,11 +582,12 @@
     for (const [index, row] of FORTS.entries()) {
       if(s.variant==="swap" && index<2)continue;
       if(s.relay && index>0)break;
-      (s.shortMap?SWAP_GUNS:row.guns).forEach(([id, ground, air], i) => {
-        const u = spawn(s, side, id, LINES[index] - i * 84, false);
+      (s.shortMap?SWAP_GUNS:row.guns).forEach(([id, ground, air, openingRange], i) => {
+        const u = spawn(s, side, id, LINES[index] - i * FORT_SPACING, false);
         u.line = index + 1;
         u.hp = u.maxHp = s.shortMap?SWAP_TOWER_HP:row.hp;
         u.range = air || ground;
+        if(openingRange)u.openingRange=openingRange;
         u.power = ground ? row.ground : row.air;
         if (ground && air) {
           u.groundRange = ground;
@@ -1703,7 +1705,9 @@
     let chosen = null;
     let best = Infinity;
     const priority = u.focusUid ?? u.counterUid ?? u.tankLock;
-    for (const other of vicinity(u, range, d.droneCap)) {
+    // A missile tower can reach farther on the ground than in the air.
+    const groundReach = u.groundRange ?? d.groundRange ?? range;
+    for (const other of vicinity(u, Math.max(range,groundReach), d.droneCap)) {
       if (other.side === u.side || other.returning || (other.y && !d.air) || (!other.y && d.airOnly)) continue;
       if (u.counterUid && !mobile(other.id) && !def(other).damage) continue;
       if(other.motherUid && (d.droneCap || other.hp<=0))continue;
@@ -1720,8 +1724,11 @@
           mirror(other.side, other.x) <= (s.sandbox ? 890 : BUILD_MAX)) continue;
       const distance = Math.abs(other.x - u.x);
       // Mirrored coordinates can differ by a few ulps at exact range.
-      const reach = other.y ? range : Math.min(range, u.groundRange || d.groundRange || range);
+      const reach = other.y ? range : groundReach;
       if (distance > reach + 1e-8) continue;
+      // Fixed guns only use the extra reach against revealed shooters,
+      // so they cannot take free opening volleys at advancing tanks.
+      if (u.openingRange && distance>u.openingRange && !(other.firedUntil>s.time)) continue;
       if (!visible(s, u.side, other)) continue;
       // A squad should suppress several targets, not waste every pulse
       // disabling the same tank. An explicit focus order still takes priority.
@@ -1738,7 +1745,7 @@
     const hq = s.teams[1 - u.side];
     if (chosen && priority !== hq.uid) return chosen;
     if ((d.flyby || d.rammer) && (hq.x - u.x) * (u.side ? -1 : 1) < 0) return null;
-    return !d.airOnly && !protectedTarget(s,hq) && Math.abs(hq.x - u.x) <= (d.groundRange || range) && visible(s,u.side,hq) ? hq : chosen;
+    return !d.airOnly && !protectedTarget(s,hq) && Math.abs(hq.x - u.x) <= groundReach && visible(s,u.side,hq) ? hq : chosen;
   }
 
   // The second rank can fire from behind the first. Close-range troops can pass artillery.
@@ -2865,6 +2872,9 @@
     // The enlarged basic squad is still one contact. Counter a cluster of
     // squads, not five individual soldiers spread across the whole map.
     const infantry = enemy.filter(u => def(u).kind === "inf").sort((a,b)=>a.x-b.x);
+    // A sighted screen must be ahead of the marksmen in the same local fight.
+    const screened = level>=2 && remember("screened",enemy.some(t=>t.id==="maus" &&
+      infantry.some(u=>u.id==="sniper" && t.x-u.x>=-40 && t.x-u.x<=520)));
     const mass = remember("mass", infantry.some((u,i)=>i>=5 && u.x-infantry[i-5].x<360));
     // Remember distinct scouted squads, not members or repeated sightings.
     // Spaced waves thus call for more cover without granting production intel.
@@ -2881,7 +2891,7 @@
     }
     const rush = sappers + rams > 0;
     const guns = remember("guns", enemy.some(u => defense(u.id) && def(u).damage));
-    const aa = remember("aa", enemy.some(u => def(u).airOnly));
+    const aa = remember("aa", enemy.some(u => def(u).airOnly || (screened && (u.id==="flak" || u.id==="bastion"))));
     const artillery = remember("artillery", enemy.some(u => def(u).arc));
     const suppression = remember("suppression", enemy.some(u=>
       def(u).effect === "prism" || def(u).effect === "flame" || u.id === "grenadier" || u.id === "mortarCrew"));
@@ -2910,7 +2920,7 @@
     }
     const stalled = time - (ai.advanceAt ?? 0) > 75;
     return { team, policy, anchor, enemy, field, ready, deployed, inbound, defend, stalled, fellBack,
-      air, fleet, armor, ramYield, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
+      air, fleet, armor, ramYield, screened, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
       mines: number("mine"), factories: number("factory") };
   }
 
@@ -3040,6 +3050,23 @@
     const order = (type, group, extra) => group.length &&
       !command(s, 1, { type, ids: group.map(u => u.uid), ...extra });
     escortCharges(s,a,order);
+    // Five seconds of head start alone is not enough on a long march.
+    // Use ordinary move orders so the faster squads stay behind the hull.
+    if(level>=3 && !defend && time<OVERTIME){
+      const tank=deployed.find(u=>u.id==="maus" && !u.retreating);
+      if(tank){
+        const squads=a.field.filter(u=>u.id==="sniper" && !u.retreating && !u.counterUid &&
+          (!u.holding || ready.includes(u)) && u.x>=tank.x-80 && u.x<tank.x+SCREEN)
+          .sort((a,b)=>a.x-b.x).slice(0,2);
+        const target=tank.x+125;
+        for(const u of squads){
+          if(ready.includes(u))ready.splice(ready.indexOf(u),1);
+          if(u.destination!==undefined && Math.abs(u.destination-target)<70)continue;
+          if(u.guard && Math.abs(u.x-target)<70)continue;
+          order("move",[u],{position:WIDTH-target});
+        }
+      }
+    }
     // Ramming aircraft launch independently of the ground escort. Commit
     // against visible aircraft or clustered targets, not a lone distant tower.
     if (a.rammers.length && (time>=OVERTIME || a.enemy.some(u=>u.y && !def(u).flyby) ||
@@ -3048,7 +3075,7 @@
       // Concentrate only weapons already in range. Don't send an escort
       // past an enemy tank just because its artillery was seen behind it.
       const priority = u => (def(u).suicide ? 8 :
-        def(u).arc ? 5 : def(u).airOnly || def(u).blast || u.line ? 3 : 0) +
+        a.screened && u.id==="sniper" ? 6 : def(u).arc ? 5 : def(u).airOnly || def(u).blast || u.line ? 3 : 0) +
         (u.hp < u.maxHp * .4 ? 2 : 0);
       const threats = a.enemy.filter(u => def(u).damage && priority(u) > 0)
         .sort((a,b) => priority(b) - priority(a) || a.hp - b.hp);
@@ -3103,7 +3130,10 @@
     const guards = level === 4 && ai.plan === "disrupt" ? policy.reserve + 1 : policy.reserve;
     const keep = s.attacker===1 ? 0 : defend ? Math.min(guards+1,Math.max(guards,pressure)) :
       time >= OVERTIME ? 0 : Math.min(guards, Math.floor(a.field.length / 4));
-    const guard = reserve.slice(0, keep);
+    // Leave a sniper escort available for the heavy wave rather than
+    // assigning all of the long-range shooters to garrison duty.
+    const escort = level>=3 && !defend && reserves.some(u=>u.id==="maus");
+    const guard = (escort ? reserve.filter(u=>u.id!=="sniper" && u.id!=="maus") : reserve).slice(0, keep);
     const force = reserves.filter(u => !guard.includes(u));
     const engaged = deployed.some(u => a.enemy.some(v => Math.abs(v.x-u.x) <= def(u).range+80));
     const need = engaged || time >= OVERTIME ? 1 : deployed.length >= 3 ? 2 : level >= 2 ? 5 : 3;
@@ -3112,9 +3142,10 @@
     if (!defend && atHome.length) order("move", atHome, { position: Math.max(150, anchor - 30) });
     // On the extended map fast scouts and air cover can outrun slow armour
     // by an entire screen. Give the heavy echelon a head start.
-    const heavy = force.filter(u => def(u).speed <= 62);
-    const stagger = level >= 3 && !defend && !engaged && !ai.followAt && heavy.length >= 2 &&
-      force.length >= 5 && heavy.length < force.length && time < OVERTIME;
+    const heavy = force.filter(u => def(u).speed <= 62 && !(escort && u.id==="sniper"));
+    const stagger = level >= 3 && !defend && !engaged && !ai.followAt &&
+      (escort && force.some(u=>u.id==="sniper") || (heavy.length>=2 && force.length>=5)) &&
+      heavy.length < force.length && time < OVERTIME;
     if(s.attacker===0){
       order("move",force,{position:Math.min(team.buildEdge+120,anchor+270)});
       ai.waveAt=time+6;
@@ -3220,6 +3251,20 @@
         sappers && !number("heavy","prismTank") ? "heavy" : null;
       if (counter && available(counter) && buy(counter)) {
         ai.screenAt=time+7;
+        return;
+      }
+    }
+    if (a.screened && !full && !rush && !(ai.breakScreenAt>time)) {
+      // Use armor against the screen. Avoid feeding exposed anti-tank
+      // infantry to the snipers. Add an air raid only without known AA.
+      const ground = number("apocalypse","behemoth","breaker");
+      const options = !ground ? ["behemoth","breaker","apocalypse"] :
+        !aa && !number("bomber","gunship") ? ["bomber","gunship"] :
+        !number("volley","howitzer") ? ["volley","howitzer"] :
+        ground<2 ? ["apocalypse","behemoth","breaker"] : [];
+      const counter=options.find(id=>available(id) && team.gold>=catalog[id].cost);
+      if(counter && buy(counter)){
+        ai.breakScreenAt=time+(level===4?6:10);
         return;
       }
     }
@@ -3340,7 +3385,11 @@
           }
         }
       }
-      if (armor && antiTank < Math.max(packed ? 2 : 1, Math.ceil(squads/6)) &&
+      if (level>=3 && !defend && !rush && !air && !a.screened && (mass || ai.plan==="siege")) {
+        if(!number("maus") && team.gold>=catalog.maus.cost && choose(["maus"]))return;
+        if(number("maus") && number("sniper")<2 && choose(["sniper"]))return;
+      }
+      if (!a.screened && armor && antiTank < Math.max(packed ? 2 : 1, Math.ceil(squads/6)) &&
           choose(defend ? ["hunter","psychic","lancer"] : ["lancer","hunter","breaker"])) return;
       if (mass && !number("inferno","prismTank","mortarCrew","grenadier") &&
           choose(defend ? ["inferno","grenadier","prismTank"] : ["prismTank","mortarCrew","grenadier"])) return;
@@ -3407,7 +3456,7 @@
     procure(s, a);
   }
 
-  const sight = u => u.range != null ? u.range + 28 : def(u).sight;
+  const sight = u => u.range != null ? (u.openingRange || u.range) + 28 : def(u).sight;
 
   function visible(s, side, u) {
     if (s.spectator || u.side === side || s.winner !== null) return true;
@@ -3511,9 +3560,9 @@
       if (u.side === side) units.push(u);
       else if (!u.returning && visible(s, side, u)) {
         const {uid,id,x,y,file,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
-          shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
+          shieldHp,shieldUntil,empUntil,line,outpost,range,openingRange,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
         units.push({uid,id,x,y,...(file?{file}:{}),side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
-          shieldHp,shieldUntil,empUntil,line,outpost,range,groundRange,level,stacks,retreating,ramming,diveAngle,
+          shieldHp,shieldUntil,empUntil,line,outpost,range,openingRange,groundRange,level,stacks,retreating,ramming,diveAngle,
           convoy:u.convoy,sealed:line && protectedTarget(s,u)});
       }
     }

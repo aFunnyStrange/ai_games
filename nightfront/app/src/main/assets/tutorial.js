@@ -39,9 +39,9 @@
     {title:"开启战场托管", action:"点生产队列旁的「托管」，选「自动下单」或「自动技能」，点「已关闭」开启。两项可分别设置。",
       tip:"配置会保留，每局要重新开启。建造、调兵和出击仍由你指挥。", scene:assistSetup},
     {title:"给建造留 300 金", action:"首行设 850 金，依次选天启和空中堡垒。手上有 1000 金时，买天启花 550，剩下 450，买不了堡垒。",
-      tip:"下单失败就停，下轮从首项重试。想持续补兵，把冷却短的兵种放在前面。", scene:assistOrders},
-    {title:"技能失败回到首项", action:"先放铁幕，3 秒后再试抢修。如果前线没有伤员，抢修失败，下轮从铁幕重新检查。",
-      tip:"首项冷却时也会停下。想马上放其他技能，可以手动释放。", scene:assistSkills}
+      tip:"下轮金够时，天启若还在冷却，就跳过它直接买空中堡垒。", scene:assistOrders},
+    {title:"跳过不可用的技能", action:"先放铁幕，3 秒后再试抢修。若前线没有伤员，跳过抢修，继续检查下一项。",
+      tip:"每行先查能量阈值。技能冷却时跳过，不扣能量，也不用多等 3 秒。", scene:assistSkills}
   );
   const tacticsStart=steps.length;
   const formations=[
@@ -212,22 +212,22 @@
   function assistOrders(c,t) {
     const tank=Sim.catalog.apocalypse,ship=Sim.catalog.fortress;
     const bought=t>=1.6,blocked=t>=3.2,retry=t>=4.7;
-    const funds=1000-(bought?tank.cost:0);
+    const funds=retry?850-(t>5.4?ship.cost:0):1000-(bought?tank.cost:0);
     chip(c,"首行阈值",112,42);label(c,String(tank.cost+300),219,42,gold,25);
     chip(c,"保留 300 金",444,42,gold);
     for(const [i,id] of ["apocalypse","fortress"].entries()){
-      const x=162+276*i,active=i?bought&&!retry:!bought||retry;
+      const x=162+276*i,active=i?bought:!bought;
       rect(c,x-118,82,236,149,active?"#1f3852e6":"#0d213adc",active?gold:"#537295");
       unit(c,t,id,x,147,0,false,i?170+5*Math.sin(3*t):170);
       label(c,Sim.catalog[id].name,x-28,204,white,21,145);
       label(c,"−"+(i?ship:tank).cost,x+88,204,gold,19,58);
     }
-    label(c,retry?"←":"→",300,151,gold,34);
+    label(c,"→",300,151,gold,34);
     label(c,String(funds),115,controls,gold,36);
-    button(c,retry?"回到首项":blocked?"金币不足":bought?"下单成功":"自动下单",363,!blocked,288);
+    button(c,t>5.4?"下单成功":retry?"跳过冷却":blocked?"金币不足":bought?"下单成功":"自动下单",363,!blocked||retry,288);
     if(t>.8 && t<1.6)touch(c,182,169,t);
     if(t>2.4 && t<3.2)touch(c,445,169,t);
-    if(t>=4.7)touch(c,162,169,t);
+    if(t>=4.7)touch(c,445,169,t);
   }
   function assistSkills(c,t) {
     const cast=t>=1,failed=t>=4,retry=t>=5;
@@ -238,12 +238,12 @@
       c.save();c.translate(322,ground);c.scale(1,.92+.05*Math.sin(4*t));c.fillStyle="#6dd5ff21";c.strokeStyle=teal;c.lineWidth=4;
       c.beginPath();c.arc(0,0,158,Math.PI,2*Math.PI);c.fill();c.stroke();c.restore();
     }
-    chip(c,retry?"等待冷却":failed?"没有伤员":cast?"等待 3 秒":"前线完好",300,39,failed?red:teal);
-    button(c,"铁幕",135,!cast||retry,190);
-    button(c,"抢修",465,cast&&!retry,190);
-    label(c,retry?"←":failed?"×":cast?Math.ceil(4-t)+"s":"→",300,controls,failed?red:gold,31);
-    if(t>.25 && t<1.1 || retry)touch(c,160,controls,t);
-    if(t>3.4 && t<4.4)touch(c,485,controls,t);
+    chip(c,failed?"没有伤员":cast?"等待 3 秒":"前线完好",300,39,failed?red:teal);
+    button(c,"铁幕",135,!cast,190);
+    button(c,retry?"速射":"抢修",465,cast,190);
+    label(c,retry?"→":failed?"×":cast?Math.ceil(4-t)+"s":"→",300,controls,failed?red:gold,31);
+    if(t>.25 && t<1.1)touch(c,160,controls,t);
+    if(t>3.4 && t<4.4 || retry)touch(c,485,controls,t);
   }
   function train(c,t) {
     const p=ease(phase(t,1.2,4.8)),q=ease(phase(t,3.2,5.4));

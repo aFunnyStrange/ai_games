@@ -241,16 +241,16 @@
         ["自爆冲锋","点「主力出击」让地面自爆队跟随最前方的主战、重坦、鼠式或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。"],
         ["分批出击","待命数按编队计，每班自爆兵、每辆自爆战车、每架神风战机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
         ["神风战机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
-        ["战场托管","点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。"],
+        ["战场托管","点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，逐行检查阈值，跳过冷却项。每笔留 300 金。自动技能间隔 3 秒，玩家可手动干预。新局默认关闭。"],
         ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
       ],
       assist:[
         ["开启与关闭","点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。"],
         ["排列优先级","每页 3 行，每行最多 3 项。点「＋」添加，点「−」移除。按从上到下、从左到右的顺序执行，空行跳过。"],
-        ["自动下单","每 0.5 秒从首项开始。进入每行前检查金币阈值，最低为首单价格加 300 金。每笔都要留 300 金。钱不够、冷却中、队列或兵力已满，本轮就停。"],
-        ["下单示例","第一行设 850 金，选天启坦克和空中堡垒。两笔都成功至少要 1320 金。第二行设 550 金，第一行买完还剩 550 金才会继续。"],
+        ["自动下单","每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。钱不够、队列或兵力已满，本轮就停。"],
+        ["下单示例","首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。"],
         ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。"],
-        ["失败重试","能量不足、冷却中、无合适目标或释放失败时，本轮结束，下轮从第一个技能重试。首项一直无法释放，后续技能也会等待。"],
+        ["跳过与重试","未达行阈值就停，下轮从第一个技能重试。达标后，冷却中、能量不够或没有目标的技能会跳过，继续检查后续项。"],
         ["手动指挥","托管只负责生产移动单位和施放技能。建造、调兵和出击由你控制。人机中打开面板会暂停，联机不会暂停。MCP 接管时无法开启托管。"],
       ],
       fronts:[
@@ -277,6 +277,7 @@
         ["补给","点空投提示定位，派地面部队独占 1.6 秒，空军协同可加快进度。常规箱有战备金、能量、速射、维修、强攻、防护六种，上一箱得主需让出下一只常规箱。"],
         ["破线空投","一线或二线失守时，下一片空地立即空投强攻或防护，双方都能抢。强攻使部队和防御塔增伤 "+Tactics.FIELD_BONUS+"%，防护使其减伤 "+Tactics.FIELD_BONUS+"%，持续 "+Tactics.COMBAT_SECONDS+" 秒。两者互相替换，不影响主基地与技能空袭。"],
         ["守线储备","剩余防线较少的一方在己方缓冲区夺取强攻或防护，可储备 "+Tactics.RESERVE_SECONDS+" 秒。最前方预设塔首次命中敌人时启用强攻，首次遇袭时启用防护。该线预设塔的效果提高至 "+Tactics.LINE_BONUS+"%。"],
+        ["远程反击","部分预设塔有两种射程。主动射程内正常开火，更远处只反击刚开火暴露的目标。普通远程塔也能借助雷达和友军视野还击。"],
         ["迷雾","蓝色虚线标出侦察范围。末线预设塔尚存时，基地到末线之间持续可见。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。"],
         ["配兵","步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。"],
         ["磁轨穿透","磁轨炮和穿甲歼击车由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
@@ -784,7 +785,7 @@
         const row=(saved?.[key]??preset[key])[i];
         const ids=Array.isArray(row?.ids)?row.ids.filter(id=>typeof id==="string" && Object.hasOwn(cards,id) &&
           (key==="skill" || cards[id].speed)).slice(0,3):[];
-        return {ids,min:Math.min(key==="buy"?99999:100,Math.max(0,Math.floor(Number(row?.min)||0),ids.length?cards[ids[0]].cost+(key==="buy"?300:0):0))};
+        return {ids,min:Math.min(key==="buy"?99999:100,Math.max(0,Math.floor(Number(row?.min)||0)))};
       });
     }
     return result;
@@ -815,21 +816,21 @@
       });
       return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
     });
-    const note=buying?tr("每笔留 300 金。按行从左到右下单，失败即停，下轮从第一行重试。","Keep 300 gold per order. Stop at first failure and retry from the top."):
-      tr("成功后等 3 秒再试下一项。能量不足、冷却或无目标时，下轮从首项重试。","After a cast, wait 3s. Low energy, cooldown or no target resets the next check to the first skill.");
+    const note=buying?tr("逐行检查阈值，跳过冷却项。每笔留 300 金，钱不够就停止本轮。","Check each row, skip cooldowns and keep 300 gold. Stop if short."):
+      tr("逐行检查阈值，跳过冷却或无目标的技能。成功施放后等 3 秒。","Check each row. Skip unavailable skills. Wait 3s after a cast.");
     modal("assist",tr("战场托管","Battle assist"),'<div id="assistGrid"><header>'+
       option("autoBuy",tr("自动下单","Orders")+(helper.orders?" ●":""),buying)+option("autoSkill",tr("自动技能","Skills")+(helper.casts?" ●":""),!buying)+
       option("autoToggle",enabled?tr("已开启","ON"):tr("已关闭","OFF"),enabled)+'</header><aside><span>#</span><span>'+title+'</span><span>1</span><span>2</span><span>3</span></aside>'+
       cells.join("")+'<small>'+note+'</small></div>'+row(option("assistHelp","托管说明"),option("back",tr("返回战场","Resume"),true)));
   }
   function changeAssist(i,j,value){
+    if(agent || page!=="assist")return;
     const buying=assistTab==="buy";
     const row=helper[assistTab][i];
     if(j===null)row.min=Math.min(buying?99999:100,Math.max(0,Math.floor(Number(value)||0)));
     else if(value)row.ids[Math.min(j,row.ids.length)]=value;
     else row.ids.splice(j,1);
-    if(row.ids.length)row.min=Math.max(row.min,(buying?Sim.catalog:Tactics.skills)[row.ids[0]].cost+(buying?300:0));
-    else if(j!==null)row.min=0;
+    if(!row.ids.length && j!==null)row.min=0;
     assistClock.next=0;
     try{localStorage.setItem("nightfront.assist",JSON.stringify({buy:helper.buy,skill:helper.skill}));}catch{}
     if(j===null)$("#assistGrid input[data-minimum='"+i+"']").value=row.min;
@@ -1052,6 +1053,7 @@
     if(!canDelegate || finished || (solo() && started && s.usedModifiers) || !["lan","hosting","joining","lobby","pause"].includes(page))return;
     const seat=new NightfrontMcp.Seat();
     agent=seat;
+    if(helper)helper.orders=helper.casts=false;
     seat.solo=solo();
     seat.rpc=NightfrontMcp.endpoint(seat,true);
     seat.host=()=>{
@@ -1518,6 +1520,7 @@
     assistHelp:()=>guidePage("assist",true),
     assist:()=>assistPanel(),autoBuy:()=>assistPanel(),autoSkill:()=>assistPanel("skill"),
     autoToggle(){
+      if(agent || page!=="assist")return;
       const key=assistTab==="buy"?"orders":"casts";
       helper[key]=!helper[key];
       assistBadge();
@@ -2014,7 +2017,8 @@
     $("#inspect strong").textContent=d.name+suffix+power+(count>1?" · "+label:"");
     const speed=u.id==="factory" && u.rateBonus?"　产速 +"+Math.round(100*u.rateBonus)+"%":"";
     $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+(speed||"　侦察 "+Sim.sight(u))+
-      (u.empUntil>s.time?"　瘫痪中":u.id==="interceptor"?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??d.range):"");
+      (u.empUntil>s.time?"　瘫痪中":u.id==="interceptor"?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??weaponRange(d)):"");
+    if(u.openingRange)$("#inspect small").textContent+=trAssist(" · 主动射程 "," · Opening range ")+u.openingRange;
     $("#inspect .gold").hidden=!!u.line;
     $("#inspect .gold").textContent="拆除 +"+Sim.refund(u);
     return true;

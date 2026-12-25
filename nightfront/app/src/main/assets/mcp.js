@@ -15,7 +15,7 @@
     check(cards.length,"Unknown card group");
     return {
       cards:cards.map(d=>({id:d.id,name:d.name,group:d.group,cost:d.cost,
-        place:!d.speed && !d.income,...(group?{hp:d.hp,range:d.range,time:d.time,cooldown:d.cooldown,
+        place:!d.speed && !d.income,...(group?{hp:d.hp,range:d.range,groundRange:d.groundRange,time:d.time,cooldown:d.cooldown,
           speed:d.speed,sight:d.sight,damage:d.damage,reload:d.reload,squad:d.squad,slots:d.slots,description:d.desc,counter:d.counter}:{})})),
       skills:Object.entries(Tactics.skills).map(([id,d])=>({id,name:d.name,cost:d.cost,cooldown:d.cooldown,description:d.desc}))
     };
@@ -228,7 +228,7 @@
         if(typeof params?.protocolVersion!=="string")return fail(id,-32602,"Missing protocolVersion");
         phase="negotiated";
         return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.13.2"},
+          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.13.3"},
           instructions:fairPlay+" "+(solo?"You control the human seat against the built-in AI. Observe first. If in lobby, call ready with ready=true. Stop at finished.":
             (attached?"Observe your seat and host or join when disconnected. ":"Join an existing room. ")+"Ready your seat when both players arrive.")});
       }

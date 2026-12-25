@@ -595,12 +595,13 @@ test("solo MCP starts clean, respects scouting, locks cheats and persists a mark
   b.action("soloMcp");
   delegate(b);
   const call=b.mcp.call;
-  for(const name of ["host","join","leave"])await assert.rejects(call(name),/Unknown tool/);
+  for(const name of ["host","join","leave","assist","autoToggle"])await assert.rejects(call(name),/Unknown tool/);
   assert.equal((await call("observe")).phase,"lobby");
   await assert.rejects(call("act",{op:"main"}),/not running/);
   assert.equal((await call("ready",{ready:true})).phase,"battle");
   const state=b.read().state;
   assert.ok(!state.usedModifiers && !state.modifiers);
+  assert.equal(b.$("#assist").disabled,true);
   assert.deepEqual((await call("observe",{center:b.sim.WIDTH})).units,[]);
   b.touch(b.mine,[[110,420]]);
   b.touch(b.field,[[50,140],[250,140]]);

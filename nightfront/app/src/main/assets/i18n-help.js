@@ -1,5 +1,7 @@
 // Manual paragraphs and tutorial captions are translated as complete strings.
 Object.assign(NightfrontEN, {
+  "远程反击": "Return fire",
+  "部分预设塔有两种射程。主动射程内正常开火，更远处只反击刚开火暴露的目标。普通远程塔也能借助雷达和友军视野还击。": "Some fixed guns have two ranges. Beyond normal range they can only return fire against recently revealed shooters. Built towers can use radar and allied vision.",
   "自动托管": "Auto Assist",
   "托管说明": "Assist help",
   "返回设置": "Back to settings",
@@ -12,7 +14,7 @@ Object.assign(NightfrontEN, {
   "金币不足": "Low gold",
   "回到首项": "Back to first",
   "没有伤员": "No damage",
-  "等待冷却": "On cooldown",
+  "跳过冷却": "Skip cooldown",
   "开启下单": "Enable orders",
   "独立开关": "Separate switches",
   "前线完好": "Full health",
@@ -24,28 +26,28 @@ Object.assign(NightfrontEN, {
   "配置会保留，每局要重新开启。建造、调兵和出击仍由你指挥。": "Lists persist. Turn them on each match. You still build, move troops and launch attacks.",
   "给建造留 300 金": "Reserve 300 gold",
   "首行设 850 金，依次选天启和空中堡垒。手上有 1000 金时，买天启花 550，剩下 450，买不了堡垒。": "Set row 1 to 850. Pick Apocalypse, then Fortress. With 1,000 gold the tank costs 550, leaving only 450.",
-  "下单失败就停，下轮从首项重试。想持续补兵，把冷却短的兵种放在前面。": "A failed order restarts the next pass at the top. Put fast-reloading units first to keep reinforcements coming.",
-  "技能失败回到首项": "Retry from the first skill",
-  "先放铁幕，3 秒后再试抢修。如果前线没有伤员，抢修失败，下轮从铁幕重新检查。": "Cast Iron Curtain, then try Repair 3s later. If nobody needs repairs, the next check starts with Iron Curtain again.",
-  "首项冷却时也会停下。想马上放其他技能，可以手动释放。": "A cooldown on the first skill also stops the sequence. Cast manually whenever needed.",
+  "下轮金够时，天启若还在冷却，就跳过它直接买空中堡垒。": "On the next pass, skip Apocalypse if it is cooling down and buy Fortress if affordable.",
+  "跳过不可用的技能": "Skip unavailable skills",
+  "先放铁幕，3 秒后再试抢修。若前线没有伤员，跳过抢修，继续检查下一项。": "Cast Iron Curtain. After 3s, skip Repair if nobody is hurt and check the next skill.",
+  "每行先查能量阈值。技能冷却时跳过，不扣能量，也不用多等 3 秒。": "Check energy at the start of each row. Skipping a cooldown costs no energy or extra delay.",
   "开启与关闭": "Enable or disable",
   "点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。": "Tap Auto by the queue. Pick Orders or Skills and use the switch on the right. Each runs independently when you return to battle. Lists persist, switches reset each match.",
   "排列优先级": "Set priorities",
   "每页 3 行，每行最多 3 项。点「＋」添加，点「−」移除。按从上到下、从左到右的顺序执行，空行跳过。": "Each tab has three rows of up to three items. Use + to add and − to remove. Read each row left to right, starting at the top. Empty rows are skipped.",
   "自动下单": "Orders",
-  "每 0.5 秒从首项开始。进入每行前检查金币阈值，最低为首单价格加 300 金。每笔都要留 300 金。钱不够、冷却中、队列或兵力已满，本轮就停。": "Every 0.5s, start from the top. Each row needs at least its first price plus 300 gold. Every purchase must leave 300. Low gold, cooldowns, a full queue or a full army stop the pass.",
+  "每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。钱不够、队列或兵力已满，本轮就停。": "Start at the top every 0.5s. Check each row’s gold threshold. Skip cooldowns. Stop if a purchase would leave less than 300 gold, the queue is full or the army is full.",
   "下单示例": "Order example",
-  "第一行设 850 金，选天启坦克和空中堡垒。两笔都成功至少要 1320 金。第二行设 550 金，第一行买完还剩 550 金才会继续。": "Set row 1 to 850 for Apocalypse and Fortress. Buying both requires 1,320 gold. If row 2 is set to 550, you need 550 left after row 1 to enter it.",
+  "首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。": "Set 850 for Apocalypse and Fortress. Buying Apocalypse leaves 300. At 850 again, skip the cooling tank and buy Fortress. With 380 left, stop before a 500-gold row.",
   "自动技能": "Skills",
   "每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。": "The first skill of each row checks its energy threshold. The rest check their own cost. After success, wait at least 3s before the next attempt. You can still cast manually. Repair, Iron Curtain and EMP aim at the front.",
-  "失败重试": "Failed casts",
-  "能量不足、冷却中、无合适目标或释放失败时，本轮结束，下轮从第一个技能重试。首项一直无法释放，后续技能也会等待。": "Low energy, cooldowns, no valid target or a rejected cast end the pass. Retry from the first skill on the next check. If the first skill stays blocked, later skills wait.",
+  "跳过与重试": "Skip and retry",
+  "未达行阈值就停，下轮从第一个技能重试。达标后，冷却中、能量不够或没有目标的技能会跳过，继续检查后续项。": "Below a row threshold, stop and restart at the top next pass. Otherwise skip skills on cooldown, without a target or too costly to cast.",
   "手动指挥": "Manual control",
   "托管只负责生产移动单位和施放技能。建造、调兵和出击由你控制。人机中打开面板会暂停，联机不会暂停。MCP 接管时无法开启托管。": "Assist only trains troops and casts skills. You build, move troops and launch attacks. Opening the panel pauses solo battles only. Assist is disabled during MCP control."
 });
 Object.assign(NightfrontEN, {
   "战场托管":"Battle assist",
-  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，逐行检查阈值，跳过冷却项。每笔留 300 金。自动技能间隔 3 秒，玩家可手动干预。新局默认关闭。": "Tap Auto by the queue. Orders and skills have separate switches. Each row has a threshold and up to three items. Skip cooldowns, reserve 300 gold per order and allow 3s between casts. You can act manually. Switches reset each match.",
   "占 3 格，10 架掠袭。每架对地投 1 弹，对空扫射 3 发，越过目标再折返，途中可被击落。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。":"Uses 3 slots. Each of 10 drones drops one ground bomb or fires three rounds at aircraft, then banks past its target. AA can intercept both ways. Survivors fully heal on docking. Refit takes 3s plus 0.7s per loss, up to 10s. Teal slots show stock, arrows show sorties and gold shows refit.",
   "掠袭机分批出击":"Time your air raid",
   "先点「主力出击」。等「掠袭出击」亮起建议提示再点，战斗机先接触防空，轰炸机跟进投弹。":"Tap Main Push first. When Launch now lights up, tap Air Raid. Fighters draw AA fire before the Bombers arrive.",
@@ -237,7 +239,7 @@ Object.assign(NightfrontEN, {
 
 Object.assign(NightfrontEN, {
   "战场托管":"Battle assist",
-  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，逐行检查阈值，跳过冷却项。每笔留 300 金。自动技能间隔 3 秒，玩家可手动干预。新局默认关闭。": "Tap Auto by the queue. Orders and skills have separate switches. Each row has a threshold and up to three items. Skip cooldowns, reserve 300 gold per order and allow 3s between casts. You can act manually. Switches reset each match.",
   "基础操作": "Basics",
   "混编战术": "Formations",
   "查看编组": "Lineup",
@@ -302,7 +304,7 @@ NightfrontRules.push(
 
 Object.assign(NightfrontEN, {
   "战场托管":"Battle assist",
-  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，点减号移除。每笔留 300 金，失败从首行重试。自动技能间隔 3 秒，玩家可随时手动干预。配置保留，新局默认关闭。":"Tap Auto beside the queue to toggle orders and skills independently. Choose up to 3 per row. Tap minus to remove. Orders reserve 300 gold and restart at the top on failure. Automated casts are 3s apart. You can still cast manually. Lists persist, switches reset each match.",
+  "点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，逐行检查阈值，跳过冷却项。每笔留 300 金。自动技能间隔 3 秒，玩家可手动干预。新局默认关闭。": "Tap Auto by the queue. Orders and skills have separate switches. Each row has a threshold and up to three items. Skip cooldowns, reserve 300 gold per order and allow 3s between casts. You can act manually. Switches reset each match.",
   "神风战机俯冲": "Kamikaze Dive",
   "点「掠袭出击」时神风战机留守，点「自爆冲锋」才起飞。边扫射边俯冲，优先撞非掠袭敌机，其次撞地面目标。": "Air Raid holds the Kamikaze back. Tap Charge to launch. It strafes as it dives, aiming for non-flyby aircraft first, then ground targets.",
   "撞中目标时爆炸威力为 100%，被击落则原地爆炸，威力为 50%。机炮能打战斗机和轰炸机，撞击和爆炸伤不到它们。": "The blast has 100% power on impact and 50% where the jet is shot down. Only its gun can hit Fighters and Bombers.",

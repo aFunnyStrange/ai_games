@@ -439,6 +439,7 @@
     const gun = target.y && !d.air ? d.secondary : d;
     if (!gun || (target.y ? !gun.air : gun.airOnly)) return 0;
     const range = (!target.y && (u.groundRange || gun.groundRange)) || u.range || gun.range;
+    if (u.openingRange && Math.abs(dx)>u.openingRange && !(target.firedUntil>s.time)) return 0;
     if (Math.abs(dx) > range + (u.moving && dx > 0 ? d.speed * horizon : 0)) return 0;
     if (d.rammer) {
       const guns = gun.damage * (gun[Sim.targetClass(target)] || 1) / gun.reload;
@@ -578,7 +579,7 @@
   // Each client owns its preferences. Guests reserve queue entries locally
   // for this pass only. The host still validates every ordinary command.
   function assist(s,side,config,clock,send){
-    if(s.winner!==null)return;
+    if(s.winner!==null || (side===1 && s.ai))return;
     const team=s.teams[side], now=Sim.elapsed(s);
     if(config.orders && now>=(clock.buy||0)){
       clock.buy=now+.5;
@@ -590,7 +591,8 @@
         if(funds<row.min)break;
         for(const id of row.ids){
           const d=Sim.catalog[id];
-          if(funds<d.cost+300 || queued>=Sim.MAX_QUEUE || booked.has(id) ||
+          if(booked.has(id) || Sim.buyCooldown(s,side,id)>0)continue;
+          if(funds<d.cost+300 || queued>=Sim.MAX_QUEUE ||
               (!Sim.unlimitedArmy(s,side) && slots+(d.slots||1)>Sim.MAX_ARMY) ||
               Sim.reason(s,side,id) || !send({type:"buy",id}))break orders;
           funds-=d.cost;
@@ -602,21 +604,25 @@
     }
     if(!config.casts || now<(clock.cast||0))return;
     clock.cast=now+.25;
-    const sequence=config.skill.flatMap(row=>row.ids.map((id,i)=>({id,min:i?skills[id].cost:row.min})));
-    // One attempt per check. Only a successful cast advances the sequence.
-    if(!sequence.length){clock.next=0;return;}
-    const index=(clock.next||0)%sequence.length;
+    // Gate each row once. A skipped skill spends neither energy nor the
+    // three-second casting interval. Never wrap within the same pass.
+    const sequence=config.skill.flatMap(row=>row.ids.map((id,i)=>({id,min:i?0:row.min})));
+    const start=clock.next||0;
     clock.next=0;
-    const {id,min}=sequence[index];
-    if(team.energy<min || reason(s,side,id))return;
-    const action={type:"skill",id};
-    if(targeted(id)){
-      action.position=plan(s,side,id).position;
-      if(action.position===undefined)return;
-    }
-    if(send(action)){
-      clock.next=(index+1)%sequence.length;
-      clock.cast=now+3;
+    for(let i=start;i<sequence.length;i++){
+      const {id,min}=sequence[i];
+      if(team.energy<min)return;
+      if(reason(s,side,id))continue;
+      const action={type:"skill",id};
+      if(targeted(id)){
+        action.position=plan(s,side,id).position;
+        if(action.position===undefined)continue;
+      }
+      if(send(action)){
+        clock.next=(i+1)%sequence.length;
+        clock.cast=now+3;
+      }
+      return;
     }
   }
 

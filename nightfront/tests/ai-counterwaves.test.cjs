@@ -141,3 +141,54 @@ test("a destroyed preset SAM does not count as a player-built SAM loss",()=>{
   assert.equal(s.ai.exposedAA,undefined);
   assert.equal(airResponse(s).id,"sam");
 });
+
+test("Nightmare only counters a scouted Maus and sniper screen, respecting mobile AA",()=>{
+  for(const aa of [false,true]){
+    const s=nightmare();
+    contact(s,"maus",180);
+    contact(s,"sniper",300);
+    if(aa)contact(s,"flak",260);
+    assert.equal(decide(s).id,"behemoth");
+    sim.step(s,6.2);
+    assert.equal(decide(s).id,aa?"volley":"bomber");
+  }
+  const s=nightmare();
+  contact(s,"maus",180);
+  contact(s,"sniper",1400);
+  decide(s);
+  assert.equal(s.ai.intel.screened,undefined);
+  assert.equal(s.ai.breakScreenAt,undefined);
+});
+
+test("Nightmare siege pairs a Maus with two sniper squads, including queued orders",()=>{
+  const s=nightmare();
+  Object.assign(s.ai,{plan:"siege",reviewAt:999,builds:2});
+  s.teams[1].gold=5000;
+  const bought=[];
+  for(let i=0;i<14;i++){
+    const q=decide(s);
+    if(!q)break;
+    bought.push(q.id);
+    sim.step(s,q.left+.1);
+    if(bought.filter(id=>id==="sniper").length===2)break;
+  }
+  assert.ok(bought.includes("maus") && bought.indexOf("maus")<bought.indexOf("sniper"),bought);
+  assert.equal(bought.filter(id=>id==="sniper").length,2,bought);
+});
+
+test("Nightmare moves faster sniper squads behind a marching Maus",()=>{
+  const s=nightmare();
+  s.teams[1].gold=0;
+  const x=sim.WIDTH-sim.LINES[0]-150;
+  const tank={...contact(s,"maus"),x,side:1,holding:false};
+  s.units.pop();
+  const marksman={...contact(s,"sniper"),x:x+180,side:1};
+  s.units.pop();
+  s.units.push(tank,marksman);
+  s.ai.buyAt=0;
+  for(let i=0;i<15;i++){
+    sim.step(s,1);
+    assert.ok(marksman.x-tank.x>55 && marksman.x-tank.x<240,marksman.x-tank.x);
+  }
+  assert.ok(tank.x<x-350 && marksman.x<x-200);
+});

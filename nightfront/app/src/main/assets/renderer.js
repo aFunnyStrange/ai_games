@@ -1320,10 +1320,11 @@
     if(selected!=null){
       const tower=s.units.find(u=>u.uid===selected);
       if(tower) {
-        const range=tower.groundRange||tower.range||Sim.catalog[tower.id].range||32;
+        const card=Sim.catalog[tower.id];
+        const range=tower.groundRange||tower.range||card.groundRange||card.range||32;
         const x=map(tower.x);
-        if(tower.groundRange){
-          const reach=tower.range;
+        if(tower.groundRange || (!tower.range && card.groundRange)){
+          const reach=tower.range||card.range;
           c.setLineDash([7,5]);
           stroke(x-reach,-110,x+reach,-110,"#91ceff",1.5);
           for(const edge of [x-reach,x+reach])stroke(edge,-121,edge,-99,"#91ceff",2);
