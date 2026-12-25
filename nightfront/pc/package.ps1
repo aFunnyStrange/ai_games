@@ -31,6 +31,7 @@ $files = @{
     'pc/node.exe' = $node
     'pc/LICENSE-node.txt' = $license
     'pc/link.cjs' = "$PSScriptRoot/link.cjs"
+    'pc/update.cjs' = "$PSScriptRoot/update.cjs"
     'pc/server.cjs' = "$PSScriptRoot/server.cjs"
     'pc/room.js' = "$PSScriptRoot/room.js"
     'mcp/server.cjs' = "$root/mcp/server.cjs"

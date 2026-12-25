@@ -33,7 +33,7 @@ Object.assign(NightfrontEN, {
   "开启与关闭": "Enable or disable",
   "点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。": "Tap Auto by the queue. Pick Orders or Skills and use the switch on the right. Each runs independently when you return to battle. Lists persist, switches reset each match.",
   "排列优先级": "Set priorities",
-  "每页 3 行，每行最多 3 项。点「＋」添加，点「−」移除。按从上到下、从左到右的顺序执行，空行跳过。": "Each tab has three rows of up to three items. Use + to add and − to remove. Read each row left to right, starting at the top. Empty rows are skipped.",
+  "每页 3 行，每行最多 3 项。点「＋」或已有项目展开选择，按分类选兵种，点「−」移除。按行从左到右执行，空行跳过。": "Up to three items in each of three rows. Tap + or a filled slot, then pick a category and unit. Tap − to remove. Rows run left to right, skipping empty rows.",
   "自动下单": "Orders",
   "每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。钱不够、队列或兵力已满，本轮就停。": "Start at the top every 0.5s. Check each row’s gold threshold. Skip cooldowns. Stop if a purchase would leave less than 300 gold, the queue is full or the army is full.",
   "下单示例": "Order example",

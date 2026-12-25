@@ -23,15 +23,63 @@ window.Updates=(()=>{
     }
     return best;
   }
-  let checked=false;
+  let checked=false,assetSize=0,active=null;
+  const platform=native?"apk":extension;
+  function cancel(){
+    if(!active)return;
+    active.abort();
+    active=null;
+    delete window.nightfrontProgress;
+    if(native)Room.cancelUpdate();
+  }
+  async function download(version,report){
+    if(!valid.test(version))return;
+    if(platform==="html"){
+      const link=document.createElement("a");
+      link.href=releases+"/download/games/"+file(version);
+      link.download=file(version);
+      link.rel="noreferrer";
+      link.click();
+      return;
+    }
+    cancel();
+    const job=active=new AbortController();
+    const emit=(...args)=>{if(active===job)report(...args);};
+    try{
+      if(native){
+        window.nightfrontProgress=emit;
+        Room.downloadUpdate(version);
+        return;
+      }
+      const response=await fetch("/update",{method:"POST",mode:"same-origin",signal:job.signal,
+        headers:{"X-Nightfront-Update":version}});
+      if(!response.ok)throw Error("update");
+      const reader=response.body.getReader(),decoder=new TextDecoder();
+      let buffer="";
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)throw Error("incomplete");
+        buffer+=decoder.decode(value,{stream:true});
+        const lines=buffer.split("\n");
+        buffer=lines.pop();
+        for(const line of lines){
+          const event=JSON.parse(line);
+          emit(...event);
+          if(["staged","failed","invalid"].includes(event[0]))return;
+        }
+      }
+    }catch(error){
+      if(!job.signal.aborted){console.warn("[NF] download failed",error.name);emit("failed");}
+    }
+  }
   async function check(current,notify){
     if(checked || !valid.test(current))return;
     checked=true;
     const done=v=>{
-      if(valid.test(v) && newer(v,current))notify(v);
+      if(valid.test(v) && newer(v,current))notify(v,assetSize);
     };
     if(native){
-      window.nightfrontRelease=v=>{delete window.nightfrontRelease;done(v);};
+      window.nightfrontRelease=(v,size)=>{delete window.nightfrontRelease;assetSize=Number(size)||0;done(v);};
       try{Room.checkRelease();}
       catch{delete window.nightfrontRelease;console.warn("[NF] update check unavailable");}
       return;
@@ -46,6 +94,7 @@ window.Updates=(()=>{
       if(release.tag_name!=="games" || !Array.isArray(release.assets))throw Error("release");
       const v=latest(release.assets.map(a=>a.name));
       if(!v)throw Error("asset");
+      assetSize=release.assets.find(a=>a.name===file(v)).size||0;
       done(v);
     }catch(err){
       console.warn("[NF] update check skipped",err.name);
@@ -57,5 +106,5 @@ window.Updates=(()=>{
     const path=version?"/download/games/"+file(version):"/tag/games";
     window.open(releases+path,"_blank","noopener,noreferrer");
   }
-  return {check,open};
+  return {check,open,platform,download,cancel};
 })();

@@ -25,7 +25,7 @@ $required = @{
         'Nightfront-PC/Nightfront-PC.html','Nightfront-PC/app/src/main/assets/index.html',
         'Nightfront-PC/app/src/main/assets/sim.js','Nightfront-PC/app/src/main/assets/tactics.js',
         'Nightfront-PC/pc/node.exe','Nightfront-PC/pc/LICENSE-node.txt','Nightfront-PC/pc/link.cjs',
-        'Nightfront-PC/pc/room.js','Nightfront-PC/pc/server.cjs','Nightfront-PC/Start Nightfront.cmd',
+        'Nightfront-PC/pc/room.js','Nightfront-PC/pc/update.cjs','Nightfront-PC/pc/server.cjs','Nightfront-PC/Start Nightfront.cmd',
         'Nightfront-PC/app/src/main/assets/mcp.js','Nightfront-PC/mcp/proxy.cjs',
         'Nightfront-PC/mcp/server.cjs','Nightfront-PC/mcp/player.cjs','Nightfront-PC/mcp/README.md'
     )

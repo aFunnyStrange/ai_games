@@ -450,7 +450,8 @@
     if (d.suicide) return d.damage;
     const rounds = gun.burst || (gun.effect === "volley" ? 5 : 1);
     const power = (target.y && u.airPower) || u.power || 1;
-    return power * gun.damage * rounds * (gun[Sim.targetClass(target)] || 1) / gun.reload;
+    const bonus=target.id==="zeppelin" ? gun.zeppelinBonus||1 : 1;
+    return power * bonus * gun.damage * rounds * (gun[Sim.targetClass(target)] || 1) / gun.reload;
   }
 
   function safeLanding(s, enemies, landing) {

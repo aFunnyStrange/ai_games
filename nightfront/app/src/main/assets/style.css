@@ -219,12 +219,12 @@ footer{gap:1.32vw}
 #match.selecting #select{border-color:var(--cyan);color:var(--cyan);background:#12383d}
 #match.selecting #select [data-icon]{display:none}
 #attack.idle{filter:grayscale(.87) brightness(.72)}
-#toast,#info{position:absolute;z-index:3;left:50%;transform:translateX(-50%);border:1px solid #6492b79e;background:#051327eb;color:#fff;padding:1.6vh 3.3vh;font-size:3.5vh;border-radius:1.3vh;text-align:center;white-space:nowrap;pointer-events:none}
+#toast,#info,#labInfo{position:absolute;z-index:3;left:50%;transform:translateX(-50%);border:1px solid #6492b79e;background:#051327eb;color:#fff;padding:1.6vh 3.3vh;font-size:3.5vh;border-radius:1.3vh;text-align:center;white-space:nowrap;pointer-events:none}
 #toast{top:16vh}
-#info{bottom:41vh;line-height:1.5;min-width:34vw;width:max-content;max-width:92vw;white-space:normal;font-variant-numeric:tabular-nums}
-#info b{color:var(--gold);font-size:4vh}
-#info small{color:var(--cyan);display:block;font-size:min(3vh,1.48vw);line-height:1.65;margin:.45vh 0}
-#info .counter{font-size:3.2vh;color:#ffc27b}
+:is(#info,#labInfo){bottom:41vh;line-height:1.5;min-width:34vw;width:max-content;max-width:92vw;white-space:normal;font-variant-numeric:tabular-nums}
+:is(#info,#labInfo) b{color:var(--gold);font-size:4vh}
+:is(#info,#labInfo) small{color:var(--cyan);display:block;font-size:min(3vh,1.48vw);line-height:1.65;margin:.45vh 0}
+:is(#info,#labInfo) .counter{font-size:3.2vh;color:#ffc27b}
 #inspect{position:absolute;display:flex;align-items:center;gap:2.3vh;top:15.2vh;left:50%;transform:translateX(-50%);background:#071528ed;padding:1.8vh 2.2vh 1.8vh 3vh;border-radius:1.45vh;border:1px solid #84dbf06b;white-space:nowrap}
 #inspect small{font-size:3vh;display:block;color:#abc5dc}
 #inspect button{height:9.1vh;width:7vh}
@@ -387,8 +387,8 @@ html[lang=en] #squad,html[lang=en] #placement,html[lang=en] #scouting{font-size:
 html[lang=en] #inspect,html[lang=en] #inspect small{font-size:min(2.9vh,1.45vw)}
 html[lang=en] #keySettings{font-size:min(2.5vh,1.31vw)}
 html[lang=en] #keyRows button span{white-space:normal;text-align:left}
-html[lang=en] #info small{font-size:min(2.6vh,1.22vw)}
-html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
+html[lang=en] :is(#info,#labInfo) small{font-size:min(2.6vh,1.22vw)}
+html[lang=en] :is(#info,#labInfo){font-size:min(3.1vh,1.5vw)}
 .guide{text-align:left;height:47vh;overflow-y:auto;scrollbar-color:#5489ae #132139;padding-top:1vh}
 .guide,.guide *{touch-action:pan-y}
 #dialog:has(.guide){width:min(87vw,174vh);padding:4.1vh 3.5vw}
@@ -697,9 +697,27 @@ html[lang=en] #info{font-size:min(3.1vh,1.5vw)}
 #assistGrid section,#assistGrid aside{display:grid;grid-template-columns:5% 13% repeat(3,1fr);gap:1vh;align-items:center;margin:1.3vh 0}
 #assistGrid aside,#assistGrid b{color:var(--cyan);font:600 2.8vh system-ui}
 #assistGrid section div{display:flex;min-width:0}
-#assistGrid select,#assistGrid input,#assistGrid section button{height:10vh;min-width:0;border-radius:1vh;border:1px solid #577794;background:#122b46;color:white;font:600 min(2.9vh,1.55vw) system-ui;padding:0 .65vh;touch-action:auto}
-#assistGrid select{flex:1;width:0}
+#assistGrid input,#assistGrid section button{height:10vh;min-width:0;border-radius:1vh;border:1px solid #577794;background:#122b46;color:white;font:600 min(2.9vh,1.55vw) system-ui;padding:0 .65vh;touch-action:auto}
 #assistGrid section button{color:#ffafa2;font-size:4vh;min-width:7vh;margin-left:.45vh}
 #assistGrid input{user-select:text;-webkit-user-select:text;color:var(--gold);text-align:center;appearance:textfield}
 #assistGrid small{display:block;color:#bbd2e9;font-size:2.7vh}
 #dialog:has(#assistGrid) .options{margin-top:1.8vh}
+
+#labInfo{bottom:32vh;box-shadow:0 1.5vh 5vh #000b}
+#assistGrid section .assistSlot{flex:1;min-width:0;margin:0;gap:.8vh;color:var(--cyan);font-size:min(2.9vh,1.55vw)}
+#assistGrid .assistSlot span{overflow:hidden;text-overflow:ellipsis;color:#eff7ff}
+#assistGrid em{font-style:normal;color:var(--gold);font-variant-numeric:tabular-nums}
+#assistGrid [aria-expanded=true],#assistGrid [aria-pressed=true]{border-color:var(--cyan);background:#153e50;color:var(--cyan)}
+.assistPicker{background:#07172a;border:1px solid #37597c;border-radius:1.4vh;padding:1.3vh}
+.assistTabs,.assistChoices{display:grid;gap:1vh;grid-template-columns:repeat(7,1fr)}
+.assistTabs button{height:7.3vh;color:#bfcee3;border:1px solid transparent;border-radius:.8vh;font-size:min(3vh,1.52vw)}
+.assistTabs button:last-child{grid-column:-2/-1;color:var(--gold)}
+.assistChoices{grid-template-columns:repeat(5,1fr);margin-top:1.3vh}
+.assistChoices button{height:17vh;border-radius:1vh;border:1px solid #406183;background:linear-gradient(#1c3755,#102237);display:grid;grid-template-columns:1fr auto;padding:.7vh 1.3vh;gap:.4vh;font-size:min(2.8vh,1.35vw)}
+.assistChoices button span{text-align:left;white-space:normal;line-height:1.05}
+.assistChoices canvas{height:9vh;width:100%;object-fit:contain;grid-column:1/-1}
+.assistChoices em{display:flex;gap:.5vh;align-items:center;font-size:2.6vh}
+.assistChoices em .coin,.assistChoices em svg{width:2.5vh;height:2.5vh;margin:0}
+.assistChoices:has(>button:nth-child(7)):not(:has(>button:nth-child(9))){grid-template-columns:repeat(4,1fr)}
+.assistChoices:not(:has(>button:nth-child(7))){grid-template-columns:repeat(3,1fr)}
+.skillChoices button>svg{height:7vh;width:100%;grid-column:1/-1;color:var(--cyan)}

@@ -35,7 +35,7 @@ Object.assign(NightfrontEN,{
   "单人 · 2400 金守 5 波，保住基地 3 分钟。禁空军和经济建筑，固定种子 11101。": "Solo · 2400 gold, five waves in 3 min. No aircraft or industry. Seed 11101.",
   "三辆撤离车分批从失守的一线出发，护送两辆回基地。车辆不可操控、抢修或加盾。": "Get two of three trucks home from the fallen line. No truck orders, repairs or shields.",
   "截停两辆撤离车或破城。首车 28 秒出发，之后每分钟一辆，4 分钟未撤完则追击方胜。": "Stop two trucks or take HQ. Departures at 28s, 88s and 148s. Win if fewer than two escape in 4 min.",
- "战场目标":"Objective","拦截 ×":"Blocked ×","炮位":"Artillery", "兵种栏":"Card strip","选择青方或红方，点卡添加一组。滑杆调距中线距离，用加减调整数量，开战后双方自动交火。":"Pick a side, tap cards to add groups, adjust distance with sliders and quantity with +/−. Both sides fight automatically.",
+ "战场目标":"Objective","拦截 ×":"Blocked ×","炮位":"Artillery", "兵种栏":"Card strip","点阵容选边，点卡添加，长按卡片或阵容中的名称查看详情。滑杆调站位，加减调数量，开战后双方自动交火。":"Tap a side, then tap cards to add groups. Hold a card or roster name for details. Position with sliders, adjust counts with +/− and start to auto-battle.",
  "左右滑动切换可见卡片，长按查看说明。建塔向上拖入战场，电脑也能滚轮翻卡。":"Swipe for more cards, hold for details, drag up to build. On PC the wheel also scrolls the cards.",
  "点比分定位中继站。首班进圈的步兵会驻守，再次下令可穿过。地面部队能干扰接通，自爆队和飞机不占点。":"Tap the score to center the relay. The first infantry squad holds until reordered. Ground troops contest it. Aircraft and suicide units do not count.",
  "战术靶场":"Range","中继站争夺":"Relay","中继站":"Relay","中继站接通":"Relay online","中继站加时":"Relay overtime",

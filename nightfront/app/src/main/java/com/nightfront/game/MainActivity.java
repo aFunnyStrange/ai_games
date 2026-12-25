@@ -66,18 +66,22 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void diagnose(String text) { journal.record("game", text); }
         private final String userAgent = game.getSettings().getUserAgentString();
         private boolean checkedRelease;
+        private volatile ReleaseCheck offer;
+        private ApkDownload transfer;
+        private boolean ready, waitingPermission;
 
         @JavascriptInterface public synchronized void checkRelease() {
             if (disposed || checkedRelease) return;
             checkedRelease = true;
             new Thread(() -> {
                 try {
-                    String version = ReleaseCheck.query(userAgent);
+                    offer = ReleaseCheck.query(userAgent);
+                    String version = offer.version;
                     journal.record("update", "public release " + version);
                     runOnUiThread(() -> {
                         if (room == this && game != null) {
                             script("window.nightfrontRelease && window.nightfrontRelease(" +
-                                    JSONObject.quote(version) + ")");
+                                    JSONObject.quote(version) + "," + offer.size + ")");
                         }
                     });
                 } catch (Exception error) {
@@ -86,11 +90,80 @@ public final class MainActivity extends Activity {
             }, "nightfront-update").start();
         }
 
+        private void progress(String status, long done, long total) {
+            if (room == this && game != null)
+                script("window.nightfrontProgress && window.nightfrontProgress(" +
+                        JSONObject.quote(status) + "," + done + "," + total + ")");
+        }
+
+        @JavascriptInterface public void downloadUpdate(String version) {
+            runOnUiThread(() -> {
+                if (room != this || disposed || transfer != null || offer == null || !offer.version.equals(version)) return;
+                ready = false;
+                int ticket = ++updateTicket;
+                ApkDownload job = new ApkDownload(getApplicationContext(), offer, userAgent,
+                        (state, done, total) -> runOnUiThread(() -> {
+                            if (updateTicket == ticket) progress(state, done, total);
+                        }));
+                transfer = job;
+                new Thread(() -> {
+                    String result = "ready";
+                    try {
+                        job.run();
+                    } catch (Exception error) {
+                        result = error instanceof SecurityException ? "invalid" : "failed";
+                        journal.record("update", result + " " + error.getClass().getSimpleName());
+                    }
+                    String state = result;
+                    runOnUiThread(() -> {
+                        if (transfer != job || disposed) return;
+                        transfer = null;
+                        ready = state.equals("ready");
+                        journal.record("update", state + " " + version);
+                        progress(state, 0, 0);
+                    });
+                }, "nightfront-download").start();
+            });
+        }
+
+        private volatile int updateTicket;
+        private void stopDownload() {
+            updateTicket++;
+            if (transfer != null) transfer.cancel();
+            transfer = null;
+            waitingPermission = ready = false;
+        }
+
+        @JavascriptInterface public void cancelUpdate() { runOnUiThread(this::stopDownload); }
+        @JavascriptInterface public void installUpdate() { runOnUiThread(this::install); }
+
+        private void install() {
+            if (room != this || disposed || !ready) return;
+            try {
+                if (!UpdateProvider.apk(MainActivity.this).isFile()) {
+                    progress("failed", 0, 0);
+                } else if (!getPackageManager().canRequestPackageInstalls()) {
+                    waitingPermission = true;
+                    progress("permission", 0, 0);
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())));
+                } else {
+                    startActivity(new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(UpdateProvider.URI, UpdateProvider.MIME)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                }
+            } catch (RuntimeException error) {
+                waitingPermission = false;
+                journal.record("update", "install " + error.getClass().getSimpleName());
+                progress("installer", 0, 0);
+            }
+        }
+
         @JavascriptInterface public void openRelease(String version) {
             runOnUiThread(() -> {
                 if (room != this || game == null) return;
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseCheck.destination(version))));
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseCheck.PAGE)));
                 } catch (RuntimeException error) {
                     journal.record("update", "browser unavailable");
                 }
@@ -105,6 +178,7 @@ public final class MainActivity extends Activity {
 
         private synchronized void dispose() {
             disposed = true;
+            runOnUiThread(this::stopDownload);
             mcpClose();
         }
 
@@ -124,6 +198,11 @@ public final class MainActivity extends Activity {
         if (journal == null) {
             journal = new DiagnosticLog(getNoBackupFilesDir());
             journal.installCrashHandler();
+            // A killed download cannot run its finally block. Only clean our own
+            // abandoned partial files on the next cold start.
+            java.io.File[] partials = getCacheDir().listFiles((dir, name) ->
+                    name.matches("nightfront-[0-9]+\\.apk"));
+            if (partials != null) for (java.io.File partial : partials) partial.delete();
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -290,6 +369,13 @@ public final class MainActivity extends Activity {
         super.onResume();
         journal.record("resume", heapUsage());
         if (game != null) game.onResume();
+        if (room != null && room.waitingPermission) {
+            room.waitingPermission = false;
+            if (getPackageManager().canRequestPackageInstalls()) {
+                room.progress("ready", 0, 0);
+                room.install();
+            }
+        }
         script("window.foregroundGame && foregroundGame()");
     }
 

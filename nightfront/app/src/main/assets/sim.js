@@ -146,7 +146,7 @@
   add("turret", "mortar", "迫击炮", "高抛爆破，远程覆盖密集地面部队", 245, 4.8, 215, 0, 423, 89, 3, 64,
     { muzzle: 30, offset: .20, blast: true, splash: 116, arc: 137, missile: true, armor: .72, inf: 1.3 });
   add("turret", "missile", "导弹塔", "空地跟踪，优先打击装甲目标", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
-    { muzzle: 48, offset: .34, groundRange:420, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
+    { muzzle: 48, offset: .34, groundRange:420, zeppelinBonus:2, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
   add("turret", "sam", "防空塔", "制导弹拦截重型空舰，破片克制密集掠袭机群", 155, 3.4, 380, 0, 419, 115, 1.25, 60,
     { muzzle: 45, air: 1, airOnly: true, homing: true, splash: 70, flakRadius: 175, missile: true });
 
@@ -161,7 +161,7 @@
   add("special", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
     { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
   add("special", "flakTower", "高射炮", "仅对空，每秒 10 发破片弹覆盖机群", 185, 3.6, 315, 0, 340, 8, .1, 64,
-    { muzzle: 50, automatic: true, air: 1, airOnly: true, splash: 116, flakRadius: 175 });
+    { muzzle: 50, automatic: true, air: 1, zeppelinBonus:1.5, airOnly: true, splash: 116, flakRadius: 175 });
 
   add("vehicle", "inferno", "喷火战车", "近程喷火，灼烧前方步兵 2 秒", 195, 3.6, 296, 62, 185, 15, .48, 68,
     { muzzle: 23, effect: "flame", inf: 2, armor: .48, build: .7 });
@@ -181,7 +181,7 @@
     { altitude: 157, muzzle: 6, offset: 57 / 150, blast: true, splash: 80, missile: true,
       secondary: { muzzle: 44, offset: 58 / 150, range: 225, reload: .13, damage: 4, automatic: true,
         air: 1, airOnly: true, width: 150 } });
-  add("fleet", "zeppelin", "轰炸飞艇", "抵近悬停，每 0.5 秒投一枚范围炸弹，对建筑增伤", 370, 6.3, 1050, 39, 97, 56, .5, 140,
+  add("fleet", "zeppelin", "轰炸飞艇", "抵近悬停，每 0.5 秒投一枚范围炸弹，对建筑增伤", 370, 6.3, 625, 36, 97, 56, .5, 140,
     { altitude: 110, muzzle: 4, offset: 19 / 140, splash: 106, build: 1.35, missile: true });
   add("fleet", "carrier", "无人母舰", "10 架掠袭，对地投弹或对空三连射，越过目标再返舰回满耐久。整备 3 秒，每损失一架加 0.7 秒", 360, 6.1, 475, 31, 405, 32, 3, 152,
     { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2, slots:3,
@@ -218,7 +218,7 @@
   add("frontier", "jammer", "脉冲塔", "电磁脉冲使周围敌方战车及飞机停火 1.4 秒", 210, 4.2, 280, 0, 304, 31, 3.2, 64,
     { muzzle: 54, offset: 0, effect: "psychic", air: 1, priority: "armor", splash: 79, inf: .3 });
   add("frontier", "harpoon", "捕网塔", "仅对空，网弹减速机群 55% 并降低攻速", 175, 3.3, 235, 0, 386, 48, 1.6, 64,
-    { muzzle: 52, offset: 25 / 64, effect: "net", air: 1, airOnly: true, splash: 84, homing: true });
+    { muzzle: 52, offset: 25 / 64, effect: "net", air: 1, zeppelinBonus:1.5, airOnly: true, splash: 84, homing: true });
   add("frontier", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
     { muzzle: 51, offset: 19 / 68, effect: "volley", missile: true, blast: true, splash: 69, arc: 120, armor: .85 });
 
@@ -2309,6 +2309,7 @@
       }
     }
     // The explosive charge has its own yield, independent of the rotary gun.
+    if(u.id==="zeppelin" && d.zeppelinBonus)power*=d.zeppelinBonus;
     const modifier=shot.burst?.ram ? 1 : d[group] || 1;
     const damage = deal(s,shot,u,Math.round(power * modifier));
     if (damage > 0) retaliate(s, u, shot);

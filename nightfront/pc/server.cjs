@@ -148,7 +148,9 @@ function openTab(res,options,onEnd) {
   }};
 }
 
-function createGameServer(options) {
+const updates = require("./update.cjs");
+function createGameServer(options,base=root) {
+  const update = updates.handler(base,root);
   const files = loadAssets();
   const sessions = new Map();
   const server = http.createServer((req, res) => {
@@ -170,6 +172,7 @@ function createGameServer(options) {
     // A private origin and non-simple request header keep unrelated pages
     // from starting a listener, probing an address or joining another tab.
     if (req.method !== "POST" || req.headers.origin !== "http://"+host) return end(403);
+    if (req.url === "/update" && typeof req.headers["x-nightfront-update"] === "string") return update(req,res);
     const id = req.headers["x-nightfront-room"], channel = req.headers["x-nightfront-channel"];
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     if (!uuid.test(id) || (req.url !== "/events" && req.url !== "/end" && !uuid.test(channel))) return end(403);
@@ -201,8 +204,8 @@ function createGameServer(options) {
   return server;
 }
 
-function launch() {
-  const server = createGameServer();
+function launch(base=root) {
+  const server = createGameServer(undefined,base);
   const requested = !process.argv.includes("--no-open");
   let retry = true;
   server.on("error", err => {
@@ -230,5 +233,5 @@ function launch() {
   server.listen(DEFAULT_PORT,HOST);
 }
 
-if (require.main === module) launch();
-module.exports = {createGameServer};
+module.exports = {createGameServer,launch};
+if (require.main === module) require(path.join(updates.current(root),"pc/server.cjs")).launch(root);

@@ -225,7 +225,7 @@
       (id===section?"active":"")+'">'+name+'</button>').join("");
     const items={
       orders:[
-        ["战术靶场","选择青方或红方，点卡添加一组。滑杆调距中线距离，用加减调整数量，开战后双方自动交火。"],
+        ["战术靶场","点阵容选边，点卡添加，长按卡片或阵容中的名称查看详情。滑杆调站位，加减调数量，开战后双方自动交火。"],
         ["兵种栏","左右滑动切换可见卡片，长按查看说明。建塔向上拖入战场，电脑也能滚轮翻卡。"],
         ["开战","人机对战先选难度，首次生产、建造或下令后计时。联机双方连同一 Wi-Fi 或热点，一方建房，另一方输入房主地址。"],
         ["视角","横滑移动镜头，双击空地或点时钟切换缩放。点右上「战区」跳到基地、各道防线或交火区。"],
@@ -246,7 +246,7 @@
       ],
       assist:[
         ["开启与关闭","点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。"],
-        ["排列优先级","每页 3 行，每行最多 3 项。点「＋」添加，点「−」移除。按从上到下、从左到右的顺序执行，空行跳过。"],
+        ["排列优先级","每页 3 行，每行最多 3 项。点「＋」或已有项目展开选择，按分类选兵种，点「−」移除。按行从左到右执行，空行跳过。"],
         ["自动下单","每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。钱不够、队列或兵力已满，本轮就停。"],
         ["下单示例","首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。"],
         ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。"],
@@ -344,6 +344,7 @@
     return "";
   }
   function weaponEffect(d) {
+    if(d.zeppelinBonus)return (window.Locale?.english?"vs Bomb Blimp ×":"对轰炸飞艇 ×")+d.zeppelinBonus;
     if(d.independentBarrels)return "前四发 0 / "+d.burstInterval+" / "+d.reload+" / "+(d.reload+d.burstInterval).toFixed(2)+"秒";
     if(d.chainLimit)return "连锁至多 "+d.chainLimit+" 个 · 每跳 "+Math.round(d.chainFactor*100)+"%";
     if(d.forks)return "折射 "+d.forks+" 路 + 步兵 "+d.infantryForks+" 路";
@@ -395,7 +396,7 @@
     const tabs=all("[data-tab]").map(t=>'<button data-group="'+t.dataset.tab+'" class="'+
       (group===t.dataset.tab?"active":"")+'">'+t.textContent.trim()+'</button>').join("");
     modal("codex","选择"+(picker?"右":"左")+"侧兵种",'<nav>'+tabs+'</nav><div id="entries"></div>');
-    for(const d of Object.values(Sim.catalog).filter(d=>d.group===group)) {
+    for(const d of unitsInTab(group)) {
       const card=document.createElement("button");
       card.dataset.choose=d.id;
       if(d.id===pair[picker])card.classList.add("active");
@@ -413,6 +414,25 @@
     node.append(sprite);
     Renderer.icon(sprite,id,ink);
   }
+  const unitTabs=()=>all("[data-tab]").map(b=>({id:b.dataset.tab,label:b.textContent.trim()}));
+  const unitsInTab=tab=>Object.values(Sim.catalog).filter(d=>d.group===tab);
+  function unitInfo(unit,match){
+    const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,...(unit.speed?["移速 "+unit.speed]:[]),"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+(match?Sim.cooldownFor(match,side,unit.cooldown):unit.cooldown)+"秒"];
+    if(unit.suicide && !unit.rammer)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
+    else if(unit.damage||unit.heal) {
+      lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
+        (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
+      const more=[reloadInfo(unit),weaponEffect(unit)];
+      if(splashInfo(unit))more.push((unit.blast?"爆炸半径 ":"溅射半径 ")+splashInfo(unit));
+      if(more.some(Boolean))lines.push("<br>"+more.filter(Boolean).join("　"));
+    }
+    if(Sim.explosive(unit))lines.push("<br>爆炸衰减 · 同类目标逐个递减");
+    const aux=unit.secondary;
+    if(aux)lines.push("<br>独立副炮 · "+weaponTarget(aux),"单发伤害 "+weaponPower(aux),"射程 "+weaponRange(aux),cadence(aux));
+    const desc=unit.income && match?"本次扩建"+yieldHint(unit.id)+" · 点击自动选址<br>同级二合一 · 3 级含 8 座，耐久 "+unit.hp*8+" · 满级不限座数":unit.desc;
+    return "<b>"+unit.name+(unit.squad?" · "+unit.squad+" 人班":"")+"</b>　"+desc+"<small>"+lines.join("　")+"</small>"+
+      '<div class="counter">提防　'+unit.counter+'</div>';
+  }
   function switchTab(tab) {
     cancelBuild();
     cancelSelection();
@@ -427,7 +447,7 @@
     }
     const box=$("#cards");
     box.replaceChildren();
-    const cards=Object.values(Sim.catalog).filter(d=>d.group===tab);
+    const cards=unitsInTab(tab);
     box.classList.toggle("dense",cards.length>=8);
     box.scrollLeft=0;
     box.style.gridTemplateColumns="repeat("+cards.length+","+(cards.length>5?"18.5%":"minmax(0,1fr)")+")";
@@ -797,21 +817,34 @@
     b.classList.toggle("on",on);
     b.textContent=agent?"MCP":on?trAssist("托管中","Auto ON"):trAssist("托管","Auto");
   }
-  function assistPanel(key="buy"){
+  let assistSlot,assistGroup="inf";
+  function assistChoices(buying,current){
+    const tabs=buying?unitTabs().filter(t=>unitsInTab(t.id).some(d=>d.speed)):[];
+    const nav=tabs.map(t=>'<button data-assist-group="'+t.id+'" aria-pressed="'+(t.id===assistGroup)+'">'+t.label+'</button>').join("");
+    const ids=buying?unitsInTab(assistGroup).filter(d=>d.speed).map(d=>d.id):Object.keys(Tactics.skills);
+    return '<div class="assistPicker"><div class="assistTabs">'+nav+
+      '<button data-action="back">'+trAssist("收起","Close")+' ▴</button></div><div class="assistChoices'+(buying?'':' skillChoices')+'">'+
+      ids.map(id=>{
+        const d=buying?Sim.catalog[id]:Tactics.skills[id];
+        return '<button data-assist-pick="'+id+'" aria-pressed="'+(id===current)+'">'+
+          (buying?'<canvas width="160" height="68"></canvas>':icon(id))+
+          '<span>'+d.name+'</span><em>'+ (buying?'<i class="coin"></i>':icon("bolt"))+d.cost+'</em></button>';
+      }).join("")+'</div></div>';
+  }
+  function assistPanel(key="buy",slot=null){
     if(!s || agent || finished)return;
     if(solo())paused=true;
     assistTab=key;
+    assistSlot=slot;
     const buying=key==="buy",enabled=helper[buying?"orders":"casts"];
     const cards=buying?Sim.catalog:Tactics.skills;
     const tr=trAssist;
     const title=buying?tr("金币阈值","Gold"):tr("能量阈值","Energy");
     const cells=helper[key].map(({min,ids},i)=>{
       const slots=Array.from({length:3},(_,j)=>{
-        const choices=Object.keys(cards).filter(id=>!buying || cards[id].speed).map(id=>{
-          const d=cards[id];
-          return '<option value="'+id+'" '+(ids[j]===id?'selected':'')+'>'+ (window.Locale?.text(d.name)??d.name)+' · '+d.cost+'</option>';
-        });
-        return '<div><select aria-label="'+(i+1)+' / '+(j+1)+'" data-slot="'+i+'-'+j+'"><option value="">＋</option>'+choices.join("")+'</select>'+
+        const d=cards[ids[j]],open=slot?.i===i && slot.j===j;
+        return '<div><button class="assistSlot" data-slot="'+i+'-'+j+'" aria-expanded="'+open+'" aria-label="'+(i+1)+' / '+(j+1)+' '+(d?.name||tr("添加","Add"))+'">'+
+          (d?'<span>'+d.name+'</span><em>'+d.cost+'</em>':'＋')+(open?' ▴':' ▾')+'</button>'+
           (ids[j]?'<button data-remove="'+i+'-'+j+'" aria-label="'+tr("移除","Remove")+'">−</button>':'')+'</div>';
       });
       return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
@@ -821,7 +854,11 @@
     modal("assist",tr("战场托管","Battle assist"),'<div id="assistGrid"><header>'+
       option("autoBuy",tr("自动下单","Orders")+(helper.orders?" ●":""),buying)+option("autoSkill",tr("自动技能","Skills")+(helper.casts?" ●":""),!buying)+
       option("autoToggle",enabled?tr("已开启","ON"):tr("已关闭","OFF"),enabled)+'</header><aside><span>#</span><span>'+title+'</span><span>1</span><span>2</span><span>3</span></aside>'+
-      cells.join("")+'<small>'+note+'</small></div>'+row(option("assistHelp","托管说明"),option("back",tr("返回战场","Resume"),true)));
+      (slot?cells[slot.i]+assistChoices(buying,helper[key][slot.i].ids[slot.j]):cells.join("")+'<small>'+note+'</small>')+
+      '</div>'+(slot?'':row(option("assistHelp","托管说明"),option("back",tr("返回战场","Resume"),true))));
+    if(slot && buying)for(const b of all("[data-assist-pick]")){
+      Renderer.icon(b.querySelector("canvas"),b.dataset.assistPick,"#c5e2fa");
+    }
   }
   function changeAssist(i,j,value){
     if(agent || page!=="assist")return;
@@ -838,9 +875,8 @@
   }
   document.addEventListener("change",e=>{
     if(page!=="assist")return;
-    const {minimum,slot}=e.target.dataset;
-    if(slot)changeAssist(...slot.split("-").map(Number),e.target.value);
-    else if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
+    const {minimum}=e.target.dataset;
+    if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
   });
   function runAssist(){
     if(agent || !helper || page==="assist" || page==="assistHelp" || (!helper.orders && !helper.casts))return;
@@ -1469,6 +1505,7 @@
     }catch (err){console.error("Room data: "+err.message);disconnect("无法读取对战数据，请重新连接");}
   };
   window.goBack=()=>{
+    if(page==="updating"){Updates.cancel();return dismiss();}
     if(window.RangeLab?.active)return RangeLab.back();
     if(agent && page==="lan")stopMcp();
     if(agent && ["hosting","joining","lobby"].includes(page))return;
@@ -1483,7 +1520,7 @@
     if(["hosting","join","webHost","webJoin","lobby"].includes(page))return lan();
     if(page==="joining"){Room.close();return join();}
     if(page==="result" || page==="dropped")return home();
-    if(page==="assistHelp")return assistPanel(assistTab);
+    if(page==="assistHelp" || (page==="assist" && assistSlot))return assistPanel(assistTab);
     if(page==="assist" && !started && ((helper.orders && helper.buy.some(r=>r.ids.length)) || (helper.casts && helper.skill.some(r=>r.ids.length)))){
       started=true;
       $("#ready").hidden=true;
@@ -1512,7 +1549,7 @@
     $(".logPath").textContent=path || "请检查可用空间和存储权限后重试";
   };
   const actions={
-    range:()=>{if(!s && !agent)RangeLab.open();},
+    range:()=>{if(!s && !agent)RangeLab.open({tabs:unitTabs(),unitsInTab,unitInfo});},
     swap:()=>chooseMap("swap"),trial:()=>chooseMap("trial"),escort:()=>chooseMap("escort"),pursuit:()=>chooseMap("pursuit"),
     relay:()=>chooseMap("relay"),
     maps,classic:()=>chooseMap(undefined),assault:()=>chooseMap(0),defend:()=>chooseMap(1),
@@ -1532,7 +1569,8 @@
     language:()=>Locale.toggle(),
     github:()=>Updates.open(),
     later:()=>dismiss(),
-    downloadUpdate(){dismiss();Updates.open(availableVersion);},
+    downloadUpdate,
+    installUpdate:()=>Room.installUpdate(),
     bindings(){
       if(s && solo() && !agent)paused=true;
       desktop.open(modal);
@@ -1740,7 +1778,22 @@
     if(agent && !finished && (diff!==undefined || spell || tab || key || (action && !watcherAction(action))))return;
     if(page==="bindings" && !action)return desktop.button(b);
     if(!["attack","charge","raid","retreat"].includes(action))Sfx.play("tap");
-    if(page==="assist" && b.dataset.remove)return changeAssist(...b.dataset.remove.split("-").map(Number),"");
+    if(page==="assist" && !agent){
+      const {remove,slot,assistGroup:groupId,assistPick}=b.dataset;
+      if(remove)return changeAssist(...remove.split("-").map(Number),"");
+      if(slot){
+        const [i,j]=slot.split("-").map(Number);
+        if(assistSlot?.i===i && assistSlot.j===j)return assistPanel(assistTab);
+        const current=helper[assistTab][i].ids[j];
+        if(current && assistTab==="buy")assistGroup=Sim.catalog[current].group;
+        return assistPanel(assistTab,{i,j});
+      }
+      if(assistSlot && groupId){
+        assistGroup=groupId;
+        return assistPanel(assistTab,assistSlot);
+      }
+      if(assistSlot && assistPick)return changeAssist(assistSlot.i,assistSlot.j,assistPick);
+    }
     if(b.dataset.mod)return toggleModifier(b,b.dataset.mod);
     if(page==="review" && !action)return BattleReview.select(b.dataset);
     if(sector)return jump(sector);
@@ -1886,21 +1939,7 @@
     b.classList.add("pressed");
     hold={b,pointer:ev.pointerId,x:ev.clientX,offset:$("#cards").scrollLeft,start:ev.clientY,long:false,dragging:false,timer:setTimeout(()=>{
       hold.long=true;
-      const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,...(unit.speed?["移速 "+unit.speed]:[]),"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+Sim.cooldownFor(s,side,unit.cooldown)+"秒"];
-      if(unit.suicide && !unit.rammer)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
-      else if(unit.damage||unit.heal) {
-        lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
-          (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
-        const more=[reloadInfo(unit),weaponEffect(unit)];
-        if(splashInfo(unit))more.push((unit.blast?"爆炸半径 ":"溅射半径 ")+splashInfo(unit));
-        if(more.some(Boolean))lines.push("<br>"+more.filter(Boolean).join("　"));
-      }
-      if(Sim.explosive(unit))lines.push("<br>爆炸衰减 · 同类目标逐个递减");
-      const aux=unit.secondary;
-      if(aux)lines.push("<br>独立副炮 · "+weaponTarget(aux),"单发伤害 "+weaponPower(aux),"射程 "+weaponRange(aux),cadence(aux));
-      const desc=unit.income?"本次扩建"+yieldHint(unit.id)+" · 点击自动选址<br>同级二合一 · 3 级含 8 座，耐久 "+unit.hp*8+" · 满级不限座数":unit.desc;
-      $("#info").innerHTML="<b>"+unit.name+(unit.squad?" · "+unit.squad+" 人班":"")+"</b>　"+desc+"<small>"+lines.join("　")+"</small>"+
-        '<div class="counter">提防　'+unit.counter+'</div>';
+      $("#info").innerHTML=unitInfo(unit,s);
       $("#info").hidden=false;
     },360)};
   });
@@ -2293,11 +2332,51 @@
     scrollPlacement(dt);
     Renderer.frame(s,side,animation,selected,plan,squad,preview);
   }
-  let availableVersion="";
-  window.Updates?.check($("#buildVersion").textContent.slice(1),version=>{
+  let availableVersion="",updateSize=0;
+  const mb=n=>(n/1048576).toFixed(2)+" MB";
+  function downloadUpdate(){
+    if(Updates.platform==="html"){dismiss();return Updates.download(availableVersion);}
+    const title="Nightfront · v"+availableVersion;
+    const back=option("back",trAssist("返回","Back"));
+    const start=Date.now();
+    modal("updating",title,'<p id="updateStatus"></p><progress id="updateBar" style="width:90%;accent-color:#ffcf6b" max="100"></progress>'+
+      row(option("back",trAssist("取消下载","Cancel download"))),false);
+    function render(status,bytes=0,total=0){
+      if(page!=="updating")return;
+      if(status==="download" || status==="verify"){
+        const bar=$("#updateBar");
+        if(!bar)return;
+        if(total)bar.value=100*bytes/total;
+        $("#updateStatus").textContent=status==="verify"?trAssist("正在校验更新包…","Verifying package…"):
+          !bytes?trAssist("正在连接 GitHub…","Connecting to GitHub…"):
+          mb(bytes)+(total?" / "+mb(total)+" · "+Math.floor(100*bytes/total)+"%":"")+
+          " · "+mb(bytes*1000/Math.max(100,Date.now()-start))+"/s";
+        return;
+      }
+      const install=["ready","permission","installer"].includes(status);
+      const messages={
+        ready:trAssist("校验通过。请在系统安装界面确认更新。","Verified. Confirm the update in the system installer."),
+        permission:trAssist("请允许夜幕战线安装应用，再返回游戏。","Allow installs from Nightfront, then return here."),
+        installer:trAssist("无法启动系统安装器，请检查安装权限。","Could not open installer. Check installation permissions."),
+        staged:trAssist("新版已就绪。关闭启动窗口后，用原启动程序重新打开游戏。","Update ready. Close the server and restart with the same launcher."),
+        invalid:trAssist("更新包校验失败，已停止安装。","Verification failed. Installation stopped."),
+        failed:trAssist("下载失败，请检查网络和可用空间后重试。","Download failed. Check your connection and free space.")
+      };
+      modal("updating",title,"<p>"+(messages[status]||messages.failed)+"</p>"+
+        (status==="staged"?row(back):row(back,install?option("installUpdate",trAssist("确认安装","Install"),true):
+          option("downloadUpdate",trAssist("重新下载","Retry"),true))),false);
+    }
+    render("download",0,updateSize);
+    Updates.download(availableVersion,render);
+  }
+  window.Updates?.check($("#buildVersion").textContent.slice(1),(version,size)=>{
     if(mode!=="home" || s || showing() || suspended || window.RangeLab?.active)return;
     availableVersion=version;
-    const detail=Locale.english?"Download the new version from GitHub and open the file to update.":"从 GitHub 下载新版，完成后请打开文件更新。";
+    updateSize=size;
+    const detail=(size?mb(size)+" · ":"")+(Updates.platform==="apk"?
+      trAssist("游戏内下载并校验，安装需系统确认。","Download and verify here, then confirm with Android."):
+      Updates.platform==="html"?trAssist("下载后打开新版 HTML 即可游玩。","Open the downloaded HTML to play."):
+      trAssist("游戏内下载并校验，重启启动程序后生效。","Download and verify here. Restart the launcher to apply."));
     modal("update",Locale.english?"Nightfront v"+version+" available":"发现新版本 v"+version,
       "<p>"+detail+"</p>"+row(option("later","稍后再说"),option("downloadUpdate","立即更新",true)));
   });

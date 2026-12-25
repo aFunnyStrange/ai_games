@@ -9,7 +9,7 @@ const scripts = ["tactics.js", "sim.js", "mcp.js", "review.js", "tutorial.js", "
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
 // here, but card generation, purchase checks, selection and game state belong to the game.
-function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank", lobbyOnly = false, mcpAt } = {}) {
+function battlefield(guest = false, { storage = new Map(), fresh = false, boxUnit = "tank", lobbyOnly = false, updateTest = false, mcpAt } = {}) {
   const nodes = new Map(), drag = [], zoom = [], logs = [];
   let now = 1000, hit, state, pointerId = 0, frame, view, offset = 50;
   const $ = key => {
@@ -79,6 +79,14 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
     },
   });
   game.window = game;
+  if(updateTest){
+    $("#buildVersion").textContent="v1.13.3";
+    game.Locale={english:false};
+    game.AbortController=AbortController;
+    game.Room={checkRelease(){logs.push("check");},downloadUpdate(v){logs.push("download "+v);},
+      cancelUpdate(){logs.push("cancel");},installUpdate(){logs.push("install");}};
+    vm.runInContext(fs.readFileSync(path.join(__dirname,"../app/src/main/assets/updates.js"),"utf8"),game);
+  }
   const mcp=mcpAt && mockMcp(game);
   for (const script of scripts) script.runInContext(game);
   // Small fixtures keep isolated building and gesture tests on an empty field.
@@ -114,6 +122,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
     Object.assign(button.dataset, dataset);
     touch(button, [[100, 450]]);
   }
+  if(updateTest)return {game,$,action,logs};
   let room;
   if (guest === "host" || lobbyOnly) {
     const sent = [], address="192.168.4.1";
@@ -1930,4 +1939,64 @@ test("guest retries first auto skill after host rejects the cast",()=>{
   g.wait(50);
   assert.equal(g.room.sent.at(-1)?.id,"shield");
   assert.equal(g.room.sent.at(-1)?.autoCast,2);
+});
+
+test("assist picker edits one slot at a time without native selects",()=>{
+  const storage=new Map();
+  const b=battlefield(false,{fresh:true,storage}),{$,action,control}=b;
+  const dialog=()=>$("#dialog").innerHTML;
+  const config=()=>JSON.parse(storage.get("nightfront.assist"));
+  action("home");action("solo");action("assist");
+  assert.doesNotMatch(dialog(),/<select/);
+  control({slot:"0-2"});
+  assert.match(dialog(),/data-assist-pick="rifle"/);
+  control({assistGroup:"fleet"});
+  assert.match(dialog(),/data-assist-pick="zeppelin"/);
+  assert.doesNotMatch(dialog(),/data-assist-pick="rifle"/);
+  control({assistPick:"zeppelin"});
+  assert.deepEqual(config().buy[0],{min:850,ids:["apocalypse","fortress","zeppelin"]});
+  control({slot:"0-2"});
+  b.back();
+  assert.doesNotMatch(dialog(),/data-assist-pick/);
+  control({remove:"0-2"});
+  assert.deepEqual(config().buy[0].ids,["apocalypse","fortress"]);
+  action("autoSkill");control({slot:"1-0"});
+  assert.match(dialog(),/data-assist-pick="haste"/);
+  control({assistPick:"haste"});
+  assert.deepEqual(config().skill[1].ids,["haste"]);
+});
+
+test("update requires consent before transfer and a separate install action",()=>{
+  for(const choice of ["later","back","downloadUpdate"]){
+    const {game,$,action,logs}=battlefield(false,{updateTest:true});
+    const calls=()=>logs.filter(s=>/^(check|download|cancel|install)/.test(s));
+    game.nightfrontRelease("1.14.0",400000);
+    assert.match($("#dialog").innerHTML,/立即更新/);
+    assert.deepEqual(calls(),["check"]);
+    action(choice);
+    if(choice!=="downloadUpdate"){
+      assert.deepEqual(calls(),["check"]);
+      assert.equal($("#overlay").hidden,true);
+      continue;
+    }
+    assert.deepEqual(calls(),["check","download 1.14.0"]);
+    const stale=game.nightfrontProgress;
+    stale("download",200000,400000);
+    assert.match($("#updateStatus").textContent,/50%/);
+    action("back");
+    stale("ready");
+    assert.equal($("#overlay").hidden,true);
+    assert.equal(calls().at(-1),"cancel");
+  }
+  const {game,$,action,logs}=battlefield(false,{updateTest:true});
+  game.nightfrontRelease("1.14.0",400000);
+  action("downloadUpdate");
+  game.nightfrontProgress("invalid");
+  assert.match($("#dialog").innerHTML,/重新下载/);
+  action("downloadUpdate");
+  game.nightfrontProgress("ready");
+  assert.match($("#dialog").innerHTML,/确认安装/);
+  assert.equal(logs.includes("install"),false);
+  action("installUpdate");
+  assert.equal(logs.at(-1),"install");
 });
