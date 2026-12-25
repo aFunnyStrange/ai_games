@@ -4,8 +4,9 @@ require("../app/src/main/assets/sim.js");
 const {Sim}=globalThis;
 
 // Count releases, not damage ticks. A bomb can land after its ship is lost.
-function duel(id,gap,side){
+function duel(id,gap,side,count=1){
   const rows=["zeppelin",id].map(id=>[{id,x:gap/2,count:1}]);
+  rows[1][0].count=count;
   const s=Sim.training(side?rows.reverse():rows,30);
   let bombs=0,shots=0,last=0;
   for(let i=0;i<300 && s.winner===null;i++){
@@ -40,5 +41,19 @@ for(const side of [0,1]){
       assert.equal(r.winner,side);
       assert.ok(r.bombs>=4);
     }
+  });
+}
+
+for(const side of [0,1]){
+  test("mobile AA needs preparation and retains its roles on side "+side,()=>{
+    for(const gap of [420,500,600,900,1200]){
+      for(const [id,bombs] of [["flak",2],["lancer",3],["rocket",2]]){
+        assert.equal(duel(id,gap,side).winner,side);
+        const pair=duel(id,gap,side,2);
+        assert.equal(pair.winner,1-side,id+" at "+gap);
+        assert.equal(pair.bombs,bombs,id+" at "+gap);
+      }
+    }
+    for(const id of ["flak","lancer"])assert.equal(duel(id,200,side,2).winner,side);
   });
 }

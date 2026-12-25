@@ -450,7 +450,8 @@
     if (d.suicide) return d.damage;
     const rounds = gun.burst || (gun.effect === "volley" ? 5 : 1);
     const power = (target.y && u.airPower) || u.power || 1;
-    const bonus=target.id==="zeppelin" ? gun.zeppelinBonus||1 : 1;
+    const bonus=target.id==="zeppelin" ? gun.zeppelinBonus||1 :
+      target.id==="bomber" && !target.holding ? gun.bomberTracking??1 : 1;
     return power * bonus * gun.damage * rounds * (gun[Sim.targetClass(target)] || 1) / gun.reload;
   }
 
@@ -577,6 +578,11 @@
     if (s.ai && s.variant!=="trial") computer(s);
   }
 
+  function assistLimit(value){
+    if(!Number.isFinite(value))return 110;
+    return Math.min(Sim.MAX_ARMY,Math.max(1,Math.floor(value)));
+  }
+
   // Each client owns its preferences. Guests reserve queue entries locally
   // for this pass only. The host still validates every ordinary command.
   function assist(s,side,config,clock,send){
@@ -585,7 +591,7 @@
     if(config.orders && now>=(clock.buy||0)){
       clock.buy=now+.5;
       let funds=team.gold;
-      const booked=new Set();
+      const booked=new Set(),limit=assistLimit(config.armyLimit);
       let slots=Sim.armyCount(s,side),queued=team.queue.length;
       orders:for(const row of config.buy){
         if(!row.ids.length)continue;
@@ -594,7 +600,7 @@
           const d=Sim.catalog[id];
           if(booked.has(id) || Sim.buyCooldown(s,side,id)>0)continue;
           if(funds<d.cost+300 || queued>=Sim.MAX_QUEUE ||
-              (!Sim.unlimitedArmy(s,side) && slots+(d.slots||1)>Sim.MAX_ARMY) ||
+              slots+(d.slots||1)>limit ||
               Sim.reason(s,side,id) || !send({type:"buy",id}))break orders;
           funds-=d.cost;
           queued++;
@@ -627,7 +633,7 @@
     }
   }
 
-  globalThis.Tactics = { assist, init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
+  globalThis.Tactics = { assist, assistLimit, init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
     combatModifier, COMBAT_SECONDS, RESERVE_SECONDS, FIELD_BONUS, LINE_BONUS,
     repairable, repairPlan, aimTargets, plan, absorb, shieldPower, strikeWorth, landingAt };
 })();

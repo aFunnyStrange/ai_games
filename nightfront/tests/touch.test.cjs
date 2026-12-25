@@ -192,7 +192,7 @@ function battlefield(guest = false, { storage = new Map(), fresh = false, boxUni
       assert.equal($("#info").hidden,true);
     }
   }
-  return { mcp, $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, tutorial:game.Tutorial, queue: state.teams[0].queue, back: game.goBack,
+  return { document, mcp, $, drag, zoom, touch, action, control, field, mine, bunker, room, logs, sim:game.Sim, tutorial:game.Tutorial, queue: state.teams[0].queue, back: game.goBack,
     holdInfo,
     read, worldAt, advance: seconds => game.Sim.step(state, seconds), difficulties: game.Sim.difficulties,
     troops: state.units.slice(0, 3), wall: state.units.find(u => u.id === "wall") };
@@ -1939,6 +1939,27 @@ test("guest retries first auto skill after host rejects the cast",()=>{
   g.wait(50);
   assert.equal(g.room.sent.at(-1)?.id,"shield");
   assert.equal(g.room.sent.at(-1)?.autoCast,2);
+});
+
+test("solo assist defaults to 110 on old saves, persists cap but not enabled state",()=>{
+  const storage=new Map([["nightfront.assist",JSON.stringify({buy:[{min:500,ids:["carrier"]}]})]]);
+  const {document,action,$}=battlefield(false,{fresh:true,storage});
+  action("assist");
+  const dialog=()=>$("#dialog").innerHTML;
+  assert.match(dialog(),/data-army-limit[^>]*max="120" value="110"/);
+  for(const [valueAsNumber,expected] of [[0,1],[130,120],[NaN,110],[98.5,98]]){
+    const target={dataset:{armyLimit:""},valueAsNumber};
+    document.fire({type:"change",target});
+    assert.equal(target.value,expected);
+  }
+  action("autoToggle");
+  action("autoSkill");
+  assert.doesNotMatch(dialog(),/data-army-limit/);
+  const next=battlefield(false,{fresh:true,storage});
+  next.action("assist");
+  assert.match(next.$("#dialog").innerHTML,/data-army-limit[^>]*value="98"/);
+  assert.match(next.$("#dialog").innerHTML,/已关闭/);
+  assert.deepEqual(JSON.parse(storage.get("nightfront.assist")).buy[0].ids,["carrier"]);
 });
 
 test("assist picker edits one slot at a time without native selects",()=>{

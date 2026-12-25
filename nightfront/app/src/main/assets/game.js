@@ -247,7 +247,7 @@
       assist:[
         ["开启与关闭","点生产队列旁的「托管」。选「自动下单」或「自动技能」，再点右侧开关。两项独立，返回战场后生效。新局沿用配置，开关默认关闭。"],
         ["排列优先级","每页 3 行，每行最多 3 项。点「＋」或已有项目展开选择，按分类选兵种，点「−」移除。按行从左到右执行，空行跳过。"],
-        ["自动下单","每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。钱不够、队列或兵力已满，本轮就停。"],
+        ["自动下单","每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。托管兵力上限默认 110，含排队兵力。钱不够、队满或下单会超限时，本轮就停。手动下单仍可用剩余名额。"],
         ["下单示例","首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。"],
         ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。"],
         ["跳过与重试","未达行阈值就停，下轮从第一个技能重试。达标后，冷却中、能量不够或没有目标的技能会跳过，继续检查后续项。"],
@@ -798,7 +798,7 @@
     try{saved=JSON.parse(localStorage.getItem("nightfront.assist"));}catch{}
     const preset={buy:[{min:850,ids:["apocalypse","fortress"]},{min:550,ids:["fighter","bomber"]}],
       skill:[{min:65,ids:["shield"]},{min:40,ids:["repair"]}]};
-    const result={orders:false,casts:false};
+    const result={orders:false,casts:false,armyLimit:Tactics.assistLimit(saved?.armyLimit)};
     for(const key of ["buy","skill"]){
       const cards=key==="buy"?Sim.catalog:Tactics.skills;
       result[key]=Array.from({length:3},(_,i)=>{
@@ -849,16 +849,22 @@
       });
       return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
     });
-    const note=buying?tr("逐行检查阈值，跳过冷却项。每笔留 300 金，钱不够就停止本轮。","Check each row, skip cooldowns and keep 300 gold. Stop if short."):
+    const limit=buying?'<label class="assistLimit">'+tr("托管兵力上限","Order cap")+
+      '<input data-army-limit type="number" inputmode="numeric" min="1" max="'+Sim.MAX_ARMY+'" value="'+helper.armyLimit+'"> / '+Sim.MAX_ARMY+'</label>':"";
+    const note=buying?tr("含排队兵力，超限即停。跳过冷却项，每笔留 300 金。","Includes queued troops. Stop before exceeding the cap. Skip cooldowns and keep 300 gold.") :
       tr("逐行检查阈值，跳过冷却或无目标的技能。成功施放后等 3 秒。","Check each row. Skip unavailable skills. Wait 3s after a cast.");
     modal("assist",tr("战场托管","Battle assist"),'<div id="assistGrid"><header>'+
       option("autoBuy",tr("自动下单","Orders")+(helper.orders?" ●":""),buying)+option("autoSkill",tr("自动技能","Skills")+(helper.casts?" ●":""),!buying)+
       option("autoToggle",enabled?tr("已开启","ON"):tr("已关闭","OFF"),enabled)+'</header><aside><span>#</span><span>'+title+'</span><span>1</span><span>2</span><span>3</span></aside>'+
-      (slot?cells[slot.i]+assistChoices(buying,helper[key][slot.i].ids[slot.j]):cells.join("")+'<small>'+note+'</small>')+
+      (slot?cells[slot.i]+assistChoices(buying,helper[key][slot.i].ids[slot.j]):cells.join("")+'<div class="assistLimits">'+limit+'<small>'+note+'</small></div>')+
       '</div>'+(slot?'':row(option("assistHelp","托管说明"),option("back",tr("返回战场","Resume"),true))));
     if(slot && buying)for(const b of all("[data-assist-pick]")){
       Renderer.icon(b.querySelector("canvas"),b.dataset.assistPick,"#c5e2fa");
     }
+  }
+  function saveAssist(){
+    const {buy,skill,armyLimit}=helper;
+    try{localStorage.setItem("nightfront.assist",JSON.stringify({buy,skill,armyLimit}));}catch{}
   }
   function changeAssist(i,j,value){
     if(agent || page!=="assist")return;
@@ -869,12 +875,18 @@
     else row.ids.splice(j,1);
     if(!row.ids.length && j!==null)row.min=0;
     assistClock.next=0;
-    try{localStorage.setItem("nightfront.assist",JSON.stringify({buy:helper.buy,skill:helper.skill}));}catch{}
+    saveAssist();
     if(j===null)$("#assistGrid input[data-minimum='"+i+"']").value=row.min;
     else assistPanel(assistTab);
   }
   document.addEventListener("change",e=>{
     if(page!=="assist")return;
+    if(!agent && assistTab==="buy" && e.target.dataset.armyLimit!==undefined){
+      helper.armyLimit=Tactics.assistLimit(e.target.valueAsNumber);
+      e.target.value=helper.armyLimit;
+      saveAssist();
+      return;
+    }
     const {minimum}=e.target.dataset;
     if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
   });

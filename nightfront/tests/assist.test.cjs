@@ -162,3 +162,37 @@ test("assist cannot buy or cast for the computer seat",()=>{
   s.teams[1].gold=3000;s.teams[1].energy=100;
   assert.deepEqual(auto(s,1,{...config,casts:true,skill:[tier(45,"haste")]}),[]);
 });
+
+for(const side of [0,1]){
+  test("assisted orders reserve manual slots including queued squads and carriers "+side,()=>{
+    const s=Sim.create({ai:false,sandbox:true}),t=s.teams[side],clock={};
+    s.units=[];
+    t.gold=10000;
+    const plan={orders:true,armyLimit:4,buy:[tier(0,"carrier","rifle"),tier(0,"heavy")]};
+    assert.equal(Sim.command(s,side,{type:"buy",id:"tank"}),"");
+    assert.deepEqual(auto(s,side,plan,clock,!!side),["carrier"]);
+    assert.equal(Sim.armyCount(s,side),4);
+    Sim.step(s,.5);
+    assert.deepEqual(auto(s,side,plan,clock,!!side),[]);
+    assert.equal(Sim.command(s,side,{type:"buy",id:"rifle"}),"");
+    assert.equal(Sim.armyCount(s,side),5);
+  });
+  test("overflow stops lower rows and retries first priority without inhibiting skills "+side,()=>{
+    const s=Sim.create({ai:false,sandbox:true}),t=s.teams[side],clock={};
+    const deployed=Sim.armyCount(s,side);
+    t.gold=10000;t.energy=100;
+    const plan={orders:true,casts:true,skill:[tier(0,"haste")],armyLimit:deployed+2,
+      buy:[tier(0,"carrier"),tier(0,"rifle")]};
+    assert.deepEqual(auto(s,side,plan,clock,!!side),["haste"]);
+    Sim.step(s,.5);
+    plan.armyLimit=deployed+3;
+    assert.deepEqual(auto(s,side,plan,clock,!!side),["carrier"]);
+  });
+}
+test("default auto cap counts deployed units and reserves slots while guest orders await acknowledgement",()=>{
+  const s=Sim.training([[row("tank",300)],[row("tank",300,109)]]);
+  s.teams[1].gold=5000;
+  const sent=[];
+  Tactics.assist(Sim.playerView(s,1),1,{orders:true,buy:[tier(0,"rifle","heavy")]},{},a=>sent.push(a.id));
+  assert.deepEqual(sent,["rifle"]);
+});

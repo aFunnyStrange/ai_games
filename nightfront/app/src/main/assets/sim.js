@@ -96,8 +96,8 @@
     { muzzle: 30.5, offset: 21 / 68, air: .7 });
   add("armor", "tank", "主战坦克", "直射高爆弹，对装甲增伤 25%", 210, 4.2, 380, 47, 218, 64, 1.85, 80,
     { muzzle: 24, offset: .5, blast: true, splash: 64, armor: 1.25, missile: true });
-  add("armor", "flak", "防空车", "对空双倍直击，破片拦截密集掠袭机，地面射程较短", 175, 3.6, 240, 57, 348, 4, .13, 68,
-    { automatic: true, air: 2, groundRange:247, airSplash:95, flakRadius:220, flakPower:.88,
+  add("armor", "flak", "防空车", "对空双倍直击，破片拦截机群，地面射程短。普通轰炸机航弹减伤 33%", 175, 3.6, 240, 57, 348, 4, .13, 68,
+    { automatic: true, air: 2, bombResist:.33, groundRange:247, airSplash:95, flakRadius:220, flakPower:.88,
       inf: .85, armor: .55, build: .55, priority: "air" });
   add("armor", "howitzer", "榴弹炮", "远程轰炸，擅长攻城", 245, 4.8, 155, 36, 389, 86, 3.35, 84,
     { muzzle: 46, offset: 41 / 84, build: 1.6, inf: 1.25, blast: true, splash: 112, arc: 104, missile: true });
@@ -167,8 +167,8 @@
     { muzzle: 23, effect: "flame", inf: 2, armor: .48, build: .7 });
   add("vehicle", "coil", "磁暴坦克", "空地连锁 3 个目标，压制成群轻兵", 240, 4.5, 260, 54, 216, 38, 1.3, 68,
     { muzzle: 41, offset: .02, effect: "tesla", inf: 1.45, air: 1, armor: .65, build: .7 });
-  add("vehicle", "lancer", "导弹战车", "空地跟踪导弹，双倍装甲伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
-    { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, airSplash:62,
+  add("vehicle", "lancer", "导弹战车", "空地跟踪导弹，对装甲双倍伤害，直击掠袭中的普通轰炸机保留 58% 对空伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
+    { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, bomberTracking:.58, zeppelinBonus:1.1, airSplash:62,
       flakRadius:146, inf: .55, priority: "armor" });
   add("vehicle", "breaker", "穿甲歼击车", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 315, 46, 388, 86, 2.5, 86,
     { muzzle: 23, offset: .5, effect: "rail", armor: 2, inf: .6, build: .8 });
@@ -2296,7 +2296,9 @@
     // High-speed passes shorten ground gunners' tracking time. Interceptors
     // and tracked AA guns still deal full damage, as do attacks on parked jets.
     if (def(u).flyby && !u.holding && d.id !== "flak" && !catalog[shot.id]?.altitude &&
-        !(d.flakRadius && u.uid !== shot.uid)) power *= .3;
+        !(d.flakRadius && u.uid !== shot.uid)) {
+      power *= u.id==="bomber" ? d.bomberTracking ?? .3 : .3;
+    }
     // Exposed charges are vulnerable to suppressive fire before contact.
     if (def(u).suicide && !def(u).rammer && !shot.burst?.ram) {
       const covered = shot.fixedTower && underCover(s,u);
@@ -2308,8 +2310,9 @@
           power *= d.speed ? 1.35 : 1.8;
       }
     }
-    // The explosive charge has its own yield, independent of the rotary gun.
+    if(shot.id==="bomber" && def(u).bombResist)power*=1-def(u).bombResist;
     if(u.id==="zeppelin" && d.zeppelinBonus)power*=d.zeppelinBonus;
+    // The explosive charge has its own yield, independent of the rotary gun.
     const modifier=shot.burst?.ram ? 1 : d[group] || 1;
     const damage = deal(s,shot,u,Math.round(power * modifier));
     if (damage > 0) retaliate(s, u, shot);
@@ -3786,7 +3789,14 @@
     if(s.smoke)s.smoke=s.smoke.filter(p=>p.until+(p.airdrop?0:5)>s.time);
     for(const u of s.units)if(u.id==="listener" || u.id==="engineer")fieldSupport(s,u);
     for (const team of s.teams) if(!team.entry)act(s, team);
-    for (const u of s.units) if (!u.convoy && !u.parachute && !u.motherUid) act(s, u);
+    // Bombers predict ground movement. Resolve their aim after ground units
+    // have decided to stop or advance, regardless of which side spawned first.
+    let bombers;
+    for (const u of s.units) if (!u.convoy && !u.parachute && !u.motherUid) {
+      if (u.id==="bomber") (bombers??=[]).push(u);
+      else act(s,u);
+    }
+    if (bombers) for (const u of bombers) act(s,u);
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
     const barriers = [WIDTH-95, WIDTH-95];

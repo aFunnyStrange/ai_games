@@ -700,6 +700,9 @@ html[lang=en] :is(#info,#labInfo){font-size:min(3.1vh,1.5vw)}
 #assistGrid input,#assistGrid section button{height:10vh;min-width:0;border-radius:1vh;border:1px solid #577794;background:#122b46;color:white;font:600 min(2.9vh,1.55vw) system-ui;padding:0 .65vh;touch-action:auto}
 #assistGrid section button{color:#ffafa2;font-size:4vh;min-width:7vh;margin-left:.45vh}
 #assistGrid input{user-select:text;-webkit-user-select:text;color:var(--gold);text-align:center;appearance:textfield}
+#assistGrid .assistLimits{display:flex;align-items:center;justify-content:center;gap:3vh}
+#assistGrid .assistLimit{display:flex;align-items:center;gap:1vh;white-space:nowrap;color:var(--cyan);font:600 2.8vh system-ui}
+#assistGrid .assistLimit input{width:12vh;height:7vh}
 #assistGrid small{display:block;color:#bbd2e9;font-size:2.7vh}
 #dialog:has(#assistGrid) .options{margin-top:1.8vh}
 
