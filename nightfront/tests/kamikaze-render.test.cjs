@@ -19,6 +19,7 @@ function fixture() {
     translate(x,y){
       m=[...m.slice(0,4),...at(x,y)];
       if(trace && x===53 && y===17)trace.muzzle=at(0,0);
+      if(trace && x===56 && y===14){trace.propeller=at(0,0);trace.scale=Math.hypot(m[0],m[1]);}
     },
     scale(x,y){m=[m[0]*x,m[1]*x,m[2]*y,m[3]*y,m[4],m[5]];},
     rotate(angle){
@@ -34,7 +35,6 @@ function fixture() {
     document:{querySelector:()=>({getContext:()=>pen})},
     Scenery:{paint:()=>({h:530}),disk:noop,glow(c,x,y,r,ink){
       if(ink==="#ffba41")trace.tracer=at(x,y);
-      if(ink==="#ff9626cc")trace.exhaust=at(x,y);
       if(ink==="#ffc659")trace.spark=at(x,y);
       if(ink==="#ff9623")trace.clouds.push(at(0,0));
     }},
@@ -58,7 +58,7 @@ function fixture() {
   return {s,mid,frame,icon,Sim,Art};
 }
 
-test("the ram jet has its own silhouette and fires from its tilted cannon on both screens",()=>{
+test("the propeller aircraft has its own silhouette and fires from its tilted cannon on both screens",()=>{
   const {s,mid,frame,icon,Sim,Art}=fixture();
   assert.equal(Art.widths.kamikaze,Sim.catalog.kamikaze.width);
   assert.ok(icon("kamikaze").length);
@@ -75,16 +75,18 @@ test("the ram jet has its own silhouette and fires from its tilted cannon on bot
       {...origin,type:"hit",seq:2,x:mid+170,y:90},
     ];
     for(const side of [0,1]){
-      const {muzzle,tracer,exhaust,spark}=frame(side);
-      assert.ok(spark && exhaust && muzzle && tracer);
+      const {muzzle,tracer,propeller,spark,scale}=frame(side);
+      assert.ok(spark && propeller && muzzle && tracer);
       assert.ok(Math.hypot(muzzle[0]-tracer[0],muzzle[1]-tracer[1])<1e-6);
-      assert.equal(muzzle[0]<exhaust[0],!!side);
-      assert.equal(muzzle[1]>exhaust[1],angle>0);
+      const dx=(propeller[0]-muzzle[0])*(side?-1:1);
+      const dy=propeller[1]-muzzle[1];
+      assert.ok(Math.abs(Math.hypot(dx,dy)-scale*Math.hypot(3,3))<1e-6);
+      assert.equal(dx>-dy,angle>0);
     }
   }
   s.teams[1].sightBands=[];
   const hidden=frame(1);
-  assert.ok(!hidden.tracer && !hidden.exhaust && !hidden.muzzle && !hidden.spark);
+  assert.ok(!hidden.tracer && !hidden.propeller && !hidden.muzzle && !hidden.spark);
 });
 
 test("one burst per aerial impact or interception at the actual projected altitude",()=>{

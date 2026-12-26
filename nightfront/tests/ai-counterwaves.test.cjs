@@ -51,7 +51,7 @@ function destroy(s,unit) {
   assert.ok(!s.units.includes(unit));
 }
 
-test("Nightmare adds a net beside a SAM only after two distinct visible Kamikaze dives",()=>{
+test("Nightmare adds a net beside a SAM only after two distinct visible Kamikaze Fighter dives",()=>{
   const s=nightmare(), sam=battery(s);
   const first=contact(s,"kamikaze",305), hidden=contact(s,"kamikaze",2800);
   assert.equal(sim.command(s,0,{type:"charge"}),"");

@@ -51,7 +51,7 @@ function shootDown(s,jet) {
 
 test("the last aviation card shares the fighter gun but carries a separate explosive charge",()=>{
   assert.equal(Object.values(catalog).filter(c=>c.group==="air").at(-1),card);
-  assert.equal(card.name,"神风战机");
+  assert.equal(card.name,"神风突击机");
   assert(card.rammer && card.suicide && !card.flyby);
   assert.ok(card.speed < catalog.bomber.speed && catalog.bomber.speed < catalog.fighter.speed);
   assert.deepEqual([card.ramPower,card.ramShotFactor,card.ramRadius],[220,.5,95]);
@@ -223,7 +223,7 @@ for(const side of [0,1]) {
     pass.holding=true;
     const attack={type:"attack",target:pass.uid,ids:[jet.uid]};
     const before=structuredClone(jet), energy=s.teams[side].energy;
-    assert.equal(Sim.command(s,side,attack),"神风战机无法锁定掠袭机");
+    assert.equal(Sim.command(s,side,attack),"神风突击机无法锁定掠袭机");
     assert.deepEqual(jet,before);
     assert.equal(s.teams[side].energy,energy);
     order(s,side,{...attack,ids:[jet.uid,ally.uid]});

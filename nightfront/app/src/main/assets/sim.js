@@ -108,8 +108,8 @@
 
   add("air", "drone", "无人机", "低价空中侦察，可对空，命中后持续标记目标", 95, 2.1, 84, 102, 191, 12, .62, 46,
     { altitude: 89, air: 1, armor: .7 });
-  add("air", "heli", "直升机", "发射反装甲导弹，可对空", 185, 3.7, 155, 69, 204, 37, 1.2, 78,
-    { altitude: 116, armor: 1.65, air: .75, missile: true });
+  add("air", "heli", "直升机", "优先锁定装甲，对装甲造成 175% 伤害，可近距对空", 185, 3.7, 155, 69, 204, 37, 1.2, 78,
+    { altitude: 116, groundRange: 288, priority: "armor", armor: 1.75, air: .75, missile: true });
   add("air", "fighter", "战斗机", "优先截击机群，机枪对地单体扫射，装甲承受 30%、建筑 20%，返航补修", 195, 3.5, 250, 264, 395, 13, .12, 74,
     { altitude: 185, offset: .365, flyby: true, turnaround: 4.2, automatic: true, cooldown: 9,
       air: 1.9, airSplash: 52, inf: 1, armor: .30, build: .2, priority: "air" });
@@ -118,11 +118,11 @@
       armor: 1.4, build: 1.65, splash: 97, missile: true, cooldown: 13 });
   add("air","veil","烟幕轰炸机","掠袭投下 3 枚轻弹，掩护最前方友军。烟内己方地面单位和建筑减伤 30%，持续 5 秒",285,5.2,310,240,390,45,12.5,88,
     {altitude:163,flyby:true,turnaround:5,bombCount:3,burstInterval:.1,armor:1.4,build:1.65,splash:97,missile:true,cooldown:14});
-  add("air", "gunship", "炮艇机", "持续压制地面部队，可对空", 295, 5.4, 292, 52, 241, 7, .13, 90,
-    { altitude: 136, automatic: true, air: .7, splash: 43 });
-  add("air", "airship", "浮空艇", "重装对地火力，远程破阵", 410, 7, 540, 34, 280, 115, 2.35, 100,
+  add("air", "gunship", "炮艇机", "持续扫射，范围压制步兵，对装甲造成 115% 伤害，可对空", 295, 5.4, 292, 52, 241, 7, .13, 90,
+    { altitude: 136, automatic: true, air: .7, armor: 1.15, splash: 43 });
+  add("air", "airship", "浮空艇", "远程范围炮只对地，需防空护航", 380, 7, 540, 34, 315, 115, 2.35, 100,
     { altitude: 184, blast: true, splash: 96, missile: true });
-  add("air", "kamikaze", "神风战机", "自爆冲锋时扫射并撞击，优先拦截非掠袭空军。被击落时原地半伤爆炸", 235, 4.2, 155, 230, 395, 13, .12, 60,
+  add("air", "kamikaze", "神风突击机", "自爆冲锋时扫射并撞击，优先拦截非掠袭空军。被击落时原地半伤爆炸", 235, 4.2, 155, 230, 395, 13, .12, 60,
     { altitude:185, muzzle:9, offset:23/60, automatic:true, cooldown:12, suicide:true, rammer:true,
       ramRange:28, ramRadius:95, ramPower:220, ramShotFactor:.5, air:1.9, airSplash:52, inf:.35, armor:.22, build:.2, priority:"air" });
 
@@ -154,9 +154,9 @@
     { muzzle: 72, offset: 0, effect: "tesla", air: 1, armor: .75, inf: 1.25 });
   add("special", "frost", "冰霜塔", "范围减速 55%，降低地面部队攻速", 180, 3.8, 245, 0, 321, 20, 1.7, 64,
     { muzzle: 60, offset: .05, effect: "frost", splash: 102 });
-  add("turret", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
+  add("special", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
     { muzzle: 48, effect: "laser", air: 1 });
-  add("turret", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
+  add("special", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
     { muzzle: 43, effect: "rail", armor: 1.65, inf: .7 });
   add("special", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
     { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
@@ -194,8 +194,6 @@
     { altitude: 106, muzzle: 40, offset: 53 / 134, missile: true, effect: "missile", burst: 3, burstInterval: .13,
       air: 1.35, splash: 43, flakRadius:185, flakPower:.88, priority: "air", inf: .3, armor: .24, build: .24, groundRange: 168 });
 
-  add("elite", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 86, 54, 355, 24, 2.4, 34,
-    { kind: "inf", muzzle: 27, offset: 11 / 34, effect: "psychic", priority: "armor", build: .25 });
   add("inf", "pyro", "烈焰兵", "近距离火焰覆盖前方，克制步兵群", 100, 2.4, 81, 72, 143, 6, .43, 38,
     { kind: "inf", muzzle: 22, offset: 15 / 38, effect: "flame", inf: 1.65, armor: .4, build: .6 });
   add("inf", "grenadier", "掷弹兵", "高抛榴弹，爆破地面集群及建筑", 130, 2.7, 57, 49, 255, 23, 1.85, 30,
@@ -209,9 +207,9 @@
   add("elite", "apocalypse", "天启坦克", "双管重炮交替开火，各自装填，重甲仅对地", 550, 8, 990, 29, 252, 92, 2.45, 100,
     { muzzle: 32, offset: .47, burst: 2, independentBarrels: true, burstInterval: .16, missile: true, blast: true, splash: 84, armor: 1.3, build: 1.2, cooldown: 30 });
 
-  add("turret", "prism", "光棱塔", "主光束分叉至 2 个空地目标，另可折射至 2 名步兵", 275, 4.9, 250, 0, 352, 62, 1.8, 64,
+  add("special", "prism", "光棱塔", "主光束分叉至 2 个空地目标，另可折射至 2 名步兵", 275, 4.9, 250, 0, 352, 62, 1.8, 64,
     { muzzle: 62, offset: 1 / 64, effect: "prism", air: 1, inf: 1.6, armor: .75 });
-  add("turret", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
+  add("special", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
     { muzzle: 25, offset: .5, priority: "armor", armor: 2, inf: .4 });
   add("special", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
     { muzzle: 41, offset: 25 / 64, effect: "acid", splash: 90, missile: true });
@@ -224,6 +222,8 @@
 
   add("inf", "engineer","烟幕工兵","驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒",150,3.4,83,61,186,8,.6,32,
     {kind:"inf",muzzle:25,offset:.5,armor:.5});
+  add("inf", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 86, 54, 355, 24, 2.4, 34,
+    { kind: "inf", muzzle: 27, offset: 11 / 34, effect: "psychic", priority: "armor", build: .25 });
   add("vehicle","listener","反炮兵侦测车","无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒",165,4,240,65,470,0,0,68);
   add("special", "interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
 
@@ -265,7 +265,7 @@
     sapper:272, ram:286,
     rifle:222, smg:188, sniper:400, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
-    drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305, kamikaze:425,
+    drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:345, kamikaze:425,
     landmine:42, scrambler:300, mine:110, factory:145, bunker:245, wall:90, radar:590,
     tower:310, flame:260, cannon:275, mortar:230, missile:420, sam:435,
     tesla:280, frost:270, laser:315, rail:255, sonic:260, flakTower:370,
@@ -387,6 +387,30 @@
     updateVision(s);
     return s;
   }
+  // Ground troops cannot capture an HQ in the range. Without a ground
+  // target, hold position unless an approaching aircraft can be engaged.
+  function rangePursuit(s) {
+    const ground = [false,false], incoming = [-Infinity,-Infinity];
+    for (const u of s.units) {
+      if (u.hp <= 0 || u.returning) continue;
+      if (!u.y) ground[u.side] = true;
+      else incoming[u.side] = Math.max(incoming[u.side], mirror(1-u.side,u.x));
+    }
+    for (const u of s.units) {
+      if (u.y || !mobile(u.id) || ground[1-u.side]) continue;
+      if (!def(u).air || mirror(u.side,u.x) >= incoming[1-u.side]) u.moving = false;
+    }
+  }
+
+  function rangeEntry(s,u) {
+    let entry = u.strip;
+    for (const enemy of s.units) {
+      if (enemy.side !== u.side && enemy.hp > 0 && !enemy.returning && !def(enemy).flyby)
+        entry = Math.min(entry,mirror(u.side,enemy.x)-550);
+    }
+    return entry;
+  }
+
   function finishTraining(s){
     const r=s.range;
     const alive=[false,false];
@@ -579,6 +603,9 @@
     }
     Tactics.init(s);
     if (!sandbox) advanceLines(s);
+    // The rear industry plots belong to the HQ even after the last gun falls.
+    for(const team of s.teams)if(keepEdge(s,team.side))
+      team.keepSight=LINES[2]-mirror(team.side,team.x);
     updateVision(s);
     sample(s);
     return s;
@@ -1365,7 +1392,7 @@
       // Leave the rammers on their existing orders, including reserve duty.
       if (def(victim).flyby) {
         group=group.filter(u=>!def(u).rammer);
-        if (!group.length) return "神风战机无法锁定掠袭机";
+        if (!group.length) return "神风突击机无法锁定掠袭机";
       }
     }
     const recruits = allOut && group.some(escortTank) ? chargeGroups(s,side) : null;
@@ -3162,6 +3189,14 @@
         a.air || (!a.aa && (time >= ai.waveAt || (a.mass && !a.flak))) : exposed || guided || ((a.minefield || a.interference) && !a.flak && !a.aa) || time >= OVERTIME);
       order("attack",fly);
     }
+    // Against sustained production, let the guns cover a fresh column
+    // instead of feeding a depleted vanguard a few vehicles at a time.
+    if (level===4 && ai.depthUntil>time && time<OVERTIME && !ai.followAt &&
+        deployed.length<6 && reserves.length<28 && time<(ai.reformUntil ??= time+70)) {
+      ai.waveAt=time+2;
+      return;
+    }
+    delete ai.reformUntil;
     let pressure = 0;
     if (defend) {
       // Let the line guns hold the formation. A unit moving to a rally point
@@ -3187,6 +3222,13 @@
       ai.waveAt=time+difficulties[level].interval;
       return;
     }
+    if (ai.pressureUntil > time && level >= 2 && !defend && !ai.followAt &&
+        deployed.length < 3 && time < OVERTIME && reserves.length < 3 + level * 3 &&
+        time < (ai.rallyUntil ??= time + 6 * level)) {
+      ai.waveAt = time + 2;
+      return;
+    }
+    delete ai.rallyUntil;
     const guardScore = u => def(u).range +
       (a.rams && u.id==="hunter" || a.sappers && u.id==="prismTank" ? 500 : a.rush && u.id==="cryo" ? 320 : 0);
     const reserve = reserves.filter(u => !u.y && !def(u).arc && !def(u).heal &&
@@ -3264,6 +3306,60 @@
     };
     const near = (u, x) => Math.abs((u.slot ?? u.position) - x) < 550;
     const home = buildings.filter(u => def(u).damage && near(u, anchor));
+    // Keep a heavy core in production against expanding combined armies.
+    // Limit rebuilding exposed batteries to one support decision per interval.
+    const urgent = defend && a.ready.length < 4 && team.gold < catalog.tank.cost;
+    if (!veteran && ai.pressureUntil > time && !full && !defend && !(ai.supportAt > time)) {
+      // Lower levels fill one gap at a time within their ordinary budgets.
+      const counter = air ? "flak" : mass || rush ? "heavy" : armor ? "hunter" : "tank";
+      if (!number(counter) && available(counter) && team.gold >= catalog[counter].cost && buy(counter)) {
+        ai.supportAt = time + (level ? 25 : 38);
+        return;
+      }
+    }
+    if (veteran && ai.pressureUntil > time && defend && ai.supportAt == null) {
+      // Keep the immediate specialist response on first contact.
+      ai.supportAt = time + 3;
+    } else if (veteran && ai.pressureUntil > time && !urgent) {
+      const pace = [9,7,5][level-2];
+      const expand = !defend || a.field.length >= 6 || team.gold >= 600;
+      if (time >= 45 && !number("radar") && team.gold >= catalog.radar.cost &&
+          construct("radar", Math.max(BUILD_MIN, anchor-350), 250)) return;
+      if (expand && time < OVERTIME) {
+        const target = Math.min([18,24,32][level-2], 4 + Math.floor(time / pace));
+        if (mines < target && available("mine") && (team.gold < catalog.mine.cost || buy("mine"))) return;
+        if (factories < Math.floor(mines * .67) && available("factory") &&
+            (team.gold < catalog.factory.cost || buy("factory"))) return;
+      }
+      if (level===4 && ai.depthUntil>time && !(ai.batteryAt>time) && team.gold>=550) {
+        const battery = [air && "sam",armor && "antitank","prism","sam","rail","flakTower"];
+        const gun=battery.find(id=>id && !home.some(u=>u.id===id) && available(id));
+        if(gun && construct(gun,anchor-65*home.length,340)){
+          ai.batteryAt=time+12;
+          return;
+        }
+      }
+      if (!full && ai.supportAt > time) {
+        const cover = air ? ["bastion","fighter"] : [];
+        const siege = a.interference || guns ? ["bomber","volley"] : ["sniper","bomber"];
+        const specialist = ai.plan === "siege" ? siege[0] :
+          ai.plan === "wings" ? "fighter" : ai.plan === "disrupt" ? "veil" : "prismTank";
+        const priorities = [
+          (mass || rush) && !number("prismTank") && "prismTank",
+          air && !number("bastion","fighter") && "fighter",
+          armor && !number("breaker") && "breaker",
+          "apocalypse", ...cover, (!aa || (ai.depthUntil>time && !number("carrier"))) && "carrier", "maus",
+          armor && number("breaker") <= number("maus","apocalypse") && "breaker",
+          specialist, "prismTank", ...siege, "veil", fleet && "lancer",
+          armor && "hunter", "carrier", "tank"
+        ];
+        const id = priorities.find(id => id && available(id));
+        if (id && (team.gold < catalog[id].cost || buy(id))) return;
+      }
+      ai.supportAt = time + [6,9,12][level-2];
+      if (!defend && !buildings.some(u=>u.id==="scrambler" && near(u,anchor)) &&
+          team.gold >= catalog.scrambler.cost && construct("scrambler",anchor+90,200)) return;
+    }
     const exposedAA = ai.exposedAA?.until > time && near(ai.exposedAA,anchor);
     if(veteran && artillery && !buildings.some(u=>u.id==="interceptor") && time>45 &&
         team.gold>=catalog.interceptor.cost && construct("interceptor",anchor-130,240))return;
@@ -3532,6 +3628,18 @@
       if (level===4) evaluate(s,a);
       else regroup(s,a);
     }
+    // Read only public income at nightmare reviews or a scouted mixed column.
+    if (!s.variant && !s.relay && s.attacker == null) {
+      const expansion = level === 4 && ai.market?.income >= Math.min(150, 22 + time * .82);
+      // Count squads once. A large infantry push, armour column or air wing
+      // can each justify rebuilding the reserve without any specific card.
+      const groups = new Set(a.enemy.filter(u => mobile(u.id)).map(unitKey)).size;
+      const surge = time >= 60 && (groups >= 5 || (groups >= 2 &&
+        (a.mass || a.column || (a.fleet && a.armor) || a.rush)));
+      if (level===4 && (ai.market?.income>=90 && ai.market.rate>=2.5 || groups>=8))
+        ai.depthUntil=time+a.policy.memory;
+      if (expansion || surge) ai.pressureUntil = time + Math.max(20, a.policy.memory);
+    }
     maneuver(s, a);
     if(level && armyCount(s,1)<=MAX_ARMY-2){
       const apc=a.field.find(u=>u.id==="apc" && !u.empty && !u.retreating &&
@@ -3565,7 +3673,13 @@
     procure(s, a);
   }
 
-  const sight = u => u.range != null ? (u.openingRange || u.range) + 28 : def(u).sight;
+  // Both clients know the compound footprint, not the garrison inside.
+  function keepEdge(s,side) {
+    return !s.sandbox && !s.relay && (!s.variant || s.variant==="swap") &&
+      s.attacker!==side ? LINES[2] : 0;
+  }
+
+  const sight = u => u.keepSight ?? (u.range != null ? (u.openingRange || u.range) + 28 : def(u).sight);
 
   function visible(s, side, u) {
     if (s.spectator || u.side === side || s.winner !== null) return true;
@@ -3863,7 +3977,7 @@
         u.holding = true;
         u.spentSortie = true;
         delete u.retreating;
-      } else u.x = mirror(u.side, u.strip ?? staging(s,u.side));
+      } else u.x = mirror(u.side, s.range ? rangeEntry(s,u) : staging(s,u.side));
       delete u.earlyReturn;
       u.cooldown = 0;
       delete u.returnAt;
@@ -3901,6 +4015,7 @@
       if (u.id==="bomber") (bombers??=[]).push(u);
       else act(s,u);
     }
+    if (s.range) rangePursuit(s);
     if (bombers) for (const u of bombers) act(s,u);
     // Both sides choose targets from one shared frame before either side moves.
     const march = 1 + Math.min(.6, Math.max(0, s.time - OVERTIME) / 75);
@@ -3985,7 +4100,11 @@
     }
     if(s.range || s.relay || s.variant==="swap"){
       const left=s.range?WIDTH/2-2600:mapStart(s,0),right=s.range?WIDTH/2+2600:mapEnd(s,0);
-      for(const u of s.units)if(!u.returning)u.x=Math.max(left,Math.min(right,u.x));
+      for(const u of s.units)if(!u.returning){
+        // Preserve the approach to a target already at the range boundary.
+        if(s.range && def(u).flyby && mirror(u.side,u.x)<left)continue;
+        u.x=Math.max(left,Math.min(right,u.x));
+      }
     }
     for (const team of s.teams) sweep(s, team);
     resolveArrivals(s);
@@ -4053,7 +4172,7 @@
 
   globalThis.Sim = { visualFile,mapStart,mapEnd,duration,elapsed,objectives,convoyMode,RELAY,scenario,matchesScenario,relayInfo,validRelay,newRelay,training,rangeCost,catalog, difficulties, create, reason, previewSite, command, step, spacing, buyCooldown, targetClass,
     setModifiers, freeGold, freeSkills, unlimitedArmy, refund,
-    front, sight, updateVision, visible, eventVisible, displayEvents, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
+    front, sight, keepEdge, updateVision, visible, eventVisible, displayEvents, playerView, unitKey, groupIds, armyCount, raidReady, chargeCount, chargeStatus, strikeZone, strikeReason, WIDTH, BUILD_MIN, BUILD_MAX,
     SIEGE, cooldownFor, incomeOf, siegeInfo, outcome, explosive, productionRate, baseOutcome, travelGoal, MAX_QUEUE, MAX_ARMY, MAX_VIEW_UNITS, OVERTIME,
     incomeFor,rateFor,report,recordRepair,economySnapshot,SCREEN,SECTORS,sectorAt,OPEN_SECTORS,
     activeLine,defensePoint,isTower,outpostCount,canFortify,sectorStatus,LINES,FORTS,ESCORT,coverActive,SONIC_INTERCEPT,GAPS,routeClear,recharge };

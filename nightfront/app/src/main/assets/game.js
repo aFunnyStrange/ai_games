@@ -230,7 +230,7 @@
         ["开战","人机对战先选难度，首次生产、建造或下令后计时。联机双方连同一 Wi-Fi 或热点，一方建房，另一方输入房主地址。"],
         ["视角","横滑移动镜头，双击空地或点时钟切换缩放。点右上「战区」跳到基地、各道防线或交火区。"],
         ...(desktop?[["电脑操作","左键框选，Ctrl 点选增减编队，右键下令或拖动平移。F3 开关键盘鼠标，方向键移动，Enter 左键、反斜杠右键。按 G 再按数字选择技能，F1 可改键。"]]:[]),
-        ["延后 2 秒","框选第二梯队，点「延后 2 秒」原地等待，随后自动进攻。新指令会覆盖等待。掠袭机、神风战机不参与。"],
+        ["延后 2 秒","框选第二梯队，点「延后 2 秒」原地等待，随后自动进攻。新指令会覆盖等待。掠袭机、神风突击机不参与。"],
         ["下车","选中运兵车，点「下车」释放两名步枪兵，需要两个空位。空车继续作战，摧毁时不会再次出兵。"],
         ["调兵","点「选择」，从左上向右下拖框或点选单个单位。选定后可横滑或跳转战区，再点地面驻守、点敌军集火或点「进攻」推进。"],
         ["驻防","常规部队自动赴前线。守军或工事遇袭，同区守军一同迎击，优先反击最近的攻击者，途中可先打拦路的敌人。青盾表示驻防，橙色准星表示反击。"],
@@ -239,8 +239,8 @@
         ["全军撤退","撤到最前方仍存的己方防线，包含前哨。失守时自动改往下一线，全部失守则撤回基地。撤退不受探索减速。"],
         ["召回战机","点「全军撤退」也会召回战斗机和轰炸机。停止开火和投弹，已投航弹照常落下。掉头不重置一屏受击距离，提前返航不补血。整备中的飞机也会回基地待命，再次出击需重新下令。"],
         ["自爆冲锋","点「主力出击」让地面自爆队跟随最前方的主战、重坦、鼠式或天启，不会自动冲锋。自爆队会在坦克后方等候，看到「掩护」再点「自爆冲锋」。掩护坦克阵亡会自动换车，没有合适的坦克就原地待命。"],
-        ["分批出击","待命数按编队计，每班自爆兵、每辆自爆战车、每架神风战机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
-        ["神风战机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
+        ["分批出击","待命数按编队计，每班自爆兵、每辆自爆战车、每架神风突击机各算 1 队。框选后点「进攻」可单独派出，移动到指定位置驻守后也可再次冲锋。"],
+        ["神风突击机","点「自爆冲锋」起飞，主力和掠袭出击时留守。机炮可扫射空地目标，包括掠袭机。优先撞击非掠袭空军，其次俯冲攻击地面。撞击爆炸威力 100%，被击落时原地爆炸只有 50%。敌方战斗机和轰炸机不受爆炸影响。"],
         ["战场托管","点队列旁的「托管」，可分别开启下单和技能。每行最多 3 项，逐行检查阈值，跳过冷却项。每笔留 300 金。自动技能间隔 3 秒，玩家可手动干预。新局默认关闭。"],
         ["训练","点兵种卡下单，长按查参数与克制。步枪、突击每班 5 人，火箭、机枪 4 人，其余 3 人。每人独立开火，全班占 1 个名额，上限 "+Sim.MAX_ARMY+"。"],
       ],
@@ -272,13 +272,13 @@
         ["纵深","从一线到三线，固定塔每座耐久 "+Sim.FORTS.map(f=>f.hp).join(" / ")+"，对地火力分别为普通塔的 "+Sim.FORTS.map(f=>f.ground).join(" / ")+" 倍，对空为 "+Sim.FORTS.map(f=>f.air).join(" / ")+" 倍。主基地耐久 7600。"],
         ["探索","进入敌方缓冲区即开始驻留计时，通往二线需 45 秒，三线需 30 秒。同时记录最远推进距离。驻留满时和推进到 60% 两项都完成，才永久解除该段限速。"],
         ["接力","可先让一个班守在入口，等计时完成后再派主力推进，也可以先冲到 60% 再回守入口。两项可由不同部队完成。驻留未满时，整段空地无人会重新计时。已完成的条件永久保留。"],
-        ["通行","步兵、装甲和有武器的常规空军可以探索。支援兵和建筑不能占点。战斗机、轰炸机和神风战机不受探索减速影响，也不计时。"],
+        ["通行","步兵、装甲和有武器的常规空军可以探索。支援兵和建筑不能占点。战斗机、轰炸机和神风突击机不受探索减速影响，也不计时。"],
         ["占地","地面部队推进可扩大建造区。撤军后保留土地，敌军反推可以收回。守住前沿才能安全扩建。"],
         ["补给","点空投提示定位，派地面部队独占 1.6 秒，空军协同可加快进度。常规箱有战备金、能量、速射、维修、强攻、防护六种，上一箱得主需让出下一只常规箱。"],
         ["破线空投","一线或二线失守时，下一片空地立即空投强攻或防护，双方都能抢。强攻使部队和防御塔增伤 "+Tactics.FIELD_BONUS+"%，防护使其减伤 "+Tactics.FIELD_BONUS+"%，持续 "+Tactics.COMBAT_SECONDS+" 秒。两者互相替换，不影响主基地与技能空袭。"],
         ["守线储备","剩余防线较少的一方在己方缓冲区夺取强攻或防护，可储备 "+Tactics.RESERVE_SECONDS+" 秒。最前方预设塔首次命中敌人时启用强攻，首次遇袭时启用防护。该线预设塔的效果提高至 "+Tactics.LINE_BONUS+"%。"],
         ["远程反击","部分预设塔有两种射程。主动射程内正常开火，更远处只反击刚开火暴露的目标。普通远程塔也能借助雷达和友军视野还击。"],
-        ["迷雾","蓝色虚线标出侦察范围。末线预设塔尚存时，基地到末线之间持续可见。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。"],
+        ["迷雾","蓝色虚线标出侦察范围。己方基地持续侦察至末线。敌方基地与末线之间的地形可见，驻军仍需侦察。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。"],
         ["配兵","步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。"],
         ["磁轨穿透","磁轨炮和坦克杀手由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
         ["自爆","自爆兵和自爆战车接敌或被击毁时原地炸一次，只伤敌方地面目标，半径分别为 108 和 133。直接撞上固定塔可造成全额基础伤害，提前被击毁和波及邻塔仍按范围衰减。"],
@@ -288,7 +288,7 @@
         ["无人母舰","占 3 格，10 架掠袭。每架对地投 1 弹，对空扫射 3 发，越过目标再折返，途中可被击落。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。"],
         ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
         ["防空","把防空车跟在坦克后面，别让轰炸机一次炸穿整列车队。建多座防空塔时试试间隔 210，能减少同一枚航弹波及的塔数。"],
-        ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机和神风战机对固定塔的伤害仅有 12%，有引导时为 35%。"],
+        ["引导","拆固定塔时先让步兵或战车靠近塔一屏以内，引导战机命中工事。决战前若缺少地面引导，掠袭机和神风突击机对固定塔的伤害仅有 12%，有引导时为 35%。"],
         ["反自爆","机枪塔和喷火塔扫掉自爆兵，脉冲塔能让自爆战车停下。遇到神风机群可用前置双防空塔，后排则试试捕网塔减速、防空塔补射。对方换成重装时及时补反坦克火力。"],
         ["决战",time(Sim.OVERTIME)+" 起部队加速、火力增强。出击地面部队越过中线后逐渐减伤，最高 72%。16 至 18 分钟，双方预设塔的决战加成逐渐消退，保留各线原有火力。基地不会自动掉血。"],
       ],
@@ -848,7 +848,7 @@
           (d?'<span>'+d.name+'</span><em>'+d.cost+'</em>':'＋')+(open?' ▴':' ▾')+'</button>'+
           (ids[j]?'<button data-remove="'+i+'-'+j+'" aria-label="'+tr("移除","Remove")+'">−</button>':'')+'</div>';
       });
-      return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
+      return '<section><b>0'+(i+1)+'</b><input aria-label="'+title+' '+(i+1)+'" data-assist-key="'+key+'" data-minimum="'+i+'" type="number" inputmode="numeric" min="0" max="'+(buying?99999:100)+'" value="'+min+'">'+slots.join("")+'</section>';
     });
     const limit=buying?'<label class="assistLimit">'+tr("托管兵力上限","Order cap")+
       '<input data-army-limit type="number" inputmode="numeric" min="1" max="'+Sim.MAX_ARMY+'" value="'+helper.armyLimit+'"> / '+Sim.MAX_ARMY+'</label>':"";
@@ -869,28 +869,39 @@
   }
   function changeAssist(i,j,value){
     if(agent || page!=="assist")return;
-    const buying=assistTab==="buy";
     const row=helper[assistTab][i];
-    if(j===null)row.min=Math.min(buying?99999:100,Math.max(0,Math.floor(Number(value)||0)));
-    else if(value)row.ids[Math.min(j,row.ids.length)]=value;
+    if(value)row.ids[Math.min(j,row.ids.length)]=value;
     else row.ids.splice(j,1);
-    if(!row.ids.length && j!==null)row.min=0;
+    // Removing the last slot disables the row without discarding its threshold.
     assistClock.next=0;
     saveAssist();
-    if(j===null)$("#assistGrid input[data-minimum='"+i+"']").value=row.min;
-    else assistPanel(assistTab);
+    assistPanel(assistTab);
   }
-  document.addEventListener("change",e=>{
-    if(page!=="assist")return;
-    if(!agent && assistTab==="buy" && e.target.dataset.armyLimit!==undefined){
-      helper.armyLimit=Tactics.assistLimit(e.target.valueAsNumber);
-      e.target.value=helper.armyLimit;
-      saveAssist();
-      return;
-    }
-    const {minimum}=e.target.dataset;
-    if(minimum!==undefined)changeAssist(+minimum,null,e.target.value);
-  });
+  // Android may dismiss the keyboard or replace the modal without firing
+  // change. Persist each valid edit, but leave partial input and caret alone.
+  function editAssistNumber({target,type}){
+    if(agent || page!=="assist")return;
+    const {minimum,armyLimit,assistKey}=target.dataset;
+    if(assistKey && assistKey!==assistTab)return;
+    const commit=type==="change";
+    if(armyLimit!==undefined && assistTab==="buy"){
+      if(!commit && !Number.isFinite(target.valueAsNumber))return;
+      helper.armyLimit=Tactics.assistLimit(target.valueAsNumber);
+      if(commit)target.value=helper.armyLimit;
+    }else if(minimum!==undefined){
+      const row=helper[assistTab][minimum];
+      if(!row)return;
+      if(target.value!=="" && Number.isFinite(Number(target.value))){
+        const max=assistTab==="buy"?99999:100;
+        row.min=Math.max(0,Math.min(max,Math.floor(Number(target.value))));
+      }else if(!commit)return;
+      if(commit)target.value=row.min;
+      assistClock.next=0;
+    }else return;
+    saveAssist();
+  }
+  document.addEventListener("input",editAssistNumber);
+  document.addEventListener("change",editAssistNumber);
   function runAssist(){
     if(agent || !helper || page==="assist" || page==="assistHelp" || (!helper.orders && !helper.casts))return;
     Tactics.assist(s,side,helper,assistClock,action=>{

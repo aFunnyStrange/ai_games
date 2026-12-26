@@ -28,6 +28,54 @@ test("range honors squad sizes, positions, quantity, aircraft, prices and untouc
   assert.throws(()=>Sim.training([[row("carrier",50,41)],input[1]]));
   for(const id of ["mine","factory","base","missing"])assert.throws(()=>Sim.training([[row(id)],input[0]]));
 });
+for(const side of [0,1]){
+  test("only AA advances against aircraft and ground movement resumes against mixed targets "+side,()=>{
+    const setup=extra=>{
+      const rows=[[row("tank",300),row("flak",400)],[row("heli",750),...extra]];
+      return Sim.training(side?rows.reverse():rows,30);
+    };
+    const local=u=>side?Sim.WIDTH-u.x:u.x;
+    for(const mixed of [false,true]){
+      const s=setup(mixed?[row("tank",900)]:[]);
+      const tank=s.units.find(u=>u.side===side && u.id==="tank");
+      const aa=s.units.find(u=>u.id==="flak");
+      Sim.step(s,1);
+      assert.equal(local(tank)>C-300,mixed);
+      assert.ok(local(aa)>C-400);
+      if(mixed){
+        s.units.find(u=>u.side!==side && u.id==="tank").hp=0;
+        const x=tank.x;
+        Sim.step(s,1);
+        assert.equal(tank.x,x);
+      }
+    }
+  });
+  test("raiders re-enter ahead of the most advanced ground target after turnaround "+side,()=>{
+    const rows=[[row("bomber")],[row("maus")]];
+    const s=Sim.training(side?rows.reverse():rows,60);
+    const jet=s.units.find(u=>u.id==="bomber"),tank=s.units.find(u=>u.id==="maus");
+    const local=x=>side?Sim.WIDTH-x:x;
+    tank.x=local(C-2450);
+    jet.returning=true;jet.returnAt=0;
+    Sim.step(s,1/30);
+    assert.ok(local(jet.x)<local(tank.x)-500);
+    Sim.step(s,5);
+    assert.ok(tank.hp<tank.maxHp);
+    assert.equal(local(tank.x),C-2450);
+  });
+}
+
+test("both rotorcraft intercept a moving main tank with a distant ground objective",()=>{
+  for(const id of ["heli","gunship"])for(const x of [110,300])for(const side of [0,1]){
+    const rows=[[row(id,x),row("wall",1200)],[row("tank",x)]];
+    const s=Sim.training(side?rows.reverse():rows,30);
+    const tank=s.units.find(u=>u.id==="tank"),start=tank.x;
+    Sim.step(s,12);
+    assert.ok(Math.abs(tank.x-start)>150);
+    assert.ok(tank.hp<=0,id);
+  }
+});
+
 test("all combat cards can enter a live exercise, including static targets",()=>{
   for(const d of Object.values(Sim.catalog)){
     if(d.income)continue;

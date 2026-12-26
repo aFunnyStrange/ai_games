@@ -90,6 +90,53 @@ function contact(s,id,distance=250) {
   return u;
 }
 
+test("only nightmare anticipates expansion, all levels can identify a visible mixed column",()=>{
+  for(const level of names.keys()){
+    const s=match(level);
+    s.teams[0].income=140;
+    s.ai.buyAt=0;
+    sim.step(s,1/30);
+    assert.equal(s.ai.pressureUntil>s.time,level===4);
+    const seen=match(level);
+    seen.tick=60*30;
+    seen.time=60;
+    contact(seen,"carrier",100);
+    contact(seen,"maus",100);
+    sim.updateVision(seen);
+    sim.step(seen,1/30);
+    assert.ok(seen.ai.pressureUntil>seen.time,names[level]);
+  }
+});
+
+test("nightmare rebuilds a depleted wave only on evidence of sustained production",()=>{
+  for(const level of [3,4])for(const factories of [0,6]){
+    const s=match(level);
+    s.teams[0].income=100;
+    for(let i=0;i<factories;i++)s.units.push({side:0,id:"factory",uid:s.nextUid++,
+      x:310+i*80,y:0,stacks:1,hp:330,maxHp:330,cooldown:0});
+    s.ai.buyAt=s.ai.waveAt=0;
+    sim.step(s,1/30);
+    const rebuild=level===4 && factories>0;
+    assert.equal(s.ai.depthUntil>s.time,rebuild);
+    if(rebuild){
+      assert.ok(s.ai.reformUntil>s.time && s.ai.reformUntil<=s.time+70);
+      assert.equal(s.ai.waveAt,s.time+2);
+    }
+  }
+});
+
+test("nightmare sustains a heavy column against rapid public expansion",()=>{
+  const s=match(4);
+  for(let i=0;i<120;i++){
+    sim.command(s,0,{type:"buy",id:"mine"});
+    sim.step(s,1);
+  }
+  const orders=s.teams[1].stats.orders;
+  assert.ok(orders.mine>=19 && orders.factory>=10);
+  assert.ok(orders.apocalypse && orders.maus && orders.carrier);
+  assert.ok(sim.armyCount(s,1)>=15);
+});
+
 test("a single five-person squad does not trigger a mass response, two nearby squads do",()=>{
   const s=match(2);
   const group=s.nextUid;

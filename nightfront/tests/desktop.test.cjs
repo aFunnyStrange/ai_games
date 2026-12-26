@@ -493,14 +493,27 @@ test("tutorial arrows turn pages and combat keys stay inactive", () => {
   assert.equal(g.panning.length, 0);
 });
 
-test("expanded infantry tab exposes all twelve cards on the keyboard",()=>{
+test("infantry keeps earlier shortcuts and adds Psion on Shift+3",()=>{
   const g=desktop();
   g.start();
   g.press("KeyT");
   const cards=g.$("#cards").children;
-  assert.equal(cards.length,12);
+  assert.equal(cards.length,13);
   assert.equal(cards[11].dataset.id,"engineer");
-  assert.deepEqual(Array.from(cards.slice(8),b=>b.dataset.hotkey),["9","0","Shift+1","Shift+2"]);
+  assert.deepEqual(Array.from(cards.slice(8),b=>b.dataset.hotkey),["9","0","Shift+1","Shift+2","Shift+3"]);
+  assert.equal(cards[12].dataset.id,"psychic");
+  g.press("Digit3",{shiftKey:true});
+  assert.equal(g.orders.at(-1).id,"psychic");
+});
+
+test("special defenses share their catalog tab and the last card has a shortcut",()=>{
+  const g=desktop();
+  g.start();
+  g.press("KeyE");
+  const cards=g.$("#cards").children;
+  assert.equal(cards.length,13);
+  assert.equal(cards[12].dataset.hotkey,"Shift+3");
+  for(const id of ["antitank","rail","laser","prism"])assert.ok(cards.some(b=>b.dataset.id===id));
 });
 
 function trainWing(g) {
@@ -515,7 +528,7 @@ function trainWing(g) {
     assert.equal(s.teams[0].queue[0].id, id);
     g.Sim.step(s, g.Sim.catalog[id].time);
   }
-  g.press("KeyW"); // Prism now lives in the direct fire and artillery tab.
+  g.press("KeyE");
   assert.ok(g.$("#cards").children.some(b => b.dataset.id === "prism"));
   assert.equal(g.Sim.raidReady(s, 0).length, 2);
   assert.equal(Number(g.$("#raidCount").textContent), 2);

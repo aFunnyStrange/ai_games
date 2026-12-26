@@ -169,7 +169,7 @@ test("the initial sight bands include the base and reserves before the first tic
   }
 });
 
-for(const side of [0,1])test("HQ and surviving keep share only their rear corridor on side "+side,()=>{
+for(const side of [0,1])test("HQ scouts through the last defense even after its guns fall on side "+side,()=>{
   for(const attacker of [undefined,1-side]){
     const s=create({ai:false,attacker});
     const last=s.units.find(u=>u.side===side && u.line===3);
@@ -188,7 +188,15 @@ for(const side of [0,1])test("HQ and surviving keep share only their rear corrid
     assert.ok(visible(s,side,contact));
     last.hp=0;
     updateVision(s);
-    assert.ok(!visible(s,side,contact));
+    assert.ok(visible(s,side,contact));
+    assert.equal(sight(s.teams[side])+95,Sim.LINES[2]);
+    assert.ok(!visible(s,side,hidden));
+    const guard={...contact,uid:s.nextUid++,side};
+    s.units.push(guard);
+    s.units=s.units.filter(u=>u!==contact);
+    updateVision(s);
+    assert.equal(Sim.keepEdge(playerView(s,1-side),side),Sim.LINES[2]);
+    assert.ok(!playerView(s,1-side).units.some(u=>u.uid===guard.uid));
   }
 });
 

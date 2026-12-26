@@ -60,14 +60,20 @@ test("a tight missile pair inflicts lasting damage but remains vulnerable on the
     assert.ok(r.bombs>6);
   }
 });
-test("screened missile pairs can shoot down a bomber after repeated runs",()=>{
+test("a stationary screen needs enough spacing for advancing missile cars",()=>{
   for(const side of [0,1]){
-    const screened=raid(["tank","lancer","lancer"],600,140,side);
-    assert.deepEqual(screened.sorties,[142,36,0]);
-    assert.equal(screened.result,"W");
+    // With no ground objective the screen stays put while the cars advance.
+    const close=raid(["tank","lancer","lancer"],600,140,side);
+    assert.deepEqual(close.sorties,[142,78,98]);
+    assert.equal(close.result,"L");
     const rear=raid(["maus","lancer","lancer"],600,240,side);
-    assert.deepEqual(rear.sorties,[184,78,14,0]);
-    assert.equal(rear.result,"W");
+    assert.deepEqual(rear.sorties,[184,120,98,118,180,242]);
+    assert.equal(rear.result,"D");
+    for(const screen of ["tank","maus"]){
+      const spaced=raid([screen,"lancer","lancer"],600,300,side);
+      assert.deepEqual(spaced.sorties,[184,78,14,0]);
+      assert.equal(spaced.result,"W");
+    }
   }
 });
 test("missile tracking changes only the standard bomber matchup",()=>{

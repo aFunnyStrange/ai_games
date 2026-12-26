@@ -1,6 +1,6 @@
 Object.assign(NightfrontEN,{
   "稍后再说":"Later","立即更新":"Update now",
-  "框选第二梯队，点「延后 2 秒」原地等待，随后自动进攻。新指令会覆盖等待。掠袭机、神风战机不参与。": "Select the second wave and tap Delay 2s. A new order cancels the wait. Flybys and kamikazes are excluded.",
+  "框选第二梯队，点「延后 2 秒」原地等待，随后自动进攻。新指令会覆盖等待。掠袭机、神风突击机不参与。": "Select the second wave and tap Delay 2s. A new order cancels the wait. Flybys and Kamikaze Fighters are excluded.",
   "选中运兵车，点「下车」释放两名步枪兵，需要两个空位。空车继续作战，摧毁时不会再次出兵。": "Select a loaded APC and tap Unload. Two riflemen need two slots. The empty APC keeps fighting and cannot release more troops.",
   "驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。":"Squads cover both sides against direct fire every 10s on guard or contact. Smoke bombers cover friendly front-line troops and buildings against all hits. Both reduce damage by 30% for 5s within 100. No stacking.",
   "停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。": "Park for 3s. Arc impacts nearby reveal a 240-wide area. Tap Artillery to inspect it. Fog remains.",
@@ -76,7 +76,7 @@ Object.assign(NightfrontEN,{
  "生产和建造不扣金币":"Train and build for free",
  "无法保存，设置仅本次有效":"Could not save. Settings apply only to this session.",
  "撞击":"Impact","被击落":"Shot down","机炮对空":"AA gun","爆炸":"Blast","突击中":"Charging","移速":"Speed",
- "神风战机无法锁定掠袭机":"Kamikazes cannot ram flyby jets",
+ "神风突击机无法锁定掠袭机":"Kamikaze Fighters cannot ram flyby jets",
  "掠袭出击":"Air Raid","建议起飞":"Launch now","没有待命的掠袭机":"No fighters or bombers ready",
  "等待护航":"Forming up","出动":"Deployed",
  "夜幕战线":"Nightfront","导出日志":"Export logs","快捷键":"Hotkeys","音效":"Sound",

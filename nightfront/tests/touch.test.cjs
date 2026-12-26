@@ -1082,7 +1082,7 @@ test("the home manual and two-sided comparison open before any battle is played"
   assert.match(dialog.innerHTML,/主力出击.*自爆队跟随.*不会自动冲锋/);
   assert.match(dialog.innerHTML,/坦克后方.*「掩护」.*自爆冲锋/);
   assert.match(dialog.innerHTML,/待命数按编队计/);
-  assert.match(dialog.innerHTML,/神风战机.*机炮可扫射空地目标，包括掠袭机.*50%.*战斗机和轰炸机不受爆炸影响/);
+  assert.match(dialog.innerHTML,/神风突击机.*机炮可扫射空地目标，包括掠袭机.*50%.*战斗机和轰炸机不受爆炸影响/);
   b.control({manual:"fronts"});
   assert.match(dialog.innerHTML,/主战、重坦或天启向固定塔开炮.*280.*40%/);
   assert.match(dialog.innerHTML,/磁轨炮.*100%、65%、35%.*消耗 2 格/);
@@ -1894,7 +1894,7 @@ test("horizontal swipes scroll production without a purchase or tower placement"
   const b=battlefield(false);
   const box=b.$("#cards");
   box.clientWidth=375;box.scrollWidth=560;
-  for(const tab of ["inf","turret"]){
+  for(const tab of ["inf","turret","special"]){
     b.control({tab});
     const card=box.children[0];
     b.touch(card,[[300,430],[224,428],[185,416],[150,410]]);
@@ -1962,6 +1962,27 @@ test("solo assist defaults to 110 on old saves, persists cap but not enabled sta
   assert.deepEqual(JSON.parse(storage.get("nightfront.assist")).buy[0].ids,["carrier"]);
 });
 
+test("assist remembers unblurred thresholds, empty rows and skill values across restarts",()=>{
+  const storage=new Map(),b=battlefield(false,{fresh:true,storage});
+  b.action("assist");
+  const edit=(minimum,value,assistKey="buy")=>b.document.fire({type:"input",target:{dataset:{minimum,assistKey},value}});
+  edit("0","1500");edit("1","1000");edit("2","1500");
+  b.control({remove:"0-1"});b.control({remove:"0-0"});
+  edit("2","");
+  b.action("autoSkill");
+  edit("0","75","skill");edit("1","50","skill");edit("2","810");
+  const next=battlefield(false,{fresh:true,storage});
+  next.action("assist");
+  const dialog=()=>next.$("#dialog").innerHTML;
+  assert.match(dialog(),/data-minimum="0"[^>]*value="1500"/);
+  assert.match(dialog(),/data-minimum="1"[^>]*value="1000"/);
+  assert.match(dialog(),/data-minimum="2"[^>]*value="1500"/);
+  next.action("autoSkill");
+  assert.match(dialog(),/data-minimum="0"[^>]*value="75"/);
+  assert.match(dialog(),/data-minimum="1"[^>]*value="50"/);
+  assert.match(dialog(),/data-minimum="2"[^>]*value="0"/);
+});
+
 test("assist picker edits one slot at a time without native selects",()=>{
   const storage=new Map();
   const b=battlefield(false,{fresh:true,storage}),{$,action,control}=b;
@@ -1971,6 +1992,9 @@ test("assist picker edits one slot at a time without native selects",()=>{
   assert.doesNotMatch(dialog(),/<select/);
   control({slot:"0-2"});
   assert.match(dialog(),/data-assist-pick="rifle"/);
+  assert.match(dialog(),/data-assist-pick="psychic"/);
+  control({assistGroup:"elite"});
+  assert.doesNotMatch(dialog(),/data-assist-pick="psychic"/);
   control({assistGroup:"fleet"});
   assert.match(dialog(),/data-assist-pick="zeppelin"/);
   assert.doesNotMatch(dialog(),/data-assist-pick="rifle"/);

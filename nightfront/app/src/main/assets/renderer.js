@@ -206,14 +206,7 @@
     c.save();
     c.translate(x,y-13);
     c.rotate(dir*pitch);
-    // Twin wingtip vapour trails frame the hotter, flickering exhaust core.
-    const plume=c.createLinearGradient(-29*dir,0,-144*dir,0);
-    plume.addColorStop(0,"#fffbd3");
-    plume.addColorStop(.24,"#ff963bbf");
-    plume.addColorStop(1,"#ff502000");
-    stroke(-29*dir,0,-144*dir,0,plume,5);
-    stroke(-29*dir,0,-dir*(53+6*sin(t*48)),0,"#fff8cf",2.5);
-    glow(c,-29*dir,0,17,"#ff9626cc");
+    // A propeller aircraft leaves wingtip vapour without a jet plume.
     const vapour=c.createLinearGradient(0,0,-92*dir,0);
     vapour.addColorStop(0,"#d7eeff99");
     vapour.addColorStop(1,"#a9dfff00");
@@ -763,11 +756,13 @@
     const result=[];
     // Render vacant building plots without granting scouting information.
     let x=s.attacker===side?Math.min(s.shortMap?12*Sim.SCREEN:6*Sim.SCREEN,s.teams[side].buildEdge):0;
+    const end=Sim.WIDTH-Sim.keepEdge(s,1-side);
     for(const band of s.teams[side].sightBands){
+      if(band.left>=end)break;
       if(band.left>x)result.push({left:x,right:band.left});
       x=Math.max(x,band.right);
     }
-    if(x<Sim.WIDTH)result.push({left:x,right:Sim.WIDTH});
+    if(x<end)result.push({left:x,right:end});
     return result;
   }
 
@@ -1275,7 +1270,13 @@
     const heightOf=u=>Art.widths[u.id]*Art.ratios[u.id];
     buildings.sort((a,b)=>heightOf(b)-heightOf(a) || map(a.x)-map(b.x));
     troops.sort((a,b)=>depthOf(b)-depthOf(a));
-    const units=[...s.teams.filter(t=>t.side!==s.attacker),...buildings,...troops];
+    const bases=s.teams.filter(t=>t.side!==s.attacker).map(t=>{
+      if(Sim.visible(s,side,t) || !Sim.keepEdge(s,t.side))return t;
+      // Use only public HQ data. Hidden firing and status effects stay hidden.
+      const {id,uid,side:owner,x,y,hp,maxHp}=t;
+      return {id,uid,side:owner,x,y,hp,maxHp};
+    });
+    const units=[...bases,...buildings,...troops];
     if(inspected)units.push(inspected);
     const firing=new Map();
     const events=Sim.displayEvents(s,side);
@@ -1354,7 +1355,7 @@
     for(const u of units) {
       const x=map(u.x);
       const b=u.id==="base";
-      if(b && (Math.abs(x-pan)>half+450 || !Sim.visible(s,side,u)))continue;
+      if(b && (Math.abs(x-pan)>half+450 || (!Sim.keepEdge(s,u.side) && !Sim.visible(s,side,u))))continue;
       const team=u.side^side;
       const height=heightOf(u);
       const bob=u.y && !u.ramming?sin(t*2.1+u.uid)*3:0;

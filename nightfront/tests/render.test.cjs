@@ -54,7 +54,7 @@ test("every tutorial page animates the production silhouettes, then loops withou
   const paint=env.Tutorial.create({width:1200,height:720,getContext:()=>pen});
   assert.equal(env.Tutorial.assistStart,14);
   assert.equal(env.Tutorial.tacticsStart-env.Tutorial.assistStart,3);
-  assert.ok(env.Tutorial.steps.slice(0,env.Tutorial.tacticsStart).some(step=>step.title==="神风战机俯冲"));
+  assert.ok(env.Tutorial.steps.slice(0,env.Tutorial.tacticsStart).some(step=>step.title==="神风突击机俯冲"));
   for(const [i,step] of env.Tutorial.steps.entries()) {
     const frame=t=>{
       commands=[];
@@ -64,7 +64,7 @@ test("every tutorial page animates the production silhouettes, then loops withou
       return commands;
     };
     const initial=frame(0);
-    if(step.title==="神风战机俯冲"){
+    if(step.title==="神风突击机俯冲"){
       const raid=frame(.8).filter(row=>row[0]==="unit" && !row[2]);
       assert.ok(raid.some(([,id,,moving])=>id==="fighter" && moving));
       assert.ok(raid.some(([,id,,moving])=>id==="kamikaze" && !moving));
@@ -96,7 +96,10 @@ test("every tutorial page animates the production silhouettes, then loops withou
 // supplies a numeric angle while the tactical overlay expects a set of IDs.
 test("AA fire, parachutes and tactical targeting render together from both phones",()=>{
   const noop=()=>{};
-  const pen=new Proxy({ createLinearGradient:()=>({addColorStop:noop}),
+  const fog=[];
+  const pen=new Proxy({ createLinearGradient:(left,y,right)=>({addColorStop:(stop,color)=>{
+    if(color==="#061026dd")fog.push([left+24,right-24]);
+  }}),
     createRadialGradient:()=>({addColorStop:noop}), measureText:()=>({width:50}) },
     {get:(obj,key)=>obj[key]??noop});
   const env=vm.createContext({ innerWidth:900,innerHeight:410,devicePixelRatio:2,
@@ -107,6 +110,15 @@ test("AA fire, parachutes and tactical targeting render together from both phone
   }
   const {Sim,Renderer}=env;
   const state=Sim.create({ai:false,seed:95});
+  for(const side of [0,1]){
+    const view=Sim.playerView(state,side);
+    Renderer.center(Sim.WIDTH-Sim.LINES[2],view,side);
+    fog.length=0;
+    Renderer.frame(view,side,0);
+    assert.ok(fog.length);
+    assert.ok(fog.every(([left,right])=>right<=Sim.WIDTH-Sim.LINES[2]));
+    assert.ok(!view.units.some(u=>u.side!==side && u.line===3));
+  }
   const front=Sim.WIDTH-Sim.LINES[0];
   state.units.find(u=>!u.side&&u.id==="tank").x=front-290;
   state.teams[0].energy=100;

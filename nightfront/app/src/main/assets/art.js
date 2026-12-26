@@ -510,33 +510,26 @@
   }
 
   function kamikaze(c, color, time, move, flash) {
-    // Forward-swept fins and a hollow annular tail distinguish the unmanned
-    // airframe even at card size, where all illuminated detail is disabled.
-    shape(c, 'M15 10L28 0H36L29 10ZM15 16L28 26H36L29 16Z');
-    shape(c, 'M1 13A10 10 0 1 1 21 13A10 10 0 1 1 1 13Z M5 13A6 6 0 1 1 17 13A6 6 0 1 1 5 13Z', 'evenodd');
-    shape(c, 'M14 10L34 8H40L60 13 40 18H33L14 16Z M4 11H12L18 13 12 15H4Z M36 9L41 5H45L43 10Z');
-    shape(c, 'M41 15L45 19H49V18H53V16H44Z');
-    if (color) {
+    // Single radial engine, framed canopy and tapered low wings. Keep the
+    // propeller legible in a still silhouette as well as during the dive.
+    shape(c, 'M5 12L2 4Q2 1 6 1Q10 1 15 11L24 11L17 3Q16 1 20 1L23 2L31 11Z');
+    shape(c, 'M1 13Q2 11 10 11L23 10L29 6Q32 4 39 5L43 9H51Q55 10 54 16Q54 19 48 19L34 20L9 15Z M30 10L32 7H35V10Z M36 7H38L41 10H36Z','evenodd');
+    shape(c, 'M0 17L6 13H15L7 18H1Z M27 17L20 24Q19 26 26 25L43 17Z M34 19L36 22H44L48 20L41 18Z M54 12Q64 14 54 16Z');
+    c.save();
+    c.translate(56,14);
+    if(move){
       c.save();
-      c.strokeStyle = color;
-      c.lineWidth = 1.9;
-      const angle = time * (move ? 12 : 2.4);
-      for (const a of [angle, angle + Math.PI]) {
-        c.beginPath(); c.arc(11, 13, 8, a, a + 2.44); c.stroke();
-      }
-      c.fillStyle = '#ffb44c';
-      shape(c, 'M23 15L26 10H29L26 15ZM28 15L31 10H34L31 15Z');
-      if (move) {
-        const jet = -10 - 2 * sin(59 * time);
-        c.fillStyle = '#ff9933';
-        c.beginPath(); c.moveTo(2, 10); c.lineTo(jet, 13); c.lineTo(2, 16); c.fill();
-        c.fillStyle = '#fff3b5';
-        shape(c, 'M2 11L-6 13 2 15Z');
-      }
+      c.globalAlpha*=.24;
+      shape(c,'M0 -12C5 -12 5 12 0 12C-5 12 -5 -12 0 -12Z');
       c.restore();
+      c.scale(1,sin(time*48));
     }
-    light(c, color, 43, 12.5, 1.3, .78 + .22 * sin(time * 18));
-    muzzle(c, flash, 53, 17, 12);
+    shape(c,'M0 0Q-3 -5 -1 -12Q2 -13 1 -5L0 0Q3 5 1 12Q-2 13 -1 5Z');
+    c.restore();
+    stripe(c,color,48,10,1.7,8);
+    stripe(c,color,14,12,5,1.5);
+    light(c,color,6,4,1,.75+.25*sin(time*12));
+    muzzle(c,flash,53,17,12);
   }
 
   function veil(c,color,time,move,flash){

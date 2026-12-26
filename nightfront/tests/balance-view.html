@@ -42,7 +42,7 @@ function combinations(){
  arr.sort((a,b)=>all?b[1].wins-a[1].wins:a[1].netTrade-b[1].netTrade);
  $("#results").innerHTML=(all?'<aside>切换编组可查出厂顺序和各个对手。全表按胜场排序，单队视图按净换兵从低到高排列。</aside>':plan.deployed.map(u=>'<span class="tag">'+n(u)+'</span>').join(""))+
  table((all?"编组":"对手")+" 己方出厂成本 胜/负/同归/未决 净换兵 实伤 爆炸伤害 接触/被毁 剩余价值",arr.map(([label,u])=>[label,u.fielded,rec(u),sign(u.netTrade),Math.round(u.damage),Math.round(u.blast),u.contacts+" / "+u.intercepts,Math.round(u.remaining)]))+
- '<p>24 秒后双方仍有火力记未决，双方火力同时耗尽记同归。净换兵按敌方损失减己方损失计算，幸存者按剩余耐久折价，自爆计全损。接触和被毁按每名自爆兵、每辆自爆车、每架神风战机分开计。除胜负场次外均为每场均值。</p>';
+ '<p>24 秒后双方仍有火力记未决，双方火力同时耗尽记同归。净换兵按敌方损失减己方损失计算，幸存者按剩余耐久折价，自爆计全损。接触和被毁按每名自爆兵、每辆自爆车、每架神风突击机分开计。除胜负场次外均为每场均值。</p>';
  });
 }
 function guards(){
@@ -53,7 +53,7 @@ function guards(){
  });
 }
 function flights(){
- put(heading("高速冲锋与防空站位","每组 6 局。来袭距离 620、1,030 和 1,510，左右互换。首塔在天启前 220 或后 110，塔距 110。神风战机耐久 155，面板移速 345。","选取情景"));
+ put(heading("高速冲锋与防空站位","每组 6 局。来袭距离 620、1,030 和 1,510，左右互换。首塔在天启前 220 或后 110，塔距 110。神风突击机耐久 155，面板移速 345。","选取情景"));
  picker([["3前","三机 · 防空在前"],["3后","三机 · 防空在后"],["1前","单机 · 防空在前"],["1后","单机 · 防空在后"]],"3前",id=>{
  $("#results").innerHTML=table("拦截编组 击落/起飞 击落比例 机炮实伤 爆炸实伤 天启损失",D.air.filter(r=>r.size+""+r.formation.slice(-1)===id).sort((a,b)=>b.lost-a.lost||a.objective-b.objective).map(r=>[r.defense,r.lost+" / "+r.launched,meter(r.lost/r.launched),r.gun,r.blast,r.objective]))+'<p>撞上前排防空塔时，后方天启可能毫发无损。被击落后仍会原地爆炸，所以拦截数与保护效果要一起看。伤害为每局平均值。</p>';
  });
@@ -86,7 +86,7 @@ function ai(){
  put(heading("整局人机 · 调整前后","同一开局下，5 档各跑 7 种常规打法和 5 种专项打法。每局最多 30 分钟，均时剔除未决。表中「玩家」为自动下单的脚本。")+
  table("难度 整局 玩家胜 电脑胜 未决 平均用时 玩家先破线",levels)+
  '<aside>额外换两个开局复测，独立于上表。噩梦对 7 种常规打法，玩家脚本 '+D.extra.filter(r=>r.result==="win").length+' 胜 / '+D.extra.filter(r=>r.result==="loss").length+' 负 / '+D.extra.filter(r=>r.result==="timeout").length+' 未决。均衡混编和重装空地各测两局，玩家对困难 '+D.check.filter(r=>r.level===2 && r.result==="win").length+' 胜，对精英 '+D.check.filter(r=>r.level===3 && r.result==="win").length+' 胜。</aside>'+
- heading("逐局复测","调整涉及防空塔连续损失后的补防方式，以及噩梦对成群自爆车、神风战机的识别。价格、生产速度和初始资源一致。","难度"));
+ heading("逐局复测","调整涉及防空塔连续损失后的补防方式，以及噩梦对成群自爆车、神风突击机的识别。价格、生产速度和初始资源一致。","难度"));
  picker(D.levels.map((n,i)=>[i,n]),4,i=>{
  const rows=D.games.filter(g=>g.level==i);
  $("#results").innerHTML=table("玩家脚本 调整前 调整后 原时长 现时长 先破线方 电脑防空塔订单",rows.map(g=>[planNames[g.id],result(g.before),result(g.result),fmt(g.previousTime),fmt(g.duration),g.first?(g.first[1]===1?"玩家":"电脑"):"—",g.spared==null?"—":g.previousOrders+" → "+g.orders]))+
