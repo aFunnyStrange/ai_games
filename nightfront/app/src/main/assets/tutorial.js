@@ -73,7 +73,7 @@
     {title:"炮兵纵队", scene:barrage,
       order:"volley howitzer mortarCrew hunter heavy tank flak",
       action:"让主战坦克挡住前锋，机枪兵守炮组。火箭炮车和榴弹炮从后排覆盖扎堆的步兵与车辆。",
-      tip:"怕重装突破。对面换成重甲时，多补反坦克枪兵，别只加火炮。",
+      tip:"也可让鼠式顶在前排。打密集队形配榴弹炮或火箭炮车，专打装甲配坦克杀手。",
       cues:["主战坦克挡住前锋","火箭炮车五连发","榴弹炮覆盖后排"]}
   ];
   for(const [i,step] of formations.entries()){

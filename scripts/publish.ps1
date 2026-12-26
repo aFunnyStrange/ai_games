@@ -54,6 +54,21 @@ $packages = foreach ($id in $versions.Keys) {
             foreach ($asset in Get-ChildItem -LiteralPath "$root/nightfront/app/src/main/assets" -File) {
                 if ($asset.Name -match '^[\w-]+\.(js|css|html)$') { $sources["assets/$($asset.Name)"] = $asset.FullName }
             }
+            # Android adds the offline classic policy and its script tag during prepareGame.
+            $generated = "$root/nightfront/app/build/generated/nightfrontAssets"
+            $sources['assets/index.html'] = "$generated/index.html"
+            $sources['assets/pool.js'] = "$generated/pool.js"
+            $sourcePage = [IO.File]::ReadAllText("$root/nightfront/app/src/main/assets/index.html")
+            $expectedPage = $sourcePage.Replace('<script src="commander.js"></script>', '<script src="commander.js"></script><script src="pool.js"></script>')
+            if (($expectedPage -replace '\r?\n',"`n").TrimEnd() -cne ([IO.File]::ReadAllText("$generated/index.html") -replace '\r?\n',"`n").TrimEnd()) {
+                throw 'Android entry page is stale'
+            }
+            $policy = [IO.File]::ReadAllText("$generated/pool.js") -replace '\r?\n',"`n"
+            foreach ($part in 'ai/field.cjs','ai/counter.cjs','app/src/pool/Pool-2.json','app/src/pool/android.js') {
+                if (!$policy.Contains(([IO.File]::ReadAllText("$root/nightfront/$part") -replace '\r?\n',"`n").Trim())) {
+                    throw "Android policy is stale: $part"
+                }
+            }
             foreach ($path in $sources.Keys) {
                 $entry = $zip.GetEntry($path)
                 if (!$entry) { throw "$file is missing $path" }

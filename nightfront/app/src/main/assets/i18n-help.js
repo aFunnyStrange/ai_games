@@ -286,7 +286,7 @@ Object.assign(NightfrontEN, {
 
   "炮兵纵队": "Artillery Column",
   "让主战坦克挡住前锋，机枪兵守炮组。火箭炮车和榴弹炮从后排覆盖扎堆的步兵与车辆。": "A Main Tank holds the line. Gunners guard the artillery. Rocket Trucks and Howitzers shell clusters of troops and vehicles.",
-  "怕重装突破。对面换成重甲时，多补反坦克枪兵，别只加火炮。": "A Heavy Push can overrun your guns. Add AT Riflemen when the enemy switches to heavy armor.",
+  "也可让鼠式顶在前排。打密集队形配榴弹炮或火箭炮车，专打装甲配坦克杀手。": "Try a Maus up front. Add Howitzers or Rocket Trucks against clusters, or Tank Destroyers against armor.",
   "主战坦克挡住前锋": "Main Tank stops the advance",
   "火箭炮车五连发": "Five-rocket salvo",
   "榴弹炮覆盖后排": "Howitzer hits the rear"

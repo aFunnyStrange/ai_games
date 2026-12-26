@@ -3,8 +3,11 @@
 const path=require("node:path");
 const assets=path.resolve(process.env.NF_ASSETS||"app/src/main/assets");
 require(path.join(assets,"tactics.js"));require(path.join(assets,"sim.js"));
-function play(difficulty,min,seed){
-  const s=Sim.create({difficulty,seed}),cfg={orders:true,casts:true,armyLimit:110,
+function play(difficulty,min,seed,model,controller){
+  const s=Sim.create({difficulty,seed});
+  const opponent={};
+  if(model)s.customAI=model.name;
+  const cfg={orders:true,casts:true,armyLimit:110,
     buy:[{min:1500,ids:["apocalypse","carrier","bastion"]},{min:1000,ids:["fighter","bomber","maus"]},
       {min,ids:["breaker","prismTank","kamikaze"]}],
     skill:[{min:65,ids:["shield","emp","repair"]},{min:40,ids:["haste","drop","strike"]},{min:100,ids:[]}]};
@@ -42,9 +45,13 @@ function play(difficulty,min,seed){
       }
       if([60,120,180,300].includes(now))samples.push(s.teams.map(u=>[u.income,Sim.armyCount(s,u.side)]));
     }
+    if(model && !(now%1)){
+      if(controller)controller(s,1,opponent,model);
+      else Commander.turn(s,1,opponent,x=>Commander.infer(model,x));
+    }
     Sim.step(s,.25);
   }
-  return {difficulty,min,seed,seconds:Math.round(s.time),winner:s.winner,samples,orders:s.teams.map(t=>t.stats.orders),peak:s.teams.map(t=>t.stats.peakArmy)};
+  return {...(model?{state:s}:{}),difficulty,min,seed,seconds:Math.round(s.time),winner:s.winner,samples,orders:s.teams.map(t=>t.stats.orders),peak:s.teams.map(t=>t.stats.peakArmy)};
 }
 if(require.main===module)for(const level of (process.argv[2]||"4").split(","))for(const seed of (process.argv[3]||"84").split(","))for(const min of [810,1500])
  console.log(JSON.stringify(play(+level,min,+seed)));

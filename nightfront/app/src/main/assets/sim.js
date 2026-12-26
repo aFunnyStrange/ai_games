@@ -152,14 +152,10 @@
 
   add("turret", "tesla", "电弧塔", "电弧最多连锁 3 个空地目标", 220, 4.2, 255, 0, 291, 43, 1.35, 64,
     { muzzle: 72, offset: 0, effect: "tesla", air: 1, armor: .75, inf: 1.25 });
-  add("special", "frost", "冰霜塔", "范围减速 55%，降低地面部队攻速", 180, 3.8, 245, 0, 321, 20, 1.7, 64,
-    { muzzle: 60, offset: .05, effect: "frost", splash: 102 });
   add("special", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
     { muzzle: 48, effect: "laser", air: 1 });
   add("special", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
     { muzzle: 43, effect: "rail", armor: 1.65, inf: .7 });
-  add("special", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
-    { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
   add("special", "flakTower", "高射炮", "仅对空，每秒 10 发破片弹覆盖机群", 185, 3.6, 315, 0, 340, 8, .1, 64,
     { muzzle: 50, automatic: true, air: 1, zeppelinBonus:1.5, airOnly: true, splash: 116, flakRadius: 175 });
 
@@ -211,14 +207,18 @@
     { muzzle: 62, offset: 1 / 64, effect: "prism", air: 1, inf: 1.6, armor: .75 });
   add("special", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
     { muzzle: 25, offset: .5, priority: "armor", armor: 2, inf: .4 });
-  add("special", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
-    { muzzle: 41, offset: 25 / 64, effect: "acid", splash: 90, missile: true });
   add("special", "jammer", "脉冲塔", "电磁脉冲使周围敌方战车及飞机停火 1.4 秒", 210, 4.2, 280, 0, 304, 31, 3.2, 64,
     { muzzle: 54, offset: 0, effect: "psychic", air: 1, priority: "armor", splash: 79, inf: .3 });
   add("special", "harpoon", "捕网塔", "仅对空，网弹减速机群 55% 并降低攻速", 175, 3.3, 235, 0, 386, 48, 1.6, 64,
     { muzzle: 52, offset: 25 / 64, effect: "net", air: 1, zeppelinBonus:1.5, airOnly: true, splash: 84, homing: true });
   add("turret", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
     { muzzle: 51, offset: 19 / 68, effect: "volley", missile: true, blast: true, splash: 69, arc: 120, armor: .85 });
+  add("turret", "frost", "冰霜塔", "范围减速 55%，降低地面部队攻速", 180, 3.8, 245, 0, 321, 20, 1.7, 64,
+    { muzzle: 60, offset: .05, effect: "frost", splash: 102 });
+  add("turret", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
+    { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
+  add("turret", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
+    { muzzle: 41, offset: 25 / 64, effect: "acid", splash: 90, missile: true });
 
   add("inf", "engineer","烟幕工兵","驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒",150,3.4,83,61,186,8,.6,32,
     {kind:"inf",muzzle:25,offset:.5,armor:.5});
@@ -3939,6 +3939,9 @@
   }
 
   function tick(s) {
+    // Evaluate at 0, 1, 2... game seconds, even during accelerated play.
+    const pool=globalThis.NightmarePool;
+    if(pool && s.tick%FPS===0 && (pool.active(s) || (!s.tick && pool.available(s))))pool.turn(s);
     s.time = ++s.tick / FPS;
     let expired=0;
     while (expired<s.events.length && s.events[expired].time<s.time-1.5) expired++;
@@ -3988,7 +3991,7 @@
     }
     updateVision(s);
     if(s.variant)missionTick(s);
-    if (s.ai && s.variant!=="trial") computer(s);
+    if (s.ai && !s.customAI && s.variant!=="trial") computer(s);
     if (s.tick % FPS === 0) {
       refreshEconomy(s,0);
       refreshEconomy(s,1);

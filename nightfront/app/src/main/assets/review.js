@@ -42,6 +42,7 @@
     }
     const record={
       side:raw.side===1?1:0, outcome:[0,1].includes(raw.outcome)?raw.outcome:2, date:num(raw.date),
+      ...(typeof raw.customAI==="string" && /^(?:AI · |LAN · |LAN → )[\w.-]{1,32}$/.test(raw.customAI)?{customAI:raw.customAI}:{}),
       duration:Math.max(0,num(raw.duration)), difficulty:Number.isInteger(raw.difficulty)?raw.difficulty:-1,
       trialVersion:raw.trialVersion===111?111:undefined,
       shortMap:raw.shortMap===true,
@@ -86,7 +87,7 @@
     if(solo && s.usedModifiers)return false;
     try {
       const log=normalize({ ...Sim.report(s), side, outcome:s.winner, duration:Sim.elapsed(s),
-        date:Date.now(), mcp, difficulty:solo?s.difficulty:-1 });
+        date:Date.now(), mcp, customAI:s.customAI, difficulty:solo?s.difficulty:-1 });
       games=[log,...games].slice(0,keep);
     } catch { return false; }
     try {
@@ -401,7 +402,7 @@
     const date=new Date(record.date);
     const label=record.outcome===record.side?"胜利":record.outcome===2?"战平":"战败";
     const mode=(record.variant==="swap"?"攻守换边赛 "+record.legs.map(a=>a.breach?Math.ceil(a.seconds)+"s":record.shortMap?(a.lines?'基地':'炮塔')+' '+Math.floor(100*(a.lines?a.base:a.damage))+'%':a.lines+"+"+Math.floor((a.lines===3?a.base:a.damage)*100)+"%").join(" / ")+" · ":
-      record.variant==="trial"?"同题挑战 01 · "+record.wave+"/5 · ":record.variant?(record.attacker===record.side?"断后追击":"断后护送")+" "+record.rescued+" / "+record.lost+" · ":record.relay?"中继站争夺 "+record.relay[record.side]+" : "+record.relay[1-record.side]+" · ":record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(record.trialVersion===111?"v1.11.0":Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
+      record.variant==="trial"?"同题挑战 01 · "+record.wave+"/5 · ":record.variant?(record.attacker===record.side?"断后追击":"断后护送")+" "+record.rescued+" / "+record.lost+" · ":record.relay?"中继站争夺 "+record.relay[record.side]+" : "+record.relay[1-record.side]+" · ":record.attacker===undefined?"":record.attacker===record.side?"限时进攻 · ":"限时防守 · ")+(record.trialVersion===111?"v1.11.0":record.customAI || Sim.difficulties[record.difficulty]?.name || "联机")+(record.mcp?" · MCP":record.modifiers?" · 畅玩":"");
     const stamp=two(date.getMonth()+1)+"/"+two(date.getDate())+" "+two(date.getHours())+":"+two(date.getMinutes());
     const choose=(offset,label)=>'<button data-offset="'+offset+'" '+(games[index+offset]?"":"disabled")+'>'+label+'</button>';
     return '<div class="reportPicker">'+choose(1,"‹ 上一局")+'<span><b>'+mode+" · "+label+'</b>　'+clock(record.duration)+

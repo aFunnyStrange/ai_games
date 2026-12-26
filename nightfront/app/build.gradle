@@ -13,17 +13,52 @@ tasks.matching { it.name == 'preBuild' }.configureEach {
     dependsOn(syncNotices)
 }
 
+// Android trial only. Build the frozen policy from the same modules used in training.
+def androidAssets = layout.buildDirectory.dir('generated/nightfrontAssets')
+def poolFiles = [file('src/pool/Pool-2.json'),rootProject.file('ai/counter.cjs'),
+                 rootProject.file('ai/field.cjs'),file('src/pool/android.js')]
+def prepareGame = tasks.register('prepareGame', Sync) {
+    inputs.files(poolFiles)
+    from('src/main/assets')
+    into(androidAssets)
+    filteringCharset = 'UTF-8'
+    filesMatching('index.html') {
+        filter { String line ->
+            line.replace('<script src="commander.js"></script>', '<script src="commander.js"></script><script src="pool.js"></script>')
+        }
+    }
+    doLast {
+        def (model, counter, field, adapter) = poolFiles.collect { it.getText('UTF-8') }
+        def bundle = """(() => {
+            "use strict";
+            const model = ${model};
+            const counter = (() => { const module = {}; ${counter}
+                return module.exports; })();
+            const field = (() => { const module = {};
+                function require(id) {
+                    if (id === './counter.cjs') return counter;
+                    throw Error(id);
+                }
+                ${field}
+                return module.exports; })();
+            ${adapter}
+        })();"""
+        new File(destinationDir, 'pool.js').setText(bundle, 'UTF-8')
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(prepareGame) }
+
 android {
     namespace 'com.nightfront.game'
     compileSdk 34
-    sourceSets.main.assets.srcDir(noticesDir)
+    sourceSets.main.assets.setSrcDirs([androidAssets, noticesDir])
 
     defaultConfig {
         applicationId 'com.nightfront.game'
         minSdk 26
         targetSdk 34
-        versionCode 38
-        versionName '1.16.0'
+        versionCode 39
+        versionName '1.17.0'
     }
 
     compileOptions {

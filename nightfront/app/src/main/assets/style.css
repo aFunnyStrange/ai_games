@@ -139,7 +139,9 @@ header .tool{width:9vh;height:9vh;font:bold 4.4vh Arial;border-radius:1.2vh}
 #modBadge:before{content:"";width:.44em;height:.44em;border-radius:50%;background:var(--gold)}
 #ready{position:absolute;top:23.8vh;left:50%;width:max-content;max-width:94vw;transform:translateX(-50%);text-align:center;display:flex;flex-direction:column;gap:.95vh;align-items:center;pointer-events:none}
 #difficulties{pointer-events:auto;display:flex;align-items:center;border:1px solid #a1cafa96;background:#05142ee8;padding:.65vh;border-radius:1.6vh;box-shadow:0 1vh 4vh #0c173444}
-#difficulties button{width:min(15.6vh,17vw);height:8.8vh;font-size:min(3.65vh,3.2vw);letter-spacing:.1em;color:#c9d9ec;border-radius:1vh}
+.aiHost{display:flex;justify-content:center;align-items:center;gap:2vh;color:#92f5e1;font-size:3.6vh}
+.aiHost input{background:#081d34;color:white;font:inherit;border:1px solid #82adcd;border-radius:1vh;padding:1.3vh;width:18ch;text-align:center;user-select:text}
+#difficulties button{width:min(15.6vh,14.6vw);height:8.8vh;font-size:min(3.65vh,3.2vw);letter-spacing:.1em;color:#c9d9ec;border-radius:1vh}
 #difficulties .active{color:#172135;background:var(--gold)}
 .hint,#zoomHint{font-size:3.2vh;color:#f0f8ff;text-shadow:0 1px 1px #020b1c;font-weight:600;background:#06132dba;padding:.6vh 2.2vh;border-radius:.9vh;white-space:nowrap}
 #ready .hint{max-width:92vw;font-size:min(3.2vh,2.9vw);white-space:normal;background:#06132dd1}
@@ -359,7 +361,7 @@ body.keyMouse,body.keyMouse *{cursor:none!important}
 .keyFooter .gold{border-color:#ffdf8c}
 :lang(en) #brand .action{font-size:min(4.2vh,2vw);gap:1vh;letter-spacing:0}
 html[lang=en] .wordmark{letter-spacing:.27em}
-html[lang=en] #difficulties button{letter-spacing:0;width:min(23vh,17vw);font-size:min(3.4vh,2.15vw)}
+html[lang=en] #difficulties button{letter-spacing:0;width:min(23vh,14.6vw);font-size:min(3.4vh,2.15vw)}
 html[lang=en] .library button{font-size:min(2.8vh,1.37vw);gap:.42vh}
 html[lang=en] .library button svg{width:1em}
 html[lang=en] #dialog h2{font-size:min(4.6vh,2.95vw);letter-spacing:.04em}

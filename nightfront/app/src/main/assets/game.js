@@ -100,17 +100,31 @@
     $("#difficulties").append(button);
     return button;
   });
+  let bot=null;
+  const customButton=window.CustomAI && document.createElement("button");
+  if(customButton){
+    customButton.dataset.action="customAI";
+    $("#difficulties").append(customButton);
+  }
   function showDifficulty() {
+    if(customButton){
+      customButton.hidden=mapChoice!==undefined;
+      customButton.textContent=trAssist("自定义","Custom");
+      customButton.classList.toggle("active",!!bot);
+      customButton.setAttribute("aria-pressed",String(!!bot));
+    }
     $("#difficulties").hidden=s.variant==="trial";
     if(s.variant==="trial"){$("#difficultyHint").textContent="同题挑战 01 · 2400 · 03:00";return;}
     difficultyButtons.forEach((button,i)=>{
-      button.classList.toggle("active",i===difficulty);
-      button.setAttribute("aria-pressed",String(i===difficulty));
+      button.classList.toggle("active",!bot && i===difficulty);
+      button.setAttribute("aria-pressed",String(!bot && i===difficulty));
     });
-    $("#difficultyHint").textContent=Sim.difficulties[difficulty].hint;
+    $("#difficultyHint").textContent=s.customAI || (window.NightmarePool?.available(s)
+      ? trAssist("Pool-2 · 离线模型，根据侦察调整混编与集结","Pool-2 · Offline AI adapts forces to scouting")
+      : Sim.difficulties[difficulty].hint);
   }
   function matchDifficulty() {
-    return '<div class="matchDifficulty">'+(s.variant==="trial"?"同题挑战 01 · v1.11.0":"人机难度 · "+Sim.difficulties[s.difficulty].name)+
+    return '<div class="matchDifficulty">'+(s.variant==="trial"?"同题挑战 01 · v1.11.0":"人机难度 · "+(s.customAI || Sim.difficulties[s.difficulty].name))+
       (s.usedModifiers?" · 畅玩 · 不保存复盘":"")+'</div>';
   }
   function resultMark(win) {
@@ -302,7 +316,7 @@
         ["拆除","建筑可部分重叠，反复点同一位置或按「切换」逐座选择。拆除返还部分费用。初始防线的固定塔不可拆。"],
         ["复盘","保留最近五局，使用过修改器的对局不保存。点曲线对比同一时刻的数据，双指或按加减号缩放，放大后横滑时间轴。按兵种对比伤害、战损比、交换金额和恢复量，点列名排序。"],
         ["人机","各难度的造价、收入和火力相同。简单分批推进，中等会换兵回援，困难开始集火和建前哨，精英会安排重装先行和技能掩护。"],
-        ["噩梦","根据实时公开经济数据、战损和侦察敌情调整行动。每次重选战术有九成概率选择当前最高分，一成选择次高分。"],
+        ["噩梦",window.NightmarePool?trAssist("经典对战由离线模型 Pool-2 指挥，侦察炮群、调整混编，重创后重新集结。其他战场保留原有战术。","Classic uses Pool-2 to counter artillery and regroup after losses. Other maps retain their tactics."):"根据实时公开经济数据、战损和侦察敌情调整行动。每次重选战术有九成概率选择当前最高分，一成选择次高分。"],
       ],
       skills:[
         ["回能","每造成 100 伤害回 1 点，每承受 200 伤害回 1 点。零散命中累计，每秒分别最多回 4 点和 2 点。护盾吸收和过量伤害不计。每秒另回 1 点，首次出击每队 +7，击毁整队或建筑 +4。"],
@@ -926,6 +940,7 @@
     lobby=null;
     mode=which;
     side=which==="guest"?1:0;
+    bot=null;
     s=state||Sim.create(solo()?{difficulty,...Sim.scenario(mapChoice)}:{ai:false,...Sim.scenario(mapChoice)});
     if(solo() && enabledMods(modifiers))Sim.setModifiers(s,modifiers);
     window.Diagnostics?.start(s,side,mode);
@@ -956,6 +971,7 @@
   }
 
   function home(keepAgent=false) {
+    bot=null;
     if(!keepAgent)stopMcp();
     window.Diagnostics?.end("menu");
     gesture=lastTap=null;
@@ -1190,6 +1206,7 @@
         // Only a pristine setup may discard a saved free-play preference.
         if(!started && s.usedModifiers){
           s=Sim.create({difficulty,...Sim.scenario(mapChoice)});
+          if(bot)bot=CustomAI.attach(s,bot.host,bot.name);
           window.Diagnostics?.start(s,side,mode);
         }
         speed=1;
@@ -1572,7 +1589,44 @@
       '<div class="logPath"></div>'+row(option("back","知道了",true)));
     $(".logPath").textContent=path || "请检查可用空间和存储权限后重试";
   };
+  function selectModel(host,name){
+    if(page!=="customAI" || started || !solo() || agent)return;
+    bot=CustomAI.attach(s,host,name);
+    dismiss();
+    paused=false;
+    now=performance.now();
+    showDifficulty();
+    hud();
+  }
   const actions={
+    customAI(){
+      if(!solo() || started || agent || mapChoice!==undefined || showing())return;
+      paused=true;
+      modal("customAI",trAssist("自定义人机","Custom opponent"),
+        "<p>"+trAssist("经典对战 · 离线模型可直接玩，也可连接同一网络中的训练电脑。","Classic · play offline or use a model on your LAN.")+"</p>"+
+        '<label class="aiHost">IPv4 <input id="aiHost" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="192.168.1.10"> :8765</label>'+
+        '<p id="aiStatus" role="status">'+trAssist("仅连接可信电脑。对局中断线将自动切换离线模型。","Use a trusted PC. If disconnected, play continues offline.")+"</p>"+
+        row(option("useScout",trAssist("离线 · ","Offline · ")+ScoutModel.name,true),option("useLan",trAssist("连接并使用","Connect"))));
+      $("#aiHost").value=localStorage.getItem("policyHost")||"";
+    },
+    useScout(){selectModel();},
+    async useLan(){
+      if(page!=="customAI")return;
+      const field=$("#aiHost"),status=$("#aiStatus"),host=field.value.trim();
+      if(field.disabled)return;
+      if(!CustomAI.local(host)){status.textContent=trAssist("请输入局域网 IPv4 地址","Enter a LAN IPv4 address");return;}
+      field.disabled=true;
+      status.textContent=trAssist("正在测试模型…","Testing model…");
+      try{
+        const reply=await CustomAI.query(host);
+        if(page!=="customAI" || $("#aiHost")!==field)return;
+        localStorage.setItem("policyHost",host);
+        selectModel(host,reply.name);
+      }catch{
+        field.disabled=false;
+        status.textContent=trAssist("连接失败，请检查地址、服务和端口 8765","Check the IP, service and port 8765");
+      }
+    },
     range:()=>{if(!s && !agent)RangeLab.open({tabs:unitTabs(),unitsInTab,unitInfo});},
     swap:()=>chooseMap("swap"),trial:()=>chooseMap("trial"),escort:()=>chooseMap("escort"),pursuit:()=>chooseMap("pursuit"),
     relay:()=>chooseMap("relay"),
@@ -1830,7 +1884,8 @@
     if(group)codex(group);
     if(tab)switchTab(tab);
     if(diff!==undefined && s?.variant!=="trial" && solo() && !started && live() && !showing()){
-      if(difficultyButtons[diff]!==b || difficulty===Number(diff))return;
+      if(difficultyButtons[diff]!==b || (!bot && difficulty===Number(diff)))return;
+      bot=null;
       difficulty=Number(diff);
       localStorage.setItem("difficulty",diff);
       const used=s.usedModifiers;
@@ -2318,6 +2373,7 @@
     if(awaitingHost && timestamp-lastReceive>7500)return disconnect("等待房主响应超时");
     if(s && started) {
       if(side===0) {
+        if(bot)CustomAI.tick(s,bot,()=>toast(trAssist("服务中断，已切换离线模型","Service lost · offline model active"),4000));
         Sim.step(s,dt*speed);
         if(agent && agent.handles.size)agent.setView(s);
         window.Diagnostics?.update(s);

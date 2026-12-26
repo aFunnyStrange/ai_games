@@ -86,7 +86,7 @@ public final class LanLink implements AutoCloseable {
     }
 
     // Parse a decimal IPv4 literal without DNS or the abbreviated IPv4 forms.
-    private static InetAddress parse(String text) throws IOException {
+    static InetAddress parse(String text) throws IOException {
         if (!text.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) return null;
         String[] parts = text.split("\\.");
         byte[] bytes = new byte[4];

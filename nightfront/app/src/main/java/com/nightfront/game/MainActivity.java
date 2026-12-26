@@ -53,6 +53,17 @@ public final class MainActivity extends Activity {
         private volatile int generation;
         private boolean disposed;
 
+        @JavascriptInterface public synchronized void policy(int id, String host, String vector) {
+            if (disposed || host == null || vector == null) return;
+            new Thread(() -> {
+                String reply;
+                try { reply = PolicyClient.query(host, vector); }
+                catch (IOException ex) { reply = ""; }
+                String js = "window.policyReply(" + id + "," + JSONObject.quote(reply) + ")";
+                runOnUiThread(() -> { if (room == this && !disposed) script(js); });
+            }, "nightfront-policy").start();
+        }
+
         @JavascriptInterface public void host() { link.host(); }
         @JavascriptInterface public void join(String address) { link.join(address); }
         @JavascriptInterface public void send(String json) { link.send(json); }

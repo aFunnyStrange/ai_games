@@ -575,7 +575,7 @@
       }
     }
     if(!s.relay && !s.range && s.variant!=="trial")supply(s, emit, random);
-    if (s.ai && s.variant!=="trial") computer(s);
+    if (s.ai && !s.customAI && s.variant!=="trial") computer(s);
   }
 
   function assistLimit(value){

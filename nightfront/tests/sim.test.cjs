@@ -41,7 +41,7 @@ test("all 70 cards have distinct ids, real counters and produce the advertised u
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
-  for (const [group, expected] of Object.entries({inf:13,armor:4,vehicle:10,air:8,fleet:6,elite:3,build:7,turret:6,special:13})) {
+  for (const [group, expected] of Object.entries({inf:13,armor:4,vehicle:10,air:8,fleet:6,elite:3,build:7,turret:9,special:10})) {
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {

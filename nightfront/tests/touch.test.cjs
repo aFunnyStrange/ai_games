@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const scripts = ["tactics.js", "sim.js", "mcp.js", "review.js", "tutorial.js", "game.js"].map(file =>
+const scripts = ["tactics.js", "sim.js", "commander.js", "scout.js", "custom-ai.js", "mcp.js", "review.js", "tutorial.js", "game.js"].map(file =>
   new vm.Script(fs.readFileSync(path.join(__dirname, "../app/src/main/assets", file), "utf8"), { filename: file }));
 
 // Run the real game handlers without a browser. Rendering and elapsed time are controlled
@@ -1232,13 +1232,13 @@ test("all five difficulty buttons select the simulation profile and its hint bef
   const storage = new Map();
   const { $, read, touch, difficulties } = battlefield(false, { storage, fresh: true });
   const buttons = $("#difficulties").children;
-  assert.deepEqual(buttons.map(b => b.textContent), ["简单", "中等", "困难", "精英", "噩梦"]);
+  assert.deepEqual(buttons.map(b => b.textContent), ["简单", "中等", "困难", "精英", "噩梦", "自定义"]);
   assert.equal($("#ready").hidden, false);
   assert.equal(read().state.difficulty, 1);
   assert.ok(buttons[1].classList.contains("active"));
   assert.equal($("#difficultyHint").textContent, difficulties[1].hint);
   const hints = new Set();
-  for (let i = 0; i < buttons.length; i++) {
+  for (let i = 0; i < difficulties.length; i++) {
     touch(buttons[i], [[300 + i * 80, 140]]);
     const { state } = read();
     assert.equal(state.difficulty, i);
@@ -2044,4 +2044,21 @@ test("update requires consent before transfer and a separate install action",()=
   assert.equal(logs.includes("install"),false);
   action("installUpdate");
   assert.equal(logs.at(-1),"install");
+});
+
+test("custom solo selects offline, restores the same difficulty, and orders after going live",()=>{
+  const { $,read,touch,action }=battlefield(false,{fresh:true});
+  const buttons=$("#difficulties").children;
+  touch(buttons[5],[[335,140]]);
+  assert.match($("#dialog").innerHTML,/aiHost/);
+  action("useScout");
+  assert.match(read().state.customAI,/Scout/);
+  touch(buttons[1],[[335,140]]);
+  assert.equal(read().state.customAI,undefined);
+  action("customAI");
+  action("useScout");
+  action("attack");
+  assert.ok(read().state.teams[1].gold<500);
+  action("pause");
+  assert.match($("#dialog").innerHTML,/Scout/);
 });

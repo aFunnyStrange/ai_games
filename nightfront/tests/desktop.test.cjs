@@ -506,14 +506,18 @@ test("infantry keeps earlier shortcuts and adds Psion on Shift+3",()=>{
   assert.equal(g.orders.at(-1).id,"psychic");
 });
 
-test("special defenses share their catalog tab and the last card has a shortcut",()=>{
+test("ground support follows the six guns and both defense tabs fit the number row",()=>{
   const g=desktop();
   g.start();
-  g.press("KeyE");
-  const cards=g.$("#cards").children;
-  assert.equal(cards.length,13);
-  assert.equal(cards[12].dataset.hotkey,"Shift+3");
-  for(const id of ["antitank","rail","laser","prism"])assert.ok(cards.some(b=>b.dataset.id===id));
+  for(const [key,ids] of [
+    ["KeyW",["tower","flame","cannon","mortar","tesla","battery","frost","sonic","acid"]],
+    ["KeyE",["missile","sam","laser","rail","flakTower","prism","antitank","jammer","harpoon","interceptor"]]
+  ]){
+    g.press(key);
+    const cards=g.$("#cards").children;
+    assert.deepEqual(Array.from(cards,b=>b.dataset.id),ids);
+    assert.deepEqual(Array.from(cards,b=>b.dataset.hotkey),ids.map((_,i)=>String((i+1)%10)));
+  }
 });
 
 function trainWing(g) {

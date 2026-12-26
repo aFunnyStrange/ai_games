@@ -13,7 +13,7 @@ if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "Unexpected Node version $ver
 if ($LASTEXITCODE -ne 0) { throw 'Offline HTML build failed' }
 
 $web = 'app/src/main/assets'
-New-Item -ItemType Directory -Force -Path "$target/pc", "$target/mcp", "$target/$web", $cache | Out-Null
+New-Item -ItemType Directory -Force -Path "$target/ai/example", "$target/pc", "$target/mcp", "$target/$web", $cache | Out-Null
 $license = Join-Path (Split-Path -Parent $node) 'LICENSE'
 if (!(Test-Path -LiteralPath $license)) {
     $license = Join-Path $cache "LICENSE-node-$version.txt"
@@ -28,6 +28,11 @@ if (!(Select-String -LiteralPath $license -Pattern 'Node.js is licensed' -Quiet)
 $files = @{
     'LICENSE' = (Join-Path (Split-Path -Parent $root) 'LICENSE')
     'Nightfront-PC.html' = "$root/dist/Nightfront-PC.html"
+    'ai/train.cjs' = "$root/ai/train.cjs"
+    'ai/serve.cjs' = "$root/ai/serve.cjs"
+    'ai/README.md' = "$root/ai/README.md"
+    'ai/example/model.json' = "$root/ai/example/model.json"
+    'ai/example/results.jsonl' = "$root/ai/example/results.jsonl"
     'pc/node.exe' = $node
     'pc/LICENSE-node.txt' = $license
     'pc/link.cjs' = "$PSScriptRoot/link.cjs"
