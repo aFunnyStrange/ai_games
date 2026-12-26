@@ -39,7 +39,7 @@ Object.assign(NightfrontEN, {
   "下单示例": "Order example",
   "首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。": "Set 850 for Apocalypse and Fortress. Buying Apocalypse leaves 300. At 850 again, skip the cooling tank and buy Fortress. With 380 left, stop before a 500-gold row.",
   "自动技能": "Skills",
-  "每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。": "The first skill of each row checks its energy threshold. The rest check their own cost. After success, wait at least 3s before the next attempt. You can still cast manually. Repair, Iron Curtain and EMP aim at the front.",
+  "每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕、磁暴和巡航导弹会自动选择前线目标。": "The first skill of each row checks its energy threshold. The rest check their own cost. After success, wait at least 3s before the next attempt. You can still cast manually. Repair, Iron Curtain, EMP and Cruise Missile aim at the front.",
   "跳过与重试": "Skip and retry",
   "未达行阈值就停，下轮从第一个技能重试。达标后，冷却中、能量不够或没有目标的技能会跳过，继续检查后续项。": "Below a row threshold, stop and restart at the top next pass. Otherwise skip skills on cooldown, without a target or too costly to cast.",
   "手动指挥": "Manual control",

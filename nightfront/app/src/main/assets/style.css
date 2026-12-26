@@ -107,8 +107,9 @@ h1{padding:0;margin:1.4vh 0 2.4vh;width:100%;filter:drop-shadow(0 1.3vh .7vh #02
 #skills>div:first-child{display:flex;align-items:center;gap:1.2vw;height:8.5vh;color:var(--gold);font-size:min(3.55vh,1.8vw)}
 #skills small{color:#b4cce2;font-size:min(3vh,1.42vw)}
 #skills button[data-icon]{width:9vh;height:8.5vh;margin-left:auto;color:#d0e0ff}
-#spells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.56vw;height:20.4vh;margin-top:1vh}
+#spells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.56vw;height:20.4vh;margin-top:1vh}
 #spells button{overflow:hidden;flex-direction:column;gap:.9vh;background:linear-gradient(145deg,#213e58,#112238);border:1px solid #77a5c7;border-radius:1.2vh;font-size:min(3.5vh,1.64vw);text-align:center}
+#spells [data-spell="cruise"] span{font-size:min(2.8vh,1.18vw);line-height:1.05}
 #spells span{display:flex;align-items:center;gap:.65vh}
 #spells span svg{color:var(--cyan);width:1.5em;height:1.48em}
 #spells small{font-size:min(2.94vh,1.36vw);font-weight:550;color:#c9dbf0}

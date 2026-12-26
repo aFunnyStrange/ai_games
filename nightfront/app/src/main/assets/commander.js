@@ -61,6 +61,12 @@
   ];
   // Network outputs adjust expansion, six formation preferences, wave size
   // and offensive vs protective skill use. The executor only issues legal orders.
+  function needsGuard(v,side,obs){
+    const {own}=obs;
+    return !own.aegis && v.teams[side].gold>=Sim.catalog.aegis.cost+300 &&
+      (own.maus||0)+(own.tank||0)+(own.apocalypse||0)+(own.behemoth||0)>=2 &&
+      v.units.filter(u=>u.side!==side && u.hp>0 && Sim.catalog[u.id].arc).length>=2;
+  }
   function decide(v,side,obs,y,clock){
     if(!vector(y,outputs))throw Error("Invalid decision");
     const {own,ready,near,air,armor,inf,army}=obs;
@@ -75,6 +81,7 @@
       }
       if(mine>=7 && !own.radar)sites.push("radar");
       if(near && !(clock.tower>now))sites.push(air?"sam":armor?"antitank":"prism");
+      if(needsGuard(v,side,obs))sites.push("aegis");
       const priorities=forces.map((group,i)=>{
         const have=group.reduce((n,id)=>n+(own[id]||0),0);
         const need=[.55,armor*.24,air*.42,.25-obs.x[15],inf*.28,obs.x[13]][i];
@@ -105,6 +112,10 @@
     if(!(clock.charge>now) && (near || army>15)){
       actions.push({type:"charge"});clock.charge=now+12;
     }
+    if(!(clock.cast>now)){
+      const response=Tactics.artilleryOrder(v,side);
+      if(response){actions.push(response);clock.cast=now+3;return actions;}
+    }
     if(!(clock.cast>now) && (near || air || inf || armor || obs.x[13])){
       for(const id of y[8]>0?["emp","strike","haste","drop","shield","repair"]:["shield","repair","emp","haste","drop"]){
         if(Tactics.reason(v,side,id))continue;
@@ -126,5 +137,5 @@
     if(!scores)return;
     for(const action of decide(view,side,obs,scores,clock))Sim.command(s,side,action);
   }
-  globalThis.Commander={validate,infer,observe,decide,turn,inputs,hidden,outputs,size,vector};
+  globalThis.Commander={needsGuard,validate,infer,observe,decide,turn,inputs,hidden,outputs,size,vector};
 })();

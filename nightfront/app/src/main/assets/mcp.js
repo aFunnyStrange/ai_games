@@ -82,6 +82,7 @@
           ...(own && u.depart?{departIn:(u.depart-s.tick)/30}:{}),
           ...(own && u.id==="carrier"?{docked:u.drones,airborne:u.inFlight,refit:Math.max(0,(u.refit||0)-u.rebuild)}:{}),
           ...(u.id==="storm"?{charge:Math.round((u.capacitor||0)*100)}:{}),
+          ...(own && u.id==="aegis"?{blocks:u.blocks||0,heat:u.heat||0,readyIn:Math.max(0,u.cooldown)}:{}),
           ...(own && u.id==="listener"?{setup:u.setup||0}:{}),
           ...(u.line?{fixedLine:u.line}:{}),...(u.stacks?{stacks:u.stacks}:{}),
           ...(own && Sim.catalog[u.id].speed?{order:u.retreating?"retreat":u.holding?"reserve":u.guard?"guard":u.moving?"moving":"engaged"}:{})});
@@ -104,6 +105,7 @@
         economy:economy(s.economy[side]),enemyEconomy:economy(s.economy[1-side]),
         army:Sim.armyCount(s,side),armyLimit:Sim.MAX_ARMY,energy:me.energy,
         buildRange:[Sim.mapStart(s,side)+Sim.BUILD_MIN,Math.floor(me.buildEdge)],
+        ...(s.cruises?{cruises:s.cruises.map(m=>({own:m.side===side,x:local(m.x),seconds:m.due-s.time}))}:{}),
         skillRange:side?[local(zone.right),local(zone.left)]:[local(zone.left),local(zone.right)],
         queue:me.queue.map(q=>({id:q.id,left:Math.ceil(q.left)})),queueLimit:Sim.MAX_QUEUE,
         cooldowns:Object.fromEntries(Object.keys(Sim.catalog).map(id=>[id,Math.ceil(Sim.buyCooldown(s,side,id))]).filter(([,n])=>n>0)),
@@ -128,7 +130,7 @@
         const buying=op==="buy";
         check(known(buying?Sim.catalog:Tactics.skills,id),"Unknown card or skill");
         const d=Sim.catalog[id];
-        const aimed=buying?!d.speed && !d.income:["emp","shield","repair"].includes(id);
+        const aimed=buying?!d.speed && !d.income:Tactics.targeted(id);
         check(aimed?onMap(x):x===undefined,aimed?"Select a position x":"This order takes no position");
         let position=x;
         if(buying && aimed) {
@@ -195,7 +197,7 @@
     tool("observe","Read the lobby or the normal player HUD and one scouted screen. Omit center for your front. X increases from your HQ toward the enemy. Unit refs can be used for commands.",{center:position}),
     tool("catalog","List all production cards and skills. Specify a group for full stats, counters and cooldowns.",
       {group:{type:"string",enum:[...new Set(Object.values(Sim.catalog).map(d=>d.group))]}}),
-    tool("act","Send one normal order. buy or skill uses id. Specify x for placed buildings, repair, shield or emp. main, raid, retreat, charge need no arguments. move uses units and x. advance, delay (advance after 2s) or unload (APC) use units. focus uses units and target. sell uses target. Sent is not guaranteed acceptance. Check observe for updated state and lastError.",
+    tool("act","Send one normal order. buy or skill uses id. Specify x for placed buildings, repair, shield, emp or cruise. main, raid, retreat, charge need no arguments. move uses units and x. advance, delay (advance after 2s) or unload (APC) use units. focus uses units and target. sell uses target. Sent is not guaranteed acceptance. Check observe for updated state and lastError.",
       {op:{type:"string",enum:["buy","sell","main","raid","charge","retreat","move","advance","delay","unload","focus","skill"]},
        id:{type:"string",description:"Card or skill id from catalog"},x:position,
        units:{type:"array",minItems:1,maxItems:Sim.MAX_ARMY,items:ref,description:"Refs of your mobile units. Selecting a soldier selects the squad."},
@@ -229,7 +231,7 @@
         if(typeof params?.protocolVersion!=="string")return fail(id,-32602,"Missing protocolVersion");
         phase="negotiated";
         return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.17.0"},
+          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.18.0"},
           instructions:fairPlay+" "+(solo?"You control the human seat against the built-in AI. Observe first. If in lobby, call ready with ready=true. Stop at finished.":
             (attached?"Observe your seat and host or join when disconnected. ":"Join an existing room. ")+"Ready your seat when both players arrive.")});
       }

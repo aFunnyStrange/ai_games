@@ -149,3 +149,34 @@ test("trial rule 01 fixes both deployments, forbids air and industry",()=>{
   assert.equal(s.teams[0].income,0);
   Sim.step(s,170);assert.equal(s.winner,1);
 });
+
+for(const side of [0,1])test("laser guard blocks one arc per pulse, vents, and never attacks "+side,()=>{
+  const rows=[[row("aegis",100),row("maus",80)],[row("wall",850)]];
+  const s=Sim.training(side?rows.reverse():rows);
+  const car=s.units.find(u=>u.id==="aegis"),tank=s.units.find(u=>u.id==="maus");
+  car.guard=tank.guard=true;car.cooldown=0;
+  function send(id,ticks=1){
+    const d=Sim.catalog[id];
+    s.shots.push({id,side:1-side,uid:tank.uid,x:tank.x,y:0,power:d.damage,
+      ...(d.arc?{arcFrom:s.teams[1-side].x}:{}),due:(s.tick+ticks)/30});
+    Sim.step(s,ticks/30);
+  }
+  send("howitzer");
+  assert.equal(car.blocks,1);assert.equal(tank.hp,tank.maxHp);
+  send("volley",8);assert.equal(car.blocks,1);assert(tank.hp<tank.maxHp);
+  send("volley");send("howitzer",9);send("volley",9);
+  assert.equal(car.blocks,4);assert.equal(car.cooldown,3.6);
+  send("howitzer",107);assert.equal(car.blocks,4);
+  send("howitzer");assert.equal(car.blocks,5);
+  send("tank",9);send("breaker");send("bomber");
+  assert.equal(car.blocks,5);
+  car.disabledUntil=s.time+1;send("howitzer");assert.equal(car.blocks,5);
+  assert.equal(s.teams[side].stats.byUnit.aegis,undefined);
+});
+
+test("one arc consumes one block even under overlapping lasers and a tower",()=>{
+  const s=Sim.training([[row("aegis",100,2),row("interceptor",80),row("wall",60)],[row("howitzer",200)]]);
+  Sim.step(s,1.5);
+  assert.equal(s.units.reduce((n,u)=>n+(u.blocks||0),0),1);
+  assert.equal(s.units.find(u=>u.id==="interceptor").blocks,1);
+});

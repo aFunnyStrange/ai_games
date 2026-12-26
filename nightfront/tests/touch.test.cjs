@@ -945,11 +945,11 @@ test("guest repair sends the mirrored local position once and leaves selection t
   assert.ok(b.read().state.teams[1].repair.ids.length);
 });
 
-test("all six skills are available and shield can be dragged without issuing an attack", () => {
+test("all seven skills are available and shield can be dragged without issuing an attack", () => {
   const b = battlefield();
   const { team } = repairPanel(b);
   const panel = b.$("#spells").children;
-  assert.deepEqual(panel.map(x => x.dataset.spell), ["strike", "drop", "repair", "shield", "emp", "haste"]);
+  assert.deepEqual(panel.map(x => x.dataset.spell), ["strike", "drop", "repair", "shield", "emp", "haste", "cruise"]);
   const shield = panel.find(x => x.dataset.spell === "shield");
   b.touch(shield, [[640, 430], [210, 214]]);
   assert.equal(team.energy, 25);
@@ -2061,4 +2061,23 @@ test("custom solo selects offline, restores the same difficulty, and orders afte
   assert.ok(read().state.teams[1].gold<500);
   action("pause");
   assert.match($("#dialog").innerHTML,/Scout/);
+});
+
+test("dragging a cruise missile from either seat locks one point and spends once",()=>{
+  for(const guest of [false,true]){
+    const b=battlefield(guest);
+    if(guest)b.room.host.teams[1].energy=90;
+    repairPanel(b);
+    const button=b.$("#spells").children.find(x=>x.dataset.spell==="cruise");
+    b.touch(button,[[615,450],[220,210]]);
+    if(guest){
+      assert.equal(b.room.sent.length,1);
+      assert.equal(b.room.sent[0].id,"cruise");
+      b.room.sync();
+    }
+    const {state}=b.read();
+    assert.equal(state.teams[+guest].energy,10);
+    assert.equal(state.cruises.length,1);
+    assert.equal(state.cruises[0].side,+guest);
+  }
 });

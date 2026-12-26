@@ -8,7 +8,7 @@
   const REPAIR_SECONDS = 5;
   const repairPulse = u => Math.min(u.line ? 120 : Infinity, Math.round(u.maxHp * .08));
   const shieldPower = u => Math.min(300, Math.round(u.maxHp * .4));
-  const targeted = id => id === "repair" || id === "shield" || id === "emp";
+  const targeted = id => id === "cruise" || id === "repair" || id === "shield" || id === "emp";
   const SQUAD = ["rocket", "rocket", "rifle", "smg", "smg"];
   const SUPPLY_RADIUS = 110;
   const COMBAT_SECONDS = 20, RESERVE_SECONDS = 100;
@@ -19,6 +19,7 @@
     shield: { name: "铁幕", desc: "8 秒护盾 · 每个目标吸收最大耐久的 40%，上限 300 点", cost: 65, cooldown: 30, duration: 8 },
     emp: { name: "磁暴", desc: "已瘫痪选中区域的敌方装甲和建筑，持续 4 秒", cost: 70, cooldown: 34, duration: 4 },
     haste: { name: "速射", desc: "全军攻速提高 35%，持续 8 秒", cost: 45, cooldown: 24 },
+    cruise: { name:"巡航导弹", desc:"锁定前线落点，1.8 秒后打击半径 100 内最多 4 个敌方地面目标，中心最高 135 伤害", cost:80, cooldown:32, radius:100, power:135, limit:4, delay:1.8 },
     strike: { name: "空袭", desc: "沿前线轰炸敌方地面单位和工事，无法直接击毁", cost: 100, cooldown: 40 },
   };
   const supplies = {
@@ -39,7 +40,7 @@
 
   function init(s) {
     for (const team of s.teams) {
-      team.skillReadyAt = { drop: 0, repair: 0, shield: 0, emp: 0, haste: 0 };
+      team.skillReadyAt = { drop: 0, repair: 0, shield: 0, emp: 0, cruise: 0, haste: 0 };
       team.drop = team.repair = team.shield = team.emp = null;
       team.hasteUntil = team.serviceUntil = 0;
       team.combatSupply = null;
@@ -71,6 +72,7 @@
     if (targeted(id)) {
       const band = Sim.strikeZone(s, side);
       const x = Number.isFinite(position) ? mirror(side, position) : Sim.front(s, side);
+      if(id==="cruise")return {left:Math.max(band.left,x-skills.cruise.radius),right:Math.min(band.right,x+skills.cruise.radius)};
       const left = Math.max(band.left, Math.min(band.right - AREA_WIDTH, x - AREA_WIDTH / 2));
       return { left, right: left + AREA_WIDTH };
     }
@@ -84,6 +86,7 @@
 
   function selectable(s, side, id, area, u) {
     if (!repairable(u) || !inside(u, area)) return false;
+    if (id==="cruise")return u.side!==side && !u.y && !u.parachute && Sim.visible(s,side,u);
     if (id === "emp") {
       return u.side !== side && (armor(u) || Sim.targetClass(u) === "build") &&
         Sim.visible(s, side, u);
@@ -121,6 +124,8 @@
       const band = Sim.strikeZone(s, side);
       const aim = position !== undefined;
       if (aim && (!Number.isFinite(position) || !inside({x:mirror(side, position)}, band))) return "只能在前线一屏内施放";
+      // Manual fire locks a point. A player may lead a moving column.
+      if(id==="cruise")return "";
       const area = aim ? zone(s, side, id, position) : band;
       if (!s.units.some(u => selectable(s,side,id,area,u))) {
         if (id === "emp") return (aim ? "选区内" : "前线") + "没有已发现的敌方装甲或建筑";
@@ -192,6 +197,9 @@
         for (const u of units) u.landAt = landAt;
         team.drop.units.push(...units);
       } else team.drop = { start: s.time, landAt, units };
+    } else if(id==="cruise"){
+      (s.cruises??=[]).push({side,x:mirror(side,action.position),...zone(s,side,id,action.position),
+        start:s.time,due:after(s,skills.cruise.delay)});
     } else if (targeted(id)) {
       // Lock individual units on the host at release, including healthy ones.
       // Neither a squad mate outside the area nor a later reinforcement joins.
@@ -360,9 +368,60 @@
     plan.nextAt = s.time + 15 + random(plan) * 13;
   }
 
+  const fireSupport = id => id==="volley" || id==="howitzer" || id==="breaker";
+  function cruisePower(distance,rank,building){
+    const {power,radius}=skills.cruise;
+    return Math.round(power*(1-.65*distance/radius)*(1-rank*.18)*(building ? .5 : 1));
+  }
+
+  // Evaluate visible impact points in local order, using the same nearest-four
+  // falloff as the hit. Downweight moving units that may leave the area.
+  function cruisePlan(s,side,units){
+    let best={restored:0,position:undefined};
+    const {limit,radius,delay}=skills.cruise;
+    if(side)units.reverse();
+    for(let i=0;i<units.length;i++){
+      const x=units[i].x;
+      let lo=i-1,hi=i,total=0,guns=0;
+      for(let n=0;n<limit;n++){
+        const a=lo>=0?Math.abs(units[lo].x-x):Infinity;
+        const b=hi<units.length?Math.abs(units[hi].x-x):Infinity;
+        const distance=Math.min(a,b);
+        if(distance>radius)break;
+        const u=units[a<b?lo--:hi++];
+        const damage=cruisePower(distance,n,!Sim.catalog[u.id].speed);
+        const shield=u.shieldUntil>s.time+delay?u.shieldHp:0;
+        const support=fireSupport(u.id);
+        if(support && !u.moving && damage>shield)guns++;
+        total+=Math.min(u.hp,Math.max(0,damage-shield))*(support?1.4:1)*(u.moving ? .45 : 1);
+      }
+      if(total>best.restored)best={position:mirror(side,x),restored:total,guns};
+    }
+    return best;
+  }
+
+  // Use the public warning and scouted positions only. Leave all normal
+  // skill priorities alone unless a salvo threatens or guns are clustered.
+  function artilleryOrder(s,side){
+    if(s.cruises && !reason(s,side,"shield")){
+      const band=Sim.strikeZone(s,side);
+      for(const m of s.cruises){
+        if(m.side===side || s.time-m.start<.4 || m.due<=s.time)continue;
+        const x=Math.max(band.left,Math.min(band.right,m.x));
+        const position=mirror(side,x);
+        if(aimTargets(s,side,"shield",position).some(u=>!u.y && inside(u,m) && !(u.shieldUntil>m.due)))
+          return {type:"skill",id:"shield",position};
+      }
+    }
+    if(reason(s,side,"cruise"))return;
+    const aim=plan(s,side,"cruise");
+    if(aim.guns>=2 && aim.restored>=220)return {type:"skill",id:"cruise",position:aim.position};
+  }
+
   // The best attainable group fits a single window, even at a screen edge.
   function plan(s, side, id, score) {
     const units = aimTargets(s,side,id).sort((a,b) => a.x-b.x);
+    if(id==="cruise")return cruisePlan(s,side,units);
     function value(u) {
       if (score) return score(u);
       if (id === "shield") return shieldPower(u);
@@ -485,6 +544,10 @@
     const {position, restored} = repairPlan(s, 1);
     const cast = (id, pos) => !Sim.command(s, 1, { type: "skill", id, position: id === "repair" ? position : pos });
     const ready = id => team.energy >= skills[id].cost && !cooldown(s, 1, id);
+    if(veteran){
+      const action=artilleryOrder(s,1);
+      if(action && !Sim.command(s,1,action))return;
+    }
     const raid = s.teams[0].strike;
     if (s.difficulty >= 2 && (nearby.length || raid)) {
       const horizon = [0, 0, .4, 1, 1.5][s.difficulty];
@@ -633,7 +696,7 @@
     }
   }
 
-  globalThis.Tactics = { assist, assistLimit, init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
+  globalThis.Tactics = { fireSupport, cruisePower, artilleryOrder, targeted, assist, assistLimit, init, tick, command, reason, skills, cooldown, zone, supplies, rate, SUPPLY_RADIUS, SQUAD,
     combatModifier, COMBAT_SECONDS, RESERVE_SECONDS, FIELD_BONUS, LINE_BONUS,
     repairable, repairPlan, aimTargets, plan, absorb, shieldPower, strikeWorth, landingAt };
 })();

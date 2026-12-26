@@ -145,8 +145,8 @@
     { muzzle: 25, offset: .5, blast: true, splash: 72, armor: 1.45, missile: true });
   add("turret", "mortar", "迫击炮", "高抛爆破，远程覆盖密集地面部队", 245, 4.8, 215, 0, 423, 89, 3, 64,
     { muzzle: 30, offset: .20, blast: true, splash: 116, arc: 137, missile: true, armor: .72, inf: 1.3 });
-  add("special", "missile", "导弹塔", "空地跟踪，优先打击装甲目标", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
-    { muzzle: 48, offset: .34, groundRange:420, zeppelinBonus:2, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
+  add("special", "missile", "导弹塔", "空地跟踪，优先锁定近处或刚开火的火箭炮车、榴弹炮和坦克杀手，其次装甲", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
+    { muzzle: 48, offset: .34, groundRange:420, counterBattery:true, zeppelinBonus:2, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
   add("special", "sam", "防空塔", "制导弹拦截重型空舰，破片克制密集掠袭机群", 155, 3.4, 380, 0, 419, 115, 1.25, 60,
     { muzzle: 45, air: 1, airOnly: true, homing: true, splash: 70, flakRadius: 175, missile: true });
 
@@ -163,8 +163,8 @@
     { muzzle: 23, effect: "flame", inf: 2, armor: .48, build: .7 });
   add("armor", "coil", "磁暴坦克", "优先瘫痪首个装甲目标 0.7 秒，电弧连锁至多 3 个目标，跳跃不传递瘫痪", 240, 4.5, 260, 54, 216, 38, 1.3, 68,
     { muzzle: 41, offset: .02, effect: "tesla", priority:"armor", shock:.7, inf: 1.45, air: 1, armor: 1.15, build: .7 });
-  add("vehicle", "lancer", "导弹战车", "空地跟踪导弹，对装甲双倍伤害，直击掠袭中的普通轰炸机保留 58% 对空伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
-    { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, bomberTracking:.58, zeppelinBonus:1.1, airSplash:62,
+  add("vehicle", "lancer", "导弹战车", "优先锁定近处或刚开火的火箭炮车、榴弹炮和坦克杀手。对装甲双倍，直击掠袭中的普通轰炸机保留 58% 对空伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
+    { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, bomberTracking:.58, counterBattery:true, zeppelinBonus:1.1, airSplash:62,
       flakRadius:146, inf: .55, priority: "armor" });
   add("elite", "breaker", "坦克杀手", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 315, 46, 388, 86, 2.5, 86,
     { muzzle: 23, offset: .5, effect: "rail", armor: 2, inf: .6, build: .8 });
@@ -225,6 +225,8 @@
   add("inf", "psychic", "心灵兵", "分散干扰敌人，每名士兵使一个地面单位停火 1.6 秒", 180, 3.4, 86, 54, 355, 24, 2.4, 34,
     { kind: "inf", muzzle: 27, offset: 11 / 34, effect: "psychic", priority: "armor", build: .25 });
   add("vehicle","listener","反炮兵侦测车","无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒",165,4,240,65,470,0,0,68);
+  add("vehicle","aegis","激光拦截车","无主炮。每 0.3 秒拦截一发抛射弹，连续 4 发后散热 3.6 秒。不拦直射、空袭或技能",300,5.5,270,30,210,0,.3,74,
+    {blockBurst:4,vent:3.6});
   add("special", "interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
 
   add("build", "landmine", "地雷", "布设 1 秒后生效，敌地面部队进入 38 内触发一次，爆炸半径 88。可被范围伤害清除", 90, 2, 35, 0, 38, 0, 0, 54,
@@ -234,7 +236,7 @@
 
   const counters = {
     landmine:"榴弹炮、轰炸机", scrambler:"火箭炮车、轰炸机",
-    maus:"反坦克枪兵、磁轨炮", veil:"战斗机、防空车", engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
+    maus:"反坦克枪兵、磁轨炮", veil:"战斗机、防空车", engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", aegis:"主战坦克、轰炸机", interceptor:"主战坦克、轰炸机",
     sapper: "机枪塔、喷火塔、光棱坦克", ram: "反坦克炮、反坦克枪兵、急冻战车",
     mortarCrew: "狙击手、直升机、火箭炮车",
     rifle: "喷火战车、光棱坦克", smg: "喷火塔、烈焰兵", sniper: "侦察车、直升机",
@@ -261,7 +263,7 @@
   // Horizontal sensor radii are independent of weapon reach. A spotter can
   // guide several batteries, but a lone gun must approach until it sees a target.
   const sensors = {
-    maus:246,veil:510,engineer:285,listener:310,interceptor:260,
+    maus:246,veil:510,engineer:285,listener:310,aegis:345,interceptor:260,
     sapper:272, ram:286,
     rifle:222, smg:188, sniper:400, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
@@ -738,7 +740,7 @@
     }
     startPass(u);
     if(s.attacker!==undefined && shot.side===s.attacker && catalog[shot.id]?.speed)damage=Math.round(damage*SIEGE.damage);
-    if (u.id!=="base" && shot.id!=="base" && shot.id!=="strike" && shot.side!==u.side) {
+    if (u.id!=="base" && shot.id!=="base" && shot.id!=="strike" && shot.id!=="cruise" && shot.side!==u.side) {
       const source=s.teams[shot.side], target=s.teams[u.side];
       if(source.combatSupply)damage=Tactics.combatModifier(s,source,"assault",shot.fixedTower,damage);
       if(target.combatSupply && (mobile(u.id) || def(u).damage))
@@ -1145,6 +1147,25 @@
 
   // Each pass owns its hit list. Overlapping casts, including several in
   // one frame, must hit independently without double-hitting a moving unit.
+  function resolveCruises(s) {
+    const {radius,limit}=Tactics.skills.cruise;
+    s.cruises=s.cruises.filter(m=>{
+      if(s.time<m.due)return true;
+      const shot={side:m.side,id:"cruise"};
+      const distance=u=>Math.abs(u.x-m.x);
+      const victims=s.units.filter(u=>u.side!==m.side && u.hp>0 && !u.y && !u.parachute &&
+        !u.convoy && !u.returning && u.x>=m.left && u.x<=m.right && !protectedTarget(s,u));
+      victims.sort((a,b)=>distance(a)-distance(b)||a.uid-b.uid);
+      for(const [i,u] of victims.slice(0,limit).entries()){
+        deal(s,shot,u,Tactics.cruisePower(distance(u),i,!mobile(u.id)));
+      }
+      if(victims.length)s.lastCombat=s.time;
+      emit(s,"hit",shot,m.x,0,{radius});
+      return false;
+    });
+    if(!s.cruises.length)delete s.cruises;
+  }
+
   function sweep(s, team) {
     if (!team.strike) return;
     if (team.earlierStrikes) {
@@ -1719,20 +1740,30 @@
 
   function intercept(s,shot){
     if(shot.arcFrom===undefined)return false;
-    let tower;
+    let tower,laser;
     for(const u of s.units){
       if(u.side===shot.side || u.hp<=0 || u.disabledUntil>s.time)continue;
-      if(u.id!=="listener" && u.id!=="interceptor")continue;
+      if(u.id!=="listener" && u.id!=="interceptor" && u.id!=="aegis")continue;
       if(Math.abs(u.x-shot.x)>def(u).range)continue;
       if(u.id==="listener"){
         if(u.setup>=2.999 && !u.moving)s.teams[u.side].echo={x:Math.floor(shot.arcFrom/240)*240+120,until:s.time+4};
+      }else if(u.id==="aegis"){
+        if(!laser && u.cooldown<=1e-8 && !(u.stoppedUntil>s.time) && !(u.empUntil>s.time))laser=u;
       }else if(!tower && u.cooldown<=1e-8)tower=u;
     }
-    if(!tower)return false;
-    tower.cooldown=def(tower).reload;
-    tower.blocks=(tower.blocks||0)+1;
-    tower.blockX=shot.x;
-    tower.blockAt=s.time;
+    // A single projectile consumes exactly one interception. Save mobile
+    // heat capacity when a fixed battery can handle the round.
+    const gun=tower||laser;
+    if(!gun)return false;
+    const d=def(gun);
+    gun.cooldown=d.reload;
+    if(d.blockBurst){
+      gun.heat=(gun.heat||0)+1;
+      if(gun.heat>=d.blockBurst)gun.cooldown=d.vent;
+    }
+    gun.blocks=(gun.blocks||0)+1;
+    gun.blockX=shot.x;
+    gun.blockAt=s.time;
     return true;
   }
 
@@ -1769,7 +1800,10 @@
       // disabling the same tank. An explicit focus order still takes priority.
       const covered = d.id==="psychic" && (other.disabledUntil>s.time+.2 ||
         s.shots.some(p=>p.id==="psychic" && p.side===u.side && p.uid===other.uid));
+      // Guided dual-purpose weapons may bypass automatic retaliation, never manual focus.
       const score = other.uid === u.focusUid ? -Infinity :
+        d.counterBattery && Tactics.fireSupport(other.id) && (other.firedUntil>s.time || distance<=groundReach*.75)
+          ? distance - 4*groundReach :
         (covered ? 4*range : 0) + (other.uid===priority ? -2*range :
           distance - (other.convoy?range*.8:0) - (!u.counterUid && targetClass(other)===d.priority ? range : 0));
       if (score < best) {
@@ -2172,6 +2206,14 @@
     }
     if (d.suicide && !d.rammer) return charge(s,u,d);
     if(u.id==="interceptor"){u.cooldown=Math.max(0,u.cooldown-1/FPS);return;}
+    if(d.blockBurst){
+      u.cooldown=Math.max(0,u.cooldown-1/FPS);
+      if(u.cooldown<=1e-8 && (u.heat===d.blockBurst || s.time-u.blockAt>=d.vent))u.heat=0;
+      // Keep a small gap behind the ground column, ignoring passing jets.
+      u.moving=!u.holding && !u.guard && !vicinity(u,340).some(v=>v.side!==u.side && v.hp>0 &&
+        !v.y && Math.abs(v.x-u.x)<=340 && visible(s,u.side,v));
+      return;
+    }
     if(u.id==="listener"){
       u.moving=!u.guard && !u.holding && !s.units.some(v=>v.side!==u.side && Math.abs(v.x-u.x)<300 && visible(s,u.side,v));
       return;
@@ -3361,6 +3403,8 @@
           team.gold >= catalog.scrambler.cost && construct("scrambler",anchor+90,200)) return;
     }
     const exposedAA = ai.exposedAA?.until > time && near(ai.exposedAA,anchor);
+    if(!full && veteran && artillery && !number("aegis") && number("maus","tank","apocalypse","behemoth")>=2 &&
+        lastOrder("aegis")<time-35 && team.gold>=catalog.aegis.cost+300 && choose(["aegis"]))return;
     if(veteran && artillery && !buildings.some(u=>u.id==="interceptor") && time>45 &&
         team.gold>=catalog.interceptor.cost && construct("interceptor",anchor-130,240))return;
     if(!full && veteran && time>60 && !number("engineer") && number("tank","behemoth","maus","apocalypse")>=2 &&
@@ -3817,6 +3861,7 @@
       return {id,uid,x,y,hp,maxHp,side:owner,dir,back,bank:w.bank};
     });
     const view = {time,tick,winner,seq,supply,units,wings,teams,events,control:s.control,economy:economySnapshot(s)};
+    if(s.cruises)view.cruises=s.cruises.map(m=>({...m}));
     if(s.variant)Object.assign(view,objectives(s));
     if(s.smoke)view.smoke=s.smoke.filter(p=>p.until>s.time && visible(s,side,p));
     if(s.relay)view.relay={...s.relay,score:s.relay.score.slice()};
@@ -4110,6 +4155,7 @@
       }
     }
     for (const team of s.teams) sweep(s, team);
+    if(s.cruises)resolveCruises(s);
     resolveArrivals(s);
     if(s.wings.length)recoverWings(s);
     casualties(s);

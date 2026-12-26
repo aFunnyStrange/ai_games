@@ -10,6 +10,7 @@
     select:'<path d="M2 2h7v2H4v5H2zm20 0v7h-2V4h-5V2zM2 22v-7h2v5h5v2zm8-12 12 5-5 2-2 5z"/><circle cx="8" cy="8" r="2"/>',
     bolt:'<path d="M13 1 3 14h8l-1 9 11-14h-8l2-8Z"/>',
     crate:'<path d="M2 8 12 2l10 6v11l-10 4-10-4zm2 2v8l7 2v-8zm16 0-7 2v8l7-2zM6 8l6 2 6-2-6-3z" fill-rule="evenodd"/>',
+    cruise:'<path d="M21 3Q14 3 9 11L4 12 2 15 8 15 9 16 9 22 12 20 13 15Q21 10 21 3ZM6 17 2 22 7 19Z"/>',
     strike:'<path d="M12 2 24 16 15 12 13 20H11L9 12 0 16Z M1 18H8L9 21H1ZM15 21 16 18H23V21Z"/>',
     drop:'<path d="M1 11a11 10 0 0 1 22 0l-5-1-6 2-6-2zm2 1 3 1 4 4h1v-4h2v4h1l4-4 3-1-5 6v5H8v-5z"/>',
     repair:'<path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z"/>',
@@ -263,12 +264,13 @@
         ["排列优先级","每页 3 行，每行最多 3 项。点「＋」或已有项目展开选择，按分类选兵种，点「−」移除。按行从左到右执行，空行跳过。"],
         ["自动下单","每 0.5 秒从首行开始。进入每行先查金币阈值，跳过冷却项。每笔留 300 金。托管兵力上限默认 110，含排队兵力。钱不够、队满或下单会超限时，本轮就停。手动下单仍可用剩余名额。"],
         ["下单示例","首行设 850 金，选天启和空中堡垒。先买天启剩 300 金。再攒到 850 金时，若天启仍冷却，就买堡垒，剩 380 金，第二行阈值 500 金则停。"],
-        ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕和磁暴会自动选择前线目标。"],
+        ["自动技能","每行首项检查能量阈值，后续项按各自消耗检查。成功后至少等 3 秒再尝试下一项，期间可以手动施放。抢修、铁幕、磁暴和巡航导弹会自动选择前线目标。"],
         ["跳过与重试","未达行阈值就停，下轮从第一个技能重试。达标后，冷却中、能量不够或没有目标的技能会跳过，继续检查后续项。"],
         ["手动指挥","托管只负责生产移动单位和施放技能。建造、调兵和出击由你控制。人机中打开面板会暂停，联机不会暂停。MCP 接管时无法开启托管。"],
       ],
       fronts:[
         ["烟幕工兵","驻守或接敌时每班每 10 秒布烟，半径 100，双方地面部队直射减伤 30%，持续 5 秒。烟幕轰炸机保护最前方友军，圈内己方地面部队和建筑减伤 30%，持续 5 秒。烟幕不叠加。"],
+        ["激光拦截车",trAssist("跟在鼠式后方，保护 210 范围内的落点。每 0.3 秒拦一发抛射弹，连续 4 发后散热 3.6 秒。无主炮，不能挡平射、空袭和巡航导弹。","Keep behind armor. Blocks an arcing round within 210 every 0.3s. Vents for 3.6s after four. No main gun. Direct fire, air attacks and cruise missiles pass through.")],
         ["反炮兵侦测车","停车 3 秒后，附近抛射弹落下会标出炮位。点「炮位」查看 240 宽的区域，不会照亮迷雾。"],
         ["拦截炮塔","每 4 秒拦下落点距塔 245 以内的一发抛射弹，连续齐射可以突破拦截。"],
         ["攻守换边赛","房主先攻，各攻 8 分钟。双方各两屏，中间一屏争夺补给。攻方额外获得 600 初始金币、每秒 18 金币和 0.5 倍基础产速。击毁末线双塔后进攻基地，换边重置。"],
@@ -325,6 +327,7 @@
         ["铁幕","为选中的友军和建筑提供 8 秒护盾，每个目标抵挡最大耐久的 40%，最多 300 点。"],
         ["磁暴","锁定已发现的敌方装甲与建筑，瘫痪 4 秒。装甲停止移动和开火，建筑停火停产。"],
         ["空降","投下 2 名火箭兵、1 名步枪兵和 2 名突击兵，共占 1 个名额。开伞后 2.6 秒内会被对空火力拦截。先用磁暴压制防空，再让幸存者落地出击。"],
+        ["巡航导弹",trAssist("消耗 80 能量，冷却 32 秒。拖到前线落点，1.8 秒后打击半径 100 内最近的 4 个敌方地面目标。伤害从 135 逐个递减，离中心越远越低，建筑减半。可预判走位，不伤基地和护送车。","80 energy, 32s cooldown. Aim ahead of moving troops. After 1.8s, hits up to four nearest ground targets within 100. Damage starts at 135 and falls with distance and rank. Half damage to structures. Spares HQ and convoys.")],
         ["空中支援","空袭扫过前线一屏，削弱地面目标。速射让全军攻速增加 35%，持续 8 秒。"],
       ],
     };
@@ -334,7 +337,7 @@
   }
   const pair=["tank","apocalypse"];
   let picker=0, returnGuide=false;
-  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage && !d.trapPower?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
+  const weaponTarget=d=>d.blockBurst?trAssist("拦截抛射弹","Arc defense"):d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage && !d.trapPower?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
   const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
   const weaponPower=d=>{
     if(d.chargeSeconds)return d.chargeMin+"–"+d.damage;
@@ -344,6 +347,7 @@
     return d.heal?"治疗 "+d.heal:d.damage||d.trapPower||"—";
   };
   const cadence=d=>{
+    if(d.blockBurst)return trAssist("拦截","Intercept ")+d.reload+"s × "+d.blockBurst;
     if(d.droneCap)return window.Locale?.english?"Gun 0.1s · Refit 3–10s":"机炮 0.1 秒 · 整备 3～10 秒";
     if(d.trapPower || (d.suicide && !d.rammer))return "自爆一次";
     if(!d.reload)return "—";
@@ -352,6 +356,7 @@
   };
   function reloadInfo(d) {
     if(d.droneCap)return "载机 "+d.droneCap+" × "+d.droneHp+" 耐久 · 兵力 "+d.slots;
+    if(d.blockBurst)return trAssist("散热 ","Vent ")+d.vent+"s";
     if(d.flyby)return "离场整备 "+d.turnaround+"秒";
     if(d.independentBarrels)return "每管独立装填 "+d.reload+"秒";
     if(d.burst)return "末发后装填 "+d.reload+"秒";
@@ -434,6 +439,7 @@
   function unitInfo(unit,match){
     const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,...(unit.speed?["移速 "+unit.speed]:[]),"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+(match?Sim.cooldownFor(match,side,unit.cooldown):unit.cooldown)+"秒"];
     if(unit.suicide && !unit.rammer)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
+    else if(unit.blockBurst)lines.push("<br>"+weaponTarget(unit),"射程 "+unit.range,cadence(unit),reloadInfo(unit));
     else if(unit.damage||unit.trapPower||unit.heal) {
       lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
         (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
@@ -484,8 +490,8 @@
     hud();
   }
 
-  const spellLabels={strike:"前线削弱",drop:"增援 "+Tactics.SQUAD.length+" 人",repair:"拖选回血",shield:"拖选护盾",emp:"拖选瘫痪",haste:"攻速 +35%"};
-  const targeted=id=>id==="repair" || id==="shield" || id==="emp";
+  const spellLabels={strike:"前线削弱",drop:"增援 "+Tactics.SQUAD.length+" 人",repair:"拖选回血",shield:"拖选护盾",emp:"拖选瘫痪",haste:"攻速 +35%",cruise:"拖选落点"};
+  const targeted=Tactics.targeted;
   for (const [id,label] of Object.entries(spellLabels)) {
     const b=document.createElement("button");
     b.dataset.spell=id;
@@ -1457,6 +1463,9 @@
       v.teams.every(b=>pos(b)&&b.id==="base"&&Number.isFinite(b.hp)&&Number.isFinite(b.gold)&&
         Array.isArray(b.queue)&&b.queue.length<=Sim.MAX_QUEUE&&b.queue.every(q=>typeof q.id==="string"&&Sim.catalog[q.id])) &&
       Sim.matchesScenario(v,lobby?lobby.attacker:s?.relay?"relay":s?.variant??s?.attacker) && v.winner===Sim.outcome(v) &&
+      (v.cruises===undefined || (Array.isArray(v.cruises) && v.cruises.every(m=>m && [0,1].includes(m.side) &&
+        [m.x,m.left,m.right,m.start,m.due].every(Number.isFinite) && m.start<=v.time && m.due>v.time &&
+        0<=m.left && m.left<=m.x && m.x<=m.right && m.right<=Sim.WIDTH))) &&
       Array.isArray(v.events) && v.events.length<1600 && v.events.every(pos);
   }
   // Android WebView posts trusted strings to the bundled top-level page.
@@ -1784,7 +1793,8 @@
     const error=Tactics.reason(s,side,id,position);
     preview.valid=!error;
     const count=Tactics.aimTargets(s,side,id,position).length;
-    const label=Tactics.skills[id].name+" · "+(error || (preview.onField?"松手锁定 ":"拖到战场 · 锁定 ")+count+" 个目标");
+    const label=id==="cruise"?error || trAssist("巡航导弹 · 拖选落点 · 1.8 秒后命中","Cruise missile · Aim for impact in 1.8s"):
+      Tactics.skills[id].name+" · "+(error || (preview.onField?"松手锁定 ":"拖到战场 · 锁定 ")+count+" 个目标");
     const hint=$("#repairAim");
     hint.classList.toggle("blocked",!!error);
     if(hint.textContent!==label)hint.textContent=label;
@@ -2139,7 +2149,7 @@
     $("#inspect strong").textContent=d.name+suffix+power+(count>1?" · "+label:"");
     const speed=u.id==="factory" && u.rateBonus?"　产速 +"+Math.round(100*u.rateBonus)+"%":"";
     $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+(speed||"　侦察 "+Sim.sight(u))+
-      (u.empUntil>s.time?"　瘫痪中":u.stoppedUntil>s.time?"　冻结中":u.id==="interceptor"?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??weaponRange(d)):"");
+      (u.empUntil>s.time?"　瘫痪中":u.stoppedUntil>s.time?"　冻结中":(u.id==="interceptor" || d.blockBurst)?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??weaponRange(d)):"");
     if(u.openingRange)$("#inspect small").textContent+=trAssist(" · 主动射程 "," · Opening range ")+u.openingRange;
     $("#inspect .gold").hidden=!!u.line;
     $("#inspect .gold").textContent="拆除 +"+Sim.refund(u);

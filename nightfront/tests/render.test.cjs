@@ -130,7 +130,8 @@ test("AA fire, parachutes and tactical targeting render together from both phone
     const x=side?Sim.LINES[0]:front;
     const view=side?Sim.playerView(state,side):state;
     Renderer.center(x);
-    for(const id of [null,"repair","shield","emp"]) {
+    view.cruises=[{side:0,start:0,due:1.8,x:front,left:front-100,right:front+100}];
+    for(const id of [null,"repair","shield","emp","cruise"]) {
       Renderer.frame(view,side,view.time,null,null,null,id?{id,position:x,valid:true}:null);
     }
   }

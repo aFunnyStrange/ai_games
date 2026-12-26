@@ -629,3 +629,82 @@ test("a displaced supply crate gets a mirrored runner order and a replacement af
   assert.equal(s.supplyPlan.lastSide,1);
   assert.equal(s.ai.runnerKey,undefined);
 });
+
+for(const side of [0,1])test("cruise point, delay, falloff, target cap and mirrored warning "+side,()=>{
+  const s=match(),team=s.teams[side],foe=1-side;
+  s.units=[];
+  const pos=700,x=local(side,pos);
+  const friendly=guard(s,"maus",side,x);
+  const air=guard(s,"heli",foe,x);
+  const laser=guard(s,"aegis",foe,local(side,pos+160));laser.cooldown=0;
+  const escape=guard(s,"volley",foe,x);
+  const incoming=guard(s,"howitzer",foe,local(side,pos+140));
+  const others=[10,25,45,60].map(d=>guard(s,"breaker",foe,local(side,pos+d)));
+  team.energy=80;
+  updateVision(s);
+  const cast=position=>command(s,side,{type:"skill",id:"cruise",position});
+  for(const bad of [undefined,NaN,-2,Sim.WIDTH])assert.ok(cast(bad));
+  assert.equal(team.energy,80);
+  assert.equal(cast(pos),"");
+  assert.equal(team.energy,0);
+  assert.equal(team.stats.skills.cruise,1);
+  assert.equal(Tactics.cooldown(s,side,"cruise"),32);
+  assert.equal(Sim.playerView(s,foe).cruises[0].x,x);
+  step(s,53/30);
+  assert.equal(escape.hp,escape.maxHp);
+  escape.x=local(side,pos+110);incoming.x=x;
+  step(s,1/30);
+  assert(!s.cruises);
+  assert(!laser.blocks);
+  for(const u of [friendly,air,escape,others[3]])assert.equal(u.hp,u.maxHp);
+  assert.equal(incoming.hp,incoming.maxHp-135);
+  const lost=others.map(u=>u.maxHp-u.hp);
+  assert(lost[0]>lost[1] && lost[1]>lost[2] && lost[2]>0);
+  assert.equal(team.stats.byUnit.cruise,135+lost.reduce((a,b)=>a+b));
+  team.energy=100;
+  assert.ok(cast(pos));
+  assert.equal(team.energy,100);
+  assert(s.events.some(e=>e.id==="cruise" && e.radius===100));
+});
+
+test("cruise is ground-only, respects shield and cannot splash beyond the chosen front",()=>{
+  const s=match();s.units=[];
+  guard(s,"maus",0,700);
+  const x=Sim.strikeZone(s,0).right;
+  const edge=guard(s,"volley",1,x+1);
+  const tower=guard(s,"tower",1,x);
+  const tank=guard(s,"maus",1,x-5);
+  tank.shieldHp=180;tank.shieldUntil=5;
+  const truck=guard(s,"apc",1,x);truck.convoy=true;
+  updateVision(s);
+  assert.equal(Tactics.plan(s,0,"cruise").position,undefined);
+  s.teams[0].energy=100;
+  assert.equal(command(s,0,{type:"skill",id:"cruise",position:x}),"");
+  step(s,1.8);
+  assert.equal(tower.maxHp-tower.hp,68);
+  assert(tank.shieldHp<180);
+  for(const u of [tank,edge,truck])assert.equal(u.hp,u.maxHp);
+});
+
+test("automatic counter-battery uses spotted clusters and reacts to public warnings with a shield",()=>{
+  for(const side of [0,1]){
+    const s=match(),foe=1-side;
+    s.units=[];
+    s.teams[side].energy=s.teams[foe].energy=100;
+    guard(s,"maus",side,local(side,700));
+    const guns=[1010,1030].map(x=>guard(s,"volley",foe,local(side,x)));
+    updateVision(s);
+    assert.equal(Tactics.artilleryOrder(Sim.playerView(s,side),side),undefined);
+    for(const u of guns){u.firedUntil=4;u.firedAt=local(side,700);}
+    updateVision(s);
+    const salvo=Tactics.artilleryOrder(Sim.playerView(s,side),side);
+    assert.equal(salvo.id,"cruise");
+    assert.equal(command(s,side,salvo),"");
+    step(s,.5);
+    const protection=Tactics.artilleryOrder(Sim.playerView(s,foe),foe);
+    assert.equal(protection.id,"shield");
+    assert.equal(command(s,foe,protection),"");
+    step(s,1.3);
+    for(const u of guns)assert(u.hp>u.maxHp-100);
+  }
+});

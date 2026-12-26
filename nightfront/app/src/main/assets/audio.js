@@ -247,7 +247,7 @@
       else play(d?.missile ? "missile" : "fire");
       if (d?.flyby) play("pass");
     } else if (e.type === "hit") {
-      if (e.id === "bomber" || e.id === "veil" || e.id === "zeppelin") play("strike");
+      if (e.id === "cruise" || e.id === "bomber" || e.id === "veil" || e.id === "zeppelin") play("strike");
       else if (!e.automatic && (e.radius || d?.blast)) {
         if (d?.effect === "volley" || e.id === "grenadier") play("grenade");
         else play(d?.damage >= 80 ? "heavy" : "shell");

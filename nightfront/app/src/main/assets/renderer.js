@@ -815,12 +815,15 @@
     c.restore();
   }
 
-  const aimColor={repair:"#79ffaf",shield:"#ffdb78",emp:"#d8acff"};
+  const aimColor={cruise:"#ffae50",repair:"#79ffaf",shield:"#ffdb78",emp:"#d8acff"};
 
   function symbol(id,x,y,ink,r) {
     c.save();c.translate(x,y);c.scale(r/12,r/12);
     c.fillStyle=ink;
-    if(id==="shield"){
+    if(id==="cruise"){
+      c.beginPath();c.arc(0,0,6,0,2*PI);c.strokeStyle=ink;c.lineWidth=2;c.stroke();
+      stroke(-9,0,9,0,ink,1.5);stroke(0,-9,0,9,ink,1.5);
+    }else if(id==="shield"){
       c.beginPath();c.moveTo(0,-8);c.lineTo(7,-5);c.quadraticCurveTo(7,4,0,8);
       c.quadraticCurveTo(-7,4,-7,-5);c.closePath();c.fill();
     }else if(id==="emp"){
@@ -854,7 +857,37 @@
     for(const x of [left,right])stroke(x,top,x,0,ink+"ee",2);
     c.restore();
     const ids=new Set(Tactics.aimTargets(s,side,id,position).map(u=>u.uid));
-    return {id,left,right,top,ink,valid,ids};
+    return {id,left,right,top,ink,valid,ids,position};
+  }
+
+  // Public ground warning. Incoming direction mirrors on the guest screen.
+  function cruisePass(m,now,side){
+    const p=limit((now-m.start)/(m.due-m.start),0,1);
+    const x=local(m.x,side),dir=m.side===side?1:-1;
+    const a=local(side?m.right:m.left,side),b=a+m.right-m.left;
+    const ink=dir===1?"#ffca65":"#ff6354";
+    c.save();
+    const h=10+8*(1-p);
+    c.fillStyle=ink+"38";c.strokeStyle=ink;c.lineWidth=2;
+    c.beginPath();c.ellipse((a+b)/2,-4,(b-a)/2,h,0,0,PI*2);c.fill();c.stroke();
+    for(const edge of [a,b])stroke(edge,-4,edge,-28,ink,3);
+    stroke(x,-42,x,0,ink,2);
+    disk(c,x,-50,18,"#07192c");
+    c.beginPath();c.arc(x,-50,17,-PI/2,PI*2*(1-p)-PI/2);c.stroke();
+    c.font="bold 15px Arial";c.fillStyle="#fff";c.textAlign="center";
+    c.fillText(Math.max(0,m.due-now).toFixed(1),x,-45);
+    // Shallow approach and terminal dive. Trail samples follow the same path.
+    const path=t=>[x-dir*(1-t)*560,-6-175*(1-t**4)];
+    for(let i=1;i<=14;i++){
+      const t=p-i*.012;
+      if(t>=0)stroke(...path(t),...path(t+.012),i<4?"#ffe795":"#d6e7ff60",5-i*.22);
+    }
+    c.translate(...path(p));c.scale(dir,1);c.rotate(Math.atan2(700*p**3,560));
+    glow(c,-13,0,15,"#ff8729");stroke(-23,0,-9,0,"#fff1ad",3);
+    c.fillStyle="#061324";c.strokeStyle=ink;c.lineWidth=1.4;
+    c.beginPath();c.moveTo(15,0);c.lineTo(6,-4);c.lineTo(-7,-4);c.lineTo(-13,-8);
+    c.lineTo(-11,0);c.lineTo(-13,8);c.lineTo(-7,4);c.lineTo(6,4);c.closePath();c.fill();c.stroke();
+    c.restore();
   }
 
   function aimBounds(s,side,r) {
@@ -878,7 +911,8 @@
       }
     }
     stroke(left,1,right,1,ink,4);
-    const x=(left+right)/2, y=top+2;
+    const x=r.id==="cruise"?r.position:(left+right)/2, y=top+2;
+    if(r.id==="cruise")stroke(x,top,x,0,ink,1.4);
     disk(c,x,y,13,"#031722ee");
     c.beginPath();c.arc(x,y,12,0,2*PI);
     c.lineWidth=2.5;c.strokeStyle=ink;c.stroke();
@@ -1412,9 +1446,19 @@
         c.fillText(u.convoy?"◆":u.depart?"+"+Math.ceil((u.depart-s.tick)/30)+"s":"◉",x,y-height-22);
         c.restore();
       }
+      if(d?.blockBurst && !team){
+        const vent=u.heat===d.blockBurst;
+        for(let slot=0;slot<d.blockBurst;slot++){
+          const left=x-14+slot*7;
+          stroke(left,y-height-7,left+5,y-height-7,vent?"#ff9552":slot<(u.heat||0)?"#385161":"#8afcff",3);
+        }
+      }
       if(u.blockAt && s.time-u.blockAt<.28){
-        stroke(x,y-height,u.blockX===undefined?x:map(u.blockX),-85,"#8afcff",2);
-        glow(c,map(u.blockX),-85,35,"#92ffff");
+        const tx=map(u.blockX);
+        c.save();c.globalAlpha=1-(s.time-u.blockAt)/.28;
+        if(d?.blockBurst)stroke(x,y-height,tx,-85,"#31d6ff66",7);
+        stroke(x,y-height,tx,-85,"#adffff",2);
+        glow(c,tx,-85,35,"#92ffff");c.restore();
       }
       if(!b)markers(u,x,y,height,team,s,t,u.uid===selected || picked?.includes(u.uid));
       if(u.burnUntil>s.time) {
@@ -1479,6 +1523,7 @@
     construction(s,side,plan);
     reinforcements(s,side,t,preview);
     if(aim)aimBounds(s,side,aim);
+    if(s.cruises)for(const m of s.cruises)cruisePass(m,s.time,side);
     for(const team of s.teams) {
       if(team.earlierStrikes)for(const pass of team.earlierStrikes)strikePass(pass,s.time-pass.start,team.side^side);
       if(team.strike)strikePass(team.strike,s.time-team.strike.start,team.side^side);

@@ -29,6 +29,7 @@ function turn(s,side,clock,m){
       const list=["sam","scrambler","antitank","sam","prism","rail","flakTower"];
       choices.push(list[(clock.idx||0)%list.length]);
     }
+    if(Commander.needsGuard(v,side,obs))choices.push("aegis");
     const scores=[.15,Math.min(.6,armor*.15),Math.min(.85,air*.22),-.35*obs.x[15],Math.min(.5,inf*.16),obs.x[13]*.4];
     const cards=ids.map((id,i)=>{
       const g=Math.floor(i/4);

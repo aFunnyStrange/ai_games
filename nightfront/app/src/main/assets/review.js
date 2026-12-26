@@ -13,7 +13,7 @@
   const axes = { income:"每秒收入", earned:"累计收入", spent:"生产开支", gold:"库存", rate:"产速", army:"兵力",
     damage:"伤害", kills:"击毁", losses:"损失", edge:"占地", hp:"基地" };
   const fields = [...Object.keys(axes),"line","trained","built","repairs","absorbed","supplies","peakArmy","peakIncome","merged","dealtEnergy","hurtEnergy"];
-  const roster = { ...Sim.catalog, base:{name:"主基地"}, strike:{name:"空袭"}, repair:{name:"抢修"}, supply:{name:"维修补给"} };
+  const roster = { ...Sim.catalog, base:{name:"主基地"}, strike:{name:"空袭"}, cruise:{name:"巡航导弹"}, repair:{name:"抢修"}, supply:{name:"维修补给"} };
   const unitFields = ["orders","byUnit","skills","killsByUnit","lossesByUnit","dealtValueByUnit","lostValueByUnit","repairsByUnit"];
   const cap=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
   const pair = (record,rows) => [rows[record.side],rows[1-record.side]];

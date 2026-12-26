@@ -1898,6 +1898,18 @@
     shape(c,"M-17 -4Q0 19 17 -4Z");stroke(c,1.4,0,3,0,-11);
     if(color){c.fillStyle=color;c.fillRect(-2,-13,4,3);}
   }
+  function aegis(c,color,t,m){
+    for(const x of [10,25,49,64])wheel(c,x,45,7,m?t*9:0);
+    shape(c,"M1 41V29L9 23H45L49 18H59L73 32V41Z M51 22H58L65 30H51Z","evenodd");
+    for(const x of [7,12,17,22])c.fillRect(x,14,3,11);
+    c.fillRect(27,13,12,13);
+    c.beginPath();c.arc(33,14,10,0,TAU);c.fill();
+    c.save();c.translate(33,14);c.rotate(-.52+.11*sin(3*t));
+    c.fillRect(0,-4,21,8);c.fillRect(16,-6,6,12);
+    if(color){c.fillStyle=color;c.fillRect(20,-4,2,8);c.fillRect(-5,-2,6,4);}
+    c.restore();
+    if(color){c.fillStyle=color;for(const x of [10,16,22])c.fillRect(x,30,4,2);}
+  }
   function interceptor(c,color,t){
     shape(c,"M0 65V57L8 49H16V37H23V20H41V37H50V49H56L64 57V65Z");
     c.beginPath();c.arc(32,20,12,Math.PI,2*Math.PI);c.fill();
@@ -1915,7 +1927,7 @@
   }
   const models = {
     convoy:[68,37,convoy],
-    engineer:[32,36,engineer], listener:[68,54,listener], interceptor:[64,65,interceptor],
+    engineer:[32,36,engineer], listener:[68,54,listener], aegis:[74,52,aegis], interceptor:[64,65,interceptor],
     rifle: [32, 36, soldier], smg: [27, 36, soldier], sniper: [40, 36, soldier],
     rocket: [37, 36, soldier], medic: [26, 36, soldier], heavy: [36, 36, soldier],
     scout: [58, 36, scout], apc: [68, 37, apc], tank: [80, 40, tank],
