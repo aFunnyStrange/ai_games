@@ -24,15 +24,14 @@ function keepOnePerOrder(s) {
   });
 }
 
-test("all 68 cards have distinct ids, real counters and produce the advertised units", () => {
+test("all 70 cards have distinct ids, real counters and produce the advertised units", () => {
   const cards = Object.values(catalog);
-  assert.equal(cards.length, 68);
-  assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar"]);
+  assert.equal(cards.length, 70);
+  assert.deepEqual(cards.filter(c => c.group === "build").map(c => c.id), ["mine", "factory", "bunker", "wall", "radar", "landmine", "scrambler"]);
   assert.ok(!cards.some(c => !c.speed && c.heal));
   assert.equal(catalog.mortarCrew.group, "inf");
   assert.equal(catalog.mortarCrew.name, "迫击炮兵");
-  for (const group of ["inf", "armor", "air", "build", "turret", "special", "vehicle", "fleet", "elite", "frontier"]) {
-    const expected = group === "inf" ? 10 : group === "air" ? 8 : ["armor","vehicle","frontier"].includes(group) ? 7 : group === "build" ? 5 : 6;
+  for (const [group, expected] of Object.entries({inf:12,armor:4,vehicle:10,air:8,fleet:6,elite:4,build:7,turret:10,special:9})) {
     assert.equal(cards.filter(c => c.group === group).length, expected);
   }
   for (const card of cards) {
@@ -590,7 +589,7 @@ test("radars contribute sight from their own sites and losing one leaves the oth
 test("elite categories use the correct targeting multipliers and medical support", () => {
   for (const id of ["psychic", "pyro", "grenadier", "hunter"]) assert.equal(targetClass({ id }), "inf");
   for (const id of ["prismTank", "apocalypse", "coil"]) assert.equal(targetClass({ id }), "armor");
-  for (const card of Object.values(catalog).filter(d => d.group === "frontier")) assert.equal(targetClass(card), "build");
+  for (const card of Object.values(catalog).filter(d => ["turret","special"].includes(d.group))) assert.equal(targetClass(card), "build");
   assert.equal(catalog.coil.name, "磁暴坦克");
   const { s, own: [medic, hunter, tank] } = skirmish(["medic", "hunter", "apocalypse"], []);
   hunter.hp -= 30;
@@ -708,6 +707,12 @@ test("frost affects both movement and rate of fire, shockwaves push infantry far
     const { s, foes } = skirmish([id], ["smg", "smg"]);
     for (const u of foes) { u.x += 125; u.holding = false; }
     step(s, .3);
+    if(id==="cryo"){
+      const before=foes.map(u=>[u.x,u.cooldown]);
+      step(s,.25);
+      assert.deepEqual(foes.map(u=>[u.x,u.cooldown]),before);
+      step(s,.2);
+    }
     const [x, cooldown] = [foes[0].x, foes[1].cooldown];
     assert.ok(foes.every(u => u.slowUntil > s.time));
     step(s, .4);

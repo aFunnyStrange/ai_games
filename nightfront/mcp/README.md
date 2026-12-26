@@ -175,7 +175,7 @@
 | `act` | `{"op":"buy","id":"rifle"}` | 发送一条操作指令 |
 | `leave` | `{}` | 断开并清空本局观察状态 |
 
-`catalog` 返回的卡片用 `id` 生产。可查分组有 `build`、`turret`、`special`、`frontier`、`inf`、`armor`、`vehicle`、`elite`、`air` 和 `fleet`。
+`catalog` 返回的卡片用 `id` 生产。可查分组有 `build`、`turret`、`special`、`inf`、`armor`、`vehicle`、`elite`、`air` 和 `fleet`。原要塞分栏并入火力和特防。`armor` 是常规坦克，`vehicle` 是专用战车。地雷 `landmine` 和信号干扰器 `scrambler` 都在 `build` 分组，矿场仍用 `mine`。雷暴飞艇 `storm` 的 `damage` 为满电基础伤害，`chargeMin` 为最低伤害，`chargeSeconds` 为蓄满秒数。可见飞艇的 `charge` 是当前电量百分比。
 
 ### 1.11 新战场与支援单位
 

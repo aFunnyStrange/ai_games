@@ -757,6 +757,28 @@
     light(c, color, 46, 16, 1.6, .65 + .35 * sin(time * 4));
   }
 
+  function landmine(c, color, time) {
+    c.save();
+    c.translate(6,0);
+    shape(c, 'M1 16L4 9L12 7L15 3H27L30 7L38 9L41 16Z');
+    c.fillRect(6,16,30,2);
+    for(const x of [8,21,34]) c.fillRect(x-1,1,2,8);
+    light(c,color,21,10,2,.65+.35*sin(time*6));
+    c.restore();
+  }
+
+  function scrambler(c, color, time) {
+    lattice(c,30,17,52,5,13,2);
+    shape(c,'M1 60L6 43H17L19 49H42L45 43H54L59 60Z');
+    for(const x of [9,30,51]){
+      const top=x===30?2:13;
+      stroke(c,2,x,top,x,31,30,36);
+      for(let i=0;i<3;i++) c.fillRect(x-5,top+5+i*5,10,2);
+      light(c,color,x,top,2,.6+.4*sin(time*4-x));
+    }
+    c.fillRect(26,20,8,12);
+  }
+
   function radar(c, color, time) {
     // A cardinal sweep on a tapered open-frame pedestal.
     lattice(c, 31, 39, 65, 6, 16, 2);
@@ -1084,16 +1106,23 @@
   }
 
   function breaker(c, color, time, move, flash) {
-    tracks(c, 2, 23, 55, 6, move ? time * 9 : 0);
-    shape(c, 'M0 16L8 13 13 7H30L39 11 46 16 53 17 62 23 59 25H6L1 21Z M4 8H9V14H4Z');
-    stroke(c, .9, 9, 15, 7, 0);
-    c.fillRect(13, 4, 12, 4);
-    c.fillRect(20, 1, 4, 4);
-    c.fillRect(26, 3, 7, 5);
-    stripe(c, color, 11, 14, 9, 2);
-    c.translate(32 - flash * 3, 12);
-    c.scale(1.25, .74);
-    accelerator(c, color, time, flash);
+    // Low casemate, sloped glacis and a long recoiling rail with a split brake.
+    tracks(c, 2, 23, 58, 6, move ? time * 9 : 0);
+    stroke(c, .85, 9, 16, 6, 1);
+    stroke(c, .8, 13, 13, 12, 5);
+    shape(c, 'M0 16H11L18 8H35L46 18H54L64 23 55 27H46L43 25H7L1 22Z M3 12H10V17H3Z M18 6H29V10H18Z M21 3H27V7H21Z M31 5H37V10H31Z');
+    machineGun(c, 23, 5.5);
+    shape(c, 'M0 20H57L61 24H4Z M5 23H16L14 29H8Z M17 23H29L28 29H16Z M30 23H42L43 29H30Z M43 23H56L53 29H45Z');
+    for(let i=0;i<3;i++)stripe(c,color,16+i*4,14,2.6,2.6);
+    light(c,color,54,21,1.2);
+    c.translate(35-flash*4,12);
+    shape(c, 'M-4 -3L5 -4 11 -2.4H23V-1.5H42V-3H51V3H42V1.5H23V2.4H11L5 5H-4Z M44 -1.5H46V1.5H44Z M48 -1.5H50V1.5H48Z','evenodd');
+    for(let i=0;i<3;i++){
+      c.fillRect(11+i*4,-3.7,2.4,7.4);
+      stripe(c,color,11.5+i*4,-1.6,1.4,3.2);
+    }
+    light(c,color,42,0,flash*2);
+    muzzle(c,flash,51,0,17);
   }
 
   function cryo(c, color, time, move, flash) {
@@ -1903,7 +1932,7 @@
     veil:[88,31,veil], maus:[106,50,maus], bomber: [88, 31, bomber], gunship: [90, 36, gunship], airship: [100, 36, airship],
     mine: [60, 56, mine], factory: [64, 56, factory], bunker: [60, 30, bunker],
     tower: [54, 76, tower], sam: [60, 50, sam], cannon: [66, 40, cannon],
-    wall: [60, 39, wall], radar: [64, 70, radar],
+    wall: [60, 39, wall], radar: [64, 70, radar], landmine:[54,18,landmine], scrambler:[60,60,scrambler],
     flame: [64, 61, flame], mortar: [64, 40, mortar], missile: [64, 52, missile],
     tesla: [64, 82, tesla], frost: [64, 75, frost], laser: [64, 64, laser],
     rail: [68, 57, railgun], sonic: [64, 75, sonic], flakTower: [64, 63, flakTower],

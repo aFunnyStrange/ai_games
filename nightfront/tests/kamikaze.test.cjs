@@ -55,8 +55,11 @@ test("the last aviation card shares the fighter gun but carries a separate explo
   assert(card.rammer && card.suicide && !card.flyby);
   assert.ok(card.speed < catalog.bomber.speed && catalog.bomber.speed < catalog.fighter.speed);
   assert.deepEqual([card.ramPower,card.ramShotFactor,card.ramRadius],[220,.5,95]);
-  for(const key of ["range","damage","reload","automatic","air","airSplash","armor","inf","build"])
+  for(const key of ["range","damage","reload","automatic","air","airSplash","build"])
     assert.equal(card[key],catalog.fighter[key],key);
+  // Only standard fighters received the ground strafing buffs.
+  assert.deepEqual([card.armor,catalog.fighter.armor],[.22,.30]);
+  assert.deepEqual([card.inf,catalog.fighter.inf],[.35,1]);
 });
 
 for(const side of [0,1]) {

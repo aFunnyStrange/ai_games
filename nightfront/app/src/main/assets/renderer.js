@@ -1043,6 +1043,16 @@
       }
       disk(c,0,0,10,"#29124b");symbol("emp",0,0,"#f6e8ff",10);
       c.restore();
+    } else if(u.stoppedUntil>s.time) {
+      // A frozen soldier has an ice shell above the normal slowing shards.
+      c.save();
+      c.translate(x,y);
+      c.fillStyle="#82eaff42";c.strokeStyle="#c1faff";c.lineWidth=1.4;
+      c.beginPath();c.moveTo(-11,-1);c.lineTo(-14,-height*.62);
+      c.lineTo(-5,-height-3);c.lineTo(9,-height*.92);c.lineTo(14,-height*.42);
+      c.lineTo(9,-1);c.closePath();c.fill();c.stroke();
+      c.beginPath();c.moveTo(-5,-height-3);c.lineTo(1,-height*.62);
+      c.lineTo(14,-height*.42);c.stroke();c.restore();
     } else if(u.disabledUntil>s.time) {
       c.save();c.strokeStyle="#ea88ff";c.lineWidth=2;
       for(const k of [-1,1]){
@@ -1456,6 +1466,12 @@
     }
     carrierWings(s,side,t,half);
     for(const u of units) {
+      if(u.id==="storm" && u.capacitor!=null){
+        const x=map(u.x),y=-elevation(u.y)+sin(t*2.1+u.uid)*3-depthOf(u)+7;
+        c.fillStyle="#081522";c.fillRect(x-23,y,46,5);
+        c.fillStyle=u.capacitor>=1?"#e4fbff":"#60c6f6";
+        c.fillRect(x-22,y+1,44*u.capacitor,3);
+      }
       if(u.id==="carrier" && u.side===side && u.drones!=null)
         hangarStock(u,map(u.x),-elevation(u.y)+sin(t*2.1+u.uid)*3);
     }

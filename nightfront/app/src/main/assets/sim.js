@@ -90,29 +90,29 @@
   add("inf", "sapper", "自爆兵", "三人独立冲锋，仅靠自爆攻击。接敌或阵亡时原地爆炸，半径 108", 120, 2.4, 47, 116, 32, 100, 0, 30,
     { muzzle: 17, suicide: true, blast: true, splash: 108, armor: 1.25, build: .4, cooldown: 7 });
 
-  add("armor", "scout", "侦察车", "高速突击，可对空，命中后持续标记目标", 135, 2.9, 208, 93, 182, 4, .15, 58,
+  add("vehicle", "scout", "侦察车", "高速突击，可对空，命中后持续标记目标", 135, 2.9, 208, 93, 182, 4, .15, 58,
     { muzzle: 34, offset: -2 / 58, automatic: true, air: .8, inf: 1.4, armor: .65 });
-  add("armor", "apc", "运兵车", "选中下车或被击毁时释放两名步枪兵，仅一次", 180, 3.8, 250, 64, 162, 14, .8, 68,
+  add("vehicle", "apc", "运兵车", "选中下车或被击毁时释放两名步枪兵，仅一次", 180, 3.8, 250, 64, 162, 14, .8, 68,
     { muzzle: 30.5, offset: 21 / 68, air: .7 });
   add("armor", "tank", "主战坦克", "直射高爆弹，对装甲增伤 25%", 210, 4.2, 380, 47, 218, 64, 1.85, 80,
     { muzzle: 24, offset: .5, blast: true, splash: 64, armor: 1.25, missile: true });
-  add("armor", "flak", "防空车", "对空双倍直击，破片拦截机群，地面射程短。普通轰炸机航弹减伤 33%", 175, 3.6, 240, 57, 348, 4, .13, 68,
+  add("vehicle", "flak", "防空车", "对空双倍直击，破片拦截机群，地面射程短。普通轰炸机航弹减伤 33%", 175, 3.6, 240, 57, 348, 4, .13, 68,
     { automatic: true, air: 2, bombResist:.33, groundRange:247, airSplash:95, flakRadius:220, flakPower:.88,
       inf: .85, armor: .55, build: .55, priority: "air" });
-  add("armor", "howitzer", "榴弹炮", "远程轰炸，擅长攻城", 245, 4.8, 155, 36, 389, 86, 3.35, 84,
+  add("vehicle", "howitzer", "榴弹炮", "远程轰炸，擅长攻城", 245, 4.8, 155, 36, 389, 86, 3.35, 84,
     { muzzle: 46, offset: 41 / 84, build: 1.6, inf: 1.25, blast: true, splash: 112, arc: 104, missile: true });
   add("armor", "behemoth", "重坦克", "超重装甲，大范围炮击", 365, 6.5, 695, 33, 227, 92, 2, 90,
     { muzzle: 32, offset: 43.5 / 90, blast: true, splash: 78, armor: 1.3, missile: true });
-  add("armor", "ram", "自爆战车", "仅靠自爆攻击。接敌或被击毁时原地爆炸，半径 133，克制装甲集群", 205, 3.2, 190, 104, 45, 300, 0, 60,
+  add("vehicle", "ram", "自爆战车", "仅靠自爆攻击。接敌或被击毁时原地爆炸，半径 133，克制装甲集群", 205, 3.2, 190, 104, 45, 300, 0, 60,
     { muzzle: 18, suicide: true, blast: true, splash: 133, armor: 1.3, build: .5, cooldown: 11 });
 
   add("air", "drone", "无人机", "低价空中侦察，可对空，命中后持续标记目标", 95, 2.1, 84, 102, 191, 12, .62, 46,
     { altitude: 89, air: 1, armor: .7 });
   add("air", "heli", "直升机", "发射反装甲导弹，可对空", 185, 3.7, 155, 69, 204, 37, 1.2, 78,
     { altitude: 116, armor: 1.65, air: .75, missile: true });
-  add("air", "fighter", "战斗机", "优先截击机群，对地扫射较弱，返航补修", 195, 3.5, 250, 264, 395, 13, .12, 74,
+  add("air", "fighter", "战斗机", "优先截击机群，机枪对地单体扫射，装甲承受 30%、建筑 20%，返航补修", 195, 3.5, 250, 264, 395, 13, .12, 74,
     { altitude: 185, offset: .365, flyby: true, turnaround: 4.2, automatic: true, cooldown: 9,
-      air: 1.9, airSplash: 52, inf: .35, armor: .22, build: .2, priority: "air" });
+      air: 1.9, airSplash: 52, inf: 1, armor: .30, build: .2, priority: "air" });
   add("air", "bomber", "轰炸机", "优先轰炸密集装甲，每轮 6 枚航弹，返航补修", 260, 5, 310, 240, 390, 64, 12.5, 88,
     { altitude: 163, flyby: true, turnaround: 5, bombCount: 6, burstInterval: .1,
       armor: 1.4, build: 1.65, splash: 97, missile: true, cooldown: 13 });
@@ -145,18 +145,18 @@
     { muzzle: 25, offset: .5, blast: true, splash: 72, armor: 1.45, missile: true });
   add("turret", "mortar", "迫击炮", "高抛爆破，远程覆盖密集地面部队", 245, 4.8, 215, 0, 423, 89, 3, 64,
     { muzzle: 30, offset: .20, blast: true, splash: 116, arc: 137, missile: true, armor: .72, inf: 1.3 });
-  add("turret", "missile", "导弹塔", "空地跟踪，优先打击装甲目标", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
+  add("special", "missile", "导弹塔", "空地跟踪，优先打击装甲目标", 260, 4.9, 270, 0, 357, 70, 1.8, 64,
     { muzzle: 48, offset: .34, groundRange:420, zeppelinBonus:2, effect: "missile", missile: true, armor: 1.36, air: 1.15, priority: "armor" });
-  add("turret", "sam", "防空塔", "制导弹拦截重型空舰，破片克制密集掠袭机群", 155, 3.4, 380, 0, 419, 115, 1.25, 60,
+  add("special", "sam", "防空塔", "制导弹拦截重型空舰，破片克制密集掠袭机群", 155, 3.4, 380, 0, 419, 115, 1.25, 60,
     { muzzle: 45, air: 1, airOnly: true, homing: true, splash: 70, flakRadius: 175, missile: true });
 
-  add("special", "tesla", "电弧塔", "电弧最多连锁 3 个空地目标", 220, 4.2, 255, 0, 291, 43, 1.35, 64,
+  add("turret", "tesla", "电弧塔", "电弧最多连锁 3 个空地目标", 220, 4.2, 255, 0, 291, 43, 1.35, 64,
     { muzzle: 72, offset: 0, effect: "tesla", air: 1, armor: .75, inf: 1.25 });
   add("special", "frost", "冰霜塔", "范围减速 55%，降低地面部队攻速", 180, 3.8, 245, 0, 321, 20, 1.7, 64,
     { muzzle: 60, offset: .05, effect: "frost", splash: 102 });
-  add("special", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
+  add("turret", "laser", "激光塔", "锁定同一空地目标，伤害逐步升至 3 倍", 290, 5, 255, 0, 309, 7, .3, 64,
     { muzzle: 48, effect: "laser", air: 1 });
-  add("special", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
+  add("turret", "rail", "磁轨炮", "直线反装甲，主战、重坦、天启各耗 2 格穿透", 285, 5.3, 245, 0, 415, 83, 2.9, 68,
     { muzzle: 43, effect: "rail", armor: 1.65, inf: .7 });
   add("special", "sonic", "声波塔", "震退成群地面部队，重甲抗击退", 195, 4, 290, 0, 275, 32, 2.25, 64,
     { muzzle: 47, effect: "sonic", splash: 96, inf: 1.35 });
@@ -165,15 +165,15 @@
 
   add("vehicle", "inferno", "喷火战车", "近程喷火，灼烧前方步兵 2 秒", 195, 3.6, 296, 62, 185, 15, .48, 68,
     { muzzle: 23, effect: "flame", inf: 2, armor: .48, build: .7 });
-  add("vehicle", "coil", "磁暴坦克", "空地连锁 3 个目标，压制成群轻兵", 240, 4.5, 260, 54, 216, 38, 1.3, 68,
-    { muzzle: 41, offset: .02, effect: "tesla", inf: 1.45, air: 1, armor: .65, build: .7 });
+  add("armor", "coil", "磁暴坦克", "优先瘫痪首个装甲目标 0.7 秒，电弧连锁至多 3 个目标，跳跃不传递瘫痪", 240, 4.5, 260, 54, 216, 38, 1.3, 68,
+    { muzzle: 41, offset: .02, effect: "tesla", priority:"armor", shock:.7, inf: 1.45, air: 1, armor: 1.15, build: .7 });
   add("vehicle", "lancer", "导弹战车", "空地跟踪导弹，对装甲双倍伤害，直击掠袭中的普通轰炸机保留 58% 对空伤害", 255, 4.7, 262, 53, 325, 66, 1.6, 76,
     { muzzle: 39, offset: .29, effect: "missile", missile: true, armor: 2, air: 1.1, bomberTracking:.58, zeppelinBonus:1.1, airSplash:62,
       flakRadius:146, inf: .55, priority: "armor" });
-  add("vehicle", "breaker", "穿甲歼击车", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 315, 46, 388, 86, 2.5, 86,
+  add("elite", "breaker", "坦克杀手", "装甲双倍伤害，主战、重坦、天启各耗 2 格穿透", 280, 5.1, 315, 46, 388, 86, 2.5, 86,
     { muzzle: 23, offset: .5, effect: "rail", armor: 2, inf: .6, build: .8 });
-  add("vehicle", "cryo", "急冻战车", "范围减速 55%，压制突击部队攻速", 205, 3.9, 285, 53, 245, 27, 1.65, 68,
-    { muzzle: 31, offset: .26, effect: "frost", splash: 105, inf: 1.25 });
+  add("vehicle", "cryo", "急冻战车", "范围减速 55%，降低攻速。步兵受 1.7 倍伤害并冻结 0.5 秒，装甲受 0.75 倍伤害", 205, 3.9, 285, 53, 245, 27, 1.65, 68,
+    { muzzle: 31, offset: .26, effect: "frost", splash: 105, freeze:.5, inf: 1.7, armor:.75 });
   add("vehicle", "volley", "火箭炮车", "五连发火箭覆盖阵地，对建筑双倍伤害", 315, 5.8, 158, 39, 410, 37, 3.9, 80,
     { muzzle: 42, offset: .18, effect: "volley", missile: true, blast: true, splash: 61, arc: 109, build: 2, armor: .6 });
 
@@ -186,8 +186,8 @@
   add("fleet", "carrier", "无人母舰", "10 架掠袭，对地投弹或对空三连射，越过目标再返舰回满耐久。整备 3 秒，每损失一架加 0.7 秒", 360, 6.1, 475, 31, 405, 32, 3, 152,
     { altitude: 181, muzzle: 12, offset: 48 / 152, air: .75, armor: 1.2, slots:3,
       droneCap:10, droneBuild:.7, droneHp:32, wingRadius:38, gunRounds:3, gunInterval:.1 });
-  add("fleet", "storm", "雷暴飞艇", "空地连锁闪电，扫荡密集编队", 325, 5.7, 350, 32, 245, 59, 1.3, 126,
-    { altitude: 129, muzzle: 6, offset: 28 / 126, air: 1.1, effect: "tesla", inf: 1.25, armor: .8 });
+  add("fleet", "storm", "雷暴飞艇", "空地连锁，3.9 秒蓄满。每次开火耗尽电量，未满也能打，连续射击约 59 伤害", 325, 5.7, 350, 32, 245, 81, 1.3, 126,
+    { chargeMin:48, chargeSeconds:3.9, altitude: 129, muzzle: 6, offset: 28 / 126, air: 1.1, effect: "tesla", inf: 1.25, armor: .8 });
   add("fleet", "support", "维修飞艇", "随队修复友军飞机和空舰，每秒恢复 32 点", 220, 4.3, 223, 53, 215, 0, 1, 124,
     { altitude: 172, muzzle: 7, offset: 10 / 124, heal: 32 });
   add("fleet", "bastion", "防空巡舰", "远程导弹三连发拦截机群，对地较弱", 335, 5.8, 385, 37, 370, 39, 1.4, 134,
@@ -200,41 +200,47 @@
     { kind: "inf", muzzle: 22, offset: 15 / 38, effect: "flame", inf: 1.65, armor: .4, build: .6 });
   add("inf", "grenadier", "掷弹兵", "高抛榴弹，爆破地面集群及建筑", 130, 2.7, 57, 49, 255, 23, 1.85, 30,
     { kind: "inf", muzzle: 33, offset: .3, missile: true, blast: true, splash: 82, arc: 87, inf: 1.35, armor: .6, build: 1.6 });
-  add("elite", "hunter", "坦克杀手", "远程穿甲枪优先瞄准战车，对装甲双倍伤害", 165, 3.2, 61, 46, 312, 39, 2.4, 46,
+  add("inf", "hunter", "反坦克枪兵", "远程穿甲枪优先瞄准战车，对装甲双倍伤害", 165, 3.2, 61, 46, 312, 39, 2.4, 46,
     { kind: "inf", muzzle: 25, offset: 22 / 46, priority: "armor", armor: 2, inf: .45, build: .45 });
-  add("elite", "prismTank", "光棱坦克", "主光束分叉至 2 个地面目标，另可折射至 2 名步兵", 340, 5.7, 268, 42, 333, 72, 2.15, 79,
+  add("armor", "prismTank", "光棱坦克", "主光束分叉至 2 个地面目标，另可折射至 2 名步兵", 340, 5.7, 268, 42, 333, 72, 2.15, 79,
     { muzzle: 39, offset: 12 / 79, effect: "prism", inf: 1.65, armor: .85 });
   add("elite","maus","鼠式坦克","超重装甲吸引塔火，低伤单发穿甲弹，无溅射。仅对地",510,8,2000,28,180,37,2.4,106,
     {muzzle:35,offset:.49,missile:true,cooldown:27});
   add("elite", "apocalypse", "天启坦克", "双管重炮交替开火，各自装填，重甲仅对地", 550, 8, 990, 29, 252, 92, 2.45, 100,
     { muzzle: 32, offset: .47, burst: 2, independentBarrels: true, burstInterval: .16, missile: true, blast: true, splash: 84, armor: 1.3, build: 1.2, cooldown: 30 });
 
-  add("frontier", "prism", "光棱塔", "主光束分叉至 2 个空地目标，另可折射至 2 名步兵", 275, 4.9, 250, 0, 352, 62, 1.8, 64,
+  add("turret", "prism", "光棱塔", "主光束分叉至 2 个空地目标，另可折射至 2 名步兵", 275, 4.9, 250, 0, 352, 62, 1.8, 64,
     { muzzle: 62, offset: 1 / 64, effect: "prism", air: 1, inf: 1.6, armor: .75 });
-  add("frontier", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
+  add("turret", "antitank", "反坦克炮", "高速穿甲弹优先打击战车，双倍装甲伤害", 225, 4.2, 280, 0, 410, 80, 1.95, 68,
     { muzzle: 25, offset: .5, priority: "armor", armor: 2, inf: .4 });
-  add("frontier", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
+  add("special", "acid", "腐蚀塔", "腐蚀地面集群，3 秒内所受伤害增加 35%", 180, 3.8, 250, 0, 306, 35, 2.3, 64,
     { muzzle: 41, offset: 25 / 64, effect: "acid", splash: 90, missile: true });
-  add("frontier", "jammer", "脉冲塔", "电磁脉冲使周围敌方战车及飞机停火 1.4 秒", 210, 4.2, 280, 0, 304, 31, 3.2, 64,
+  add("special", "jammer", "脉冲塔", "电磁脉冲使周围敌方战车及飞机停火 1.4 秒", 210, 4.2, 280, 0, 304, 31, 3.2, 64,
     { muzzle: 54, offset: 0, effect: "psychic", air: 1, priority: "armor", splash: 79, inf: .3 });
-  add("frontier", "harpoon", "捕网塔", "仅对空，网弹减速机群 55% 并降低攻速", 175, 3.3, 235, 0, 386, 48, 1.6, 64,
+  add("special", "harpoon", "捕网塔", "仅对空，网弹减速机群 55% 并降低攻速", 175, 3.3, 235, 0, 386, 48, 1.6, 64,
     { muzzle: 52, offset: 25 / 64, effect: "net", air: 1, zeppelinBonus:1.5, airOnly: true, splash: 84, homing: true });
-  add("frontier", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
+  add("turret", "battery", "火箭阵列", "五枚火箭远程齐射，封锁地面进攻路线", 275, 5.1, 235, 0, 410, 41, 3.55, 68,
     { muzzle: 51, offset: 19 / 68, effect: "volley", missile: true, blast: true, splash: 69, arc: 120, armor: .85 });
 
-  add("elite","engineer","烟幕工兵","驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒",150,3.4,83,61,186,8,.6,32,
+  add("inf", "engineer","烟幕工兵","驻守或接敌时每班每 10 秒布烟，双方地面部队直射减伤 30%，持续 5 秒",150,3.4,83,61,186,8,.6,32,
     {kind:"inf",muzzle:25,offset:.5,armor:.5});
   add("vehicle","listener","反炮兵侦测车","无主炮。停车 3 秒展开，标记附近落弹的来源区域 4 秒",165,4,240,65,470,0,0,68);
-  add("frontier","interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
+  add("special", "interceptor","拦截炮塔","每 4 秒拦截一发抛射弹，不拦直射、飞机或技能",220,5,315,0,245,0,4,64);
+
+  add("build", "landmine", "地雷", "布设 1 秒后生效，敌地面部队进入 38 内触发一次，爆炸半径 88。可被范围伤害清除", 90, 2, 35, 0, 38, 0, 0, 54,
+    { trapPower:165, blast:true, splash:88, build:.2, muzzle:6 });
+  add("build", "scrambler", "信号干扰器", "半径 300 内敌军与防御塔开火伤害降低 18%，同类不叠加，电磁瘫痪时失效", 230, 4, 225, 0, 300, 0, 0, 60,
+    { suppression:.18, muzzle:48 });
 
   const counters = {
-    maus:"坦克杀手、磁轨炮", veil:"战斗机、防空车", engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
-    sapper: "机枪塔、喷火塔、光棱坦克", ram: "反坦克炮、坦克杀手、急冻战车",
+    landmine:"榴弹炮、轰炸机", scrambler:"火箭炮车、轰炸机",
+    maus:"反坦克枪兵、磁轨炮", veil:"战斗机、防空车", engineer:"迫击炮、喷火塔", listener:"侦察车、直升机", interceptor:"主战坦克、轰炸机",
+    sapper: "机枪塔、喷火塔、光棱坦克", ram: "反坦克炮、反坦克枪兵、急冻战车",
     mortarCrew: "狙击手、直升机、火箭炮车",
     rifle: "喷火战车、光棱坦克", smg: "喷火塔、烈焰兵", sniper: "侦察车、直升机",
     rocket: "狙击手、光棱塔", medic: "狙击手、电弧塔", heavy: "重坦克、光棱坦克",
     scout: "火箭兵、重炮塔", apc: "导弹战车、榴弹炮", tank: "火箭兵、直升机",
-    flak: "主战坦克、穿甲歼击车", howitzer: "战斗机、直升机", behemoth: "导弹战车、激光塔",
+    flak: "主战坦克、坦克杀手", howitzer: "战斗机、直升机", behemoth: "导弹战车、激光塔",
     drone: "机枪塔、防空车", heli: "防空塔、战斗机", fighter: "高射炮、防空车", kamikaze: "防空塔、高射炮、战斗机",
     bomber: "战斗机、防空塔", gunship: "防空车、高射炮", airship: "防空塔、激光塔",
     mine: "轰炸机、榴弹炮", factory: "火箭炮车、轰炸机", bunker: "榴弹炮、直升机",
@@ -243,12 +249,12 @@
     mortar: "轰炸机、直升机", missile: "榴弹炮、火箭炮车", sam: "主战坦克、火箭炮车",
     tesla: "重坦克、榴弹炮", frost: "轰炸机、榴弹炮", laser: "火箭炮车、榴弹炮",
     rail: "轰炸机、直升机", sonic: "炮艇机、榴弹炮", flakTower: "主战坦克、火箭炮车",
-    inferno: "主战坦克、直升机", coil: "火箭兵、穿甲歼击车", lancer: "狙击手、机枪兵",
+    inferno: "主战坦克、直升机", coil: "火箭兵、坦克杀手", lancer: "狙击手、机枪兵",
     breaker: "直升机、炮艇机", cryo: "导弹战车、直升机", volley: "直升机、战斗机",
     fortress: "防空塔、激光塔", zeppelin: "防空塔、防空巡舰", carrier: "防空塔、防空巡舰",
     storm: "高射炮、战斗机", support: "防空巡舰、战斗机", bastion: "防空车、防空塔",
     psychic: "狙击手、磁暴坦克", pyro: "重坦克、直升机", grenadier: "狙击手、突击兵",
-    hunter: "狙击手、无人机", prismTank: "导弹战车、直升机", apocalypse: "反坦克炮、坦克杀手、直升机",
+    hunter: "狙击手、无人机", prismTank: "导弹战车、直升机", apocalypse: "反坦克炮、反坦克枪兵、直升机",
     prism: "榴弹炮、火箭炮车", antitank: "直升机、炮艇机", acid: "轰炸机、榴弹炮",
     jammer: "榴弹炮、光棱坦克", harpoon: "榴弹炮、主战坦克", battery: "轰炸机、炮艇机",
   };
@@ -260,7 +266,7 @@
     rifle:222, smg:188, sniper:400, rocket:265, medic:185, heavy:210, mortarCrew:190,
     scout:460, apc:260, tank:255, flak:370, howitzer:225, behemoth:240,
     drone:410, heli:320, fighter:425, bomber:510, gunship:285, airship:305, kamikaze:425,
-    mine:110, factory:145, bunker:245, wall:90, radar:590,
+    landmine:42, scrambler:300, mine:110, factory:145, bunker:245, wall:90, radar:590,
     tower:310, flame:260, cannon:275, mortar:230, missile:420, sam:435,
     tesla:280, frost:270, laser:315, rail:255, sonic:260, flakTower:370,
     inferno:220, coil:260, lancer:295, breaker:310, cryo:245, volley:200,
@@ -992,7 +998,7 @@
   // Every free interval starts or ends at a border or at the edge of a reserved site.
   function autoSite(taken, id, edge, preferred, snap = false) {
     if (preferred === undefined) {
-      const setback = { radar: 280, wall: 0, flame: 94, bunker: 94, sonic: 94, mortar: 280 }[id] ?? 187;
+      const setback = { radar: 280, wall: 0, landmine:0, scrambler:94, flame: 94, bunker: 94, sonic: 94, mortar: 280 }[id] ?? 187;
       preferred = economy(id) ? BUILD_MIN : Math.max(BUILD_MIN, edge - setback);
     }
     const candidates = [taken.min||BUILD_MIN, edge];
@@ -1544,6 +1550,8 @@
       uid: s.nextUid++, side, id, x: 0, y: d.altitude, hp: d.hp, maxHp: d.hp,
       cooldown: .25, holding, moving: false,
     };
+    if(d.trapPower)u.armedAt=s.time+1;
+    if(d.chargeSeconds)u.capacitor=0;
     if(armored(d)){
       const sizes=[0,0,0];
       for(const v of s.units)if(v.side===side && v.hp>0 && armored(def(v)) &&
@@ -1708,7 +1716,7 @@
     // A missile tower can reach farther on the ground than in the air.
     const groundReach = u.groundRange ?? d.groundRange ?? range;
     for (const other of vicinity(u, Math.max(range,groundReach), d.droneCap)) {
-      if (other.side === u.side || other.returning || (other.y && !d.air) || (!other.y && d.airOnly)) continue;
+      if ((other.id==="landmine" && !d.arc) || other.side === u.side || other.returning || (other.y && !d.air) || (!other.y && d.airOnly)) continue;
       if (u.counterUid && !mobile(other.id) && !def(other).damage) continue;
       if(other.motherUid && (d.droneCap || other.hp<=0))continue;
       if (other.line && protectedTarget(s,other)) continue;
@@ -1794,8 +1802,19 @@
 
   const wingBomb={...catalog.carrier,blast:true,splash:catalog.carrier.wingRadius};
   const weapon = shot => shot.wingBomb ? wingBomb : shot.secondary ? def(shot).secondary : def(shot);
-  const firepower = (s, side, d, damage=d.damage) =>
-    damage * (s.units.some(ally => ally.side === side && ally.id === "radar" && !(ally.empUntil > s.time)) ? 1.15 : 1);
+  function firepower(s, u, d, damage=d.damage) {
+    let boost=1, reduction=0;
+    for(const v of s.units){
+      if(v.hp<=0 || v.empUntil>s.time)continue;
+      if(v.side===u.side){
+        if(v.id==="radar")boost=1.15;
+      }else if(v.id==="scrambler" && u.id!=="base" && Math.abs(v.x-u.x)<=catalog.scrambler.range){
+        reduction=catalog.scrambler.suppression;
+      }
+      if(boost>1 && reduction)break;
+    }
+    return damage*boost*(1-reduction);
+  }
 
   // Freeze a single exposure window on the first exchange of each sortie.
   // A camera pan or another AA battery cannot extend the flight path.
@@ -1921,7 +1940,10 @@
         targetClass(victim) === "armor" ? Math.min(32,def(victim).muzzle+2) : 31;
       ty = Math.min(y, top);
     }
-    let power = firepower(s, u.side, d) * ((victim.y && u.airPower) || u.power || 1);
+    // Only the primary discharge consumes charge. Bounces inherit its power.
+    const basePower=d.chargeSeconds ? d.chargeMin+(d.damage-d.chargeMin)*(u.capacitor||0) : d.damage;
+    if(d.chargeSeconds)u.capacitor=0;
+    let power = firepower(s, u, d, basePower) * ((victim.y && u.airPower) || u.power || 1);
     if (d.effect === "laser") {
       u.focus = victim.uid === u.lock ? Math.min(d.focusLimit, u.focus + 1) : 1;
       u.lock = victim.uid;
@@ -2020,7 +2042,7 @@
     }
     const x = u.x + dir * 8;
     const tx = Math.min(WIDTH, Math.max(0, x + dir * d.speed * .5));
-    launch(s, u, { uid: 0, y: 0 }, x, u.y + d.muzzle, tx, 0, firepower(s, u.side, d));
+    launch(s, u, { uid: 0, y: 0 }, x, u.y + d.muzzle, tx, 0, firepower(s, u, d));
     u.dropped = (u.dropped || 0) + 1;
     u.nextBomb = s.tick + Math.round(d.burstInterval * FPS);
   }
@@ -2085,9 +2107,9 @@
     u.hp = 0;
     u.detonated = { charge:cause, actualDamage:0, targets:0 };
     if(d.rammer)u.detonated.ram=true;
-    const damage=d.rammer ? d.ramPower*(cause==="shot" ? d.ramShotFactor : 1) : d.damage;
+    const damage=d.rammer ? d.ramPower*(cause==="shot" ? d.ramShotFactor : 1) : d.trapPower || d.damage;
     const blast = { side:u.side, id:u.id, uid:u.uid, sourceUid:u.uid, burst:u.detonated,
-      x:u.x, y:d.rammer?u.y:9, power:firepower(s,u.side,d,damage), air:!!d.rammer, due:s.time };
+      x:u.x, y:d.rammer?u.y:9, power:firepower(s,u,d,damage), air:!!d.rammer, due:s.time };
     if (d.rammer && cause==="contact") blast.ramUid=u.ramUid;
     // During an impact batch, secondary blasts share that batch's timestamp.
     // Contact and fire damage outside a batch enter the usual arrival queue.
@@ -2105,6 +2127,8 @@
 
   function act(s, u) {
     const d = def(u);
+    // A hard stop also pauses reload, including independent barrels and salvos.
+    if(u.stoppedUntil>s.time){u.moving=false;return;}
     if(d.droneCap && u.refit){
       if(!(u.disabledUntil>s.time))u.rebuild+=1/FPS;
       if(u.rebuild+1e-8>=u.refit){
@@ -2112,6 +2136,12 @@
         u.rebuild=0;
         delete u.refit;
       }
+    }
+    if(d.trapPower){
+      if(s.time>=u.armedAt && !(u.empUntil>s.time) && vicinity(u,d.range).some(v=>
+        v.side!==u.side && v.hp>0 && !v.y && !v.parachute && !v.convoy && mobile(v.id) && Math.abs(v.x-u.x)<=d.range))
+        detonate(s,u,"contact");
+      return;
     }
     if (d.suicide && !d.rammer) return charge(s,u,d);
     if(u.id==="interceptor"){u.cooldown=Math.max(0,u.cooldown-1/FPS);return;}
@@ -2142,6 +2172,11 @@
     if (d.flyby) return flight(s, u, d);
     if (d.heal) return aid(s, u, d);
     const disabled = u.disabledUntil > s.time;
+    // Capacitors charge on simulation time, independent of reload or haste.
+    if(d.chargeSeconds && !disabled){
+      const next=(u.capacitor||0)+1/(FPS*d.chargeSeconds);
+      u.capacitor=next>=1-1e-9?1:next;
+    }
     if (d.secondary && !disabled) {
       u.auxCooldown = u.auxCooldown > 0 ? u.auxCooldown - elapsed : 0;
       const aircraft = target(s, u, d.secondary, d.secondary.range);
@@ -2322,6 +2357,16 @@
     }
     if (group === "build") return;
     if (d.effect === "frost" || d.effect === "net") u.slowUntil = s.time + 2;
+    // Secondary arcs deal damage only. Staggering several vehicles cannot
+    // extend the same stop indefinitely, even with haste.
+    const stop = d.shock && shot.jumps?.length===1 && group==="armor" && armored(def(u)) && !u.convoy ? d.shock :
+      d.freeze && group==="inf" ? d.freeze : 0;
+    if(stop && u.hp>0 && !(u.stopReady>s.time)){
+      u.stoppedUntil=s.time+stop;
+      u.stopReady=s.time+1.2;
+      u.disabledUntil=Math.max(u.disabledUntil||0,u.stoppedUntil);
+      if(d.shock)u.empUntil=Math.max(u.empUntil||0,u.stoppedUntil);
+    }
     if (d.effect === "acid") u.corrodedUntil = s.time + 3;
     if (d.effect === "psychic" && (d.id === "psychic" || group === "armor" || group === "air")) {
       const until = s.time + (d.id === "jammer" ? 1.4 : 1.6);
@@ -2446,7 +2491,7 @@
         if (u.side === shot.side || u.y || u.hp <= 0) continue;
         const distance = Math.abs(u.x - shot.x) / d.splash;
         if (distance > 1) continue;
-        const core = d.suicide ? d.range / d.splash : .2;
+        const core = d.suicide || d.trapPower ? d.range / d.splash : .2;
         const falloff = Math.max(0, distance - core) / (1 - core);
         const edgeLoss = d.suicide && def(u).speed ? chargeEdgeLoss : .75;
         splash(u, power * (1 - falloff * edgeLoss),distance);
@@ -2894,6 +2939,10 @@
       else sappers++;
     }
     const rush = sappers + rams > 0;
+    const minefield = remember("minefield", enemy.some(u=>u.id==="landmine"));
+    const interference = remember("interference", enemy.some(u=>u.id==="scrambler"));
+    const column = remember("column", enemy.filter(u=>armored(def(u))).length>=2);
+    const flak = remember("flak", enemy.some(u=>def(u).airOnly || ["flak","bastion","fighter","lancer","flakTower","missile"].includes(u.id)));
     const guns = remember("guns", enemy.some(u => defense(u.id) && def(u).damage));
     const aa = remember("aa", enemy.some(u => def(u).airOnly || (screened && (u.id==="flak" || u.id==="bastion"))));
     const artillery = remember("artillery", enemy.some(u => def(u).arc));
@@ -2924,7 +2973,7 @@
     }
     const stalled = time - (ai.advanceAt ?? 0) > 75;
     return { team, policy, anchor, enemy, field, ready, deployed, inbound, defend, stalled, fellBack,
-      air, fleet, armor, ramYield, screened, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
+      minefield, interference, column, flak, air, fleet, armor, ramYield, screened, mass, rush, sappers, rams, dives, charges, rammers, suppression, guns, aa, artillery, industry, number, buildings,
       mines: number("mine"), factories: number("factory") };
   }
 
@@ -2942,7 +2991,7 @@
     const { ai, time, difficulty:level } = s;
     const losses = (ai.lostGroups || 0) - (ai.lastLosses || 0);
     const broken = a.fellBack || (level >= 2 && losses >= 4 && losses > a.field.length / 2);
-    const fortified = a.guns || a.stalled || time >= OVERTIME;
+    const fortified = a.minefield || a.interference || a.guns || a.stalled || time >= OVERTIME;
     let choice = "combined";
     if (!level) {
       // The introductory commander follows a predictable infantry column.
@@ -2977,9 +3026,9 @@
     const pressure = Math.min(4, near) + (a.defend ? 3 : 0);
     const scores = {
       combined: 3 + deficit + (a.mines < 5 ? 3 : 0) - pressure,
-      siege: 2 + (a.guns ? 4 : 0) + (fortified ? 3 : 0) + (a.aa ? 2 : 0) +
+      siege: 2 + (a.interference || a.minefield ? 4 : 0) + (a.guns ? 4 : 0) + (fortified ? 3 : 0) + (a.aa ? 2 : 0) +
         (a.stalled ? 2 : 0) + (!siege ? 1 : 0) + (time >= OVERTIME ? 3 : 0) - pressure / 2,
-      wings: 2 + (a.artillery ? 4 : 0) + (a.fleet ? 4 : 0) + (a.armor ? 2 : 0) +
+      wings: 2 + (a.mass && !a.flak ? 3 : 0) + (a.artillery ? 4 : 0) + (a.fleet ? 4 : 0) + (a.armor ? 2 : 0) +
         Math.min(4, Math.max(0, enemyAir - interceptors)) - (a.aa ? 5 : 0),
       disrupt: 1 + pressure + Math.min(4,Math.max(0,a.ramYield-1)*2) + (a.fellBack ? 6 : 0) + (a.mass || a.rush ? 3 : 0) +
         Math.round(ratio * 5) + (a.team.line >= 3 && a.defend ? 2 : 0),
@@ -3075,6 +3124,18 @@
     // against visible aircraft or clustered targets, not a lone distant tower.
     if (a.rammers.length && (time>=OVERTIME || a.enemy.some(u=>u.y && !def(u).flyby) ||
         a.enemy.filter(u=>!u.y && mobile(u.id)).length>=3)) order("attack",a.rammers);
+    // Use the same visible targets and attack orders as a player. One
+    // splash weapon can clear a mine without diverting the entire column.
+    if ((a.minefield || a.interference) && !(ai.clearAt>time)) {
+      for(const site of a.enemy.filter(u=>u.id==="landmine" || u.id==="scrambler")){
+        const guns=deployed.filter(u=>!u.focusUid && !u.counterUid && !u.salvo &&
+          def(u).arc && def(u).blast && Math.abs(u.x-site.x)<=counterRange(u,site));
+        if(guns.length && order("attack",guns.slice(0,site.id==="landmine"?1:2),{target:site.uid})){
+          ai.clearAt=time+[6,4,3,2,1.5][level];
+          break;
+        }
+      }
+    }
     if (level >= 2 && a.enemy.length && !(ai.focusAt > time)) {
       // Concentrate only weapons already in range. Don't send an escort
       // past an enemy tank just because its artillery was seen behind it.
@@ -3098,7 +3159,7 @@
       const exposed = a.enemy.some(u => !u.y && mobile(u.id));
       const guided = deployed.some(u => !u.y && a.enemy.some(v => v.line && Math.abs(v.x-u.x)<SCREEN));
       const fly = flight.filter(u => u.id==="fighter" ?
-        a.air || (!a.aa && time >= ai.waveAt) : exposed || guided || time >= OVERTIME);
+        a.air || (!a.aa && (time >= ai.waveAt || (a.mass && !a.flak))) : exposed || guided || ((a.minefield || a.interference) && !a.flak && !a.aa) || time >= OVERTIME);
       order("attack",fly);
     }
     let pressure = 0;
@@ -3339,6 +3400,33 @@
         return;
       }
     }
+    // Protect a defended position, reserving the normal queue and money
+    // for reinforcements. Include unfinished sites in the spacing checks.
+    if (!team.entry && time>= [100,80,65,55,45][level] && time<OVERTIME &&
+        !(ai.siteAt>time) && !replenish && mines && a.field.length>=2){
+      const reserve=[180,160,140,120,100][level];
+      const nearLine=buildings.filter(u=>near(u,anchor));
+      const traps=nearLine.filter(u=>u.id==="landmine");
+      const gap=raids>=2 ? 8 : [65,52,42,35,28][level];
+      const limit=raids>=2 && veteran ? 3 : level>=3 ? 2 : 1;
+      const planned=()=> {
+        if((rush || defend || a.mass || a.column) && traps.length<limit && team.gold>=catalog.landmine.cost+reserve && available("landmine")){
+          const edge=Math.min(team.buildEdge,anchor+270);
+          for(let x=edge;x>=anchor-45;x-=100){
+            const pos=previewSite(s,1,"landmine",x);
+            if(pos!==null && Math.abs(pos-x)<=50 && traps.every(u=>Math.abs((u.slot??u.position)-pos)>=95) &&
+                buy("landmine",pos))return true;
+          }
+        }
+        if(team.gold<catalog.scrambler.cost+reserve || !available("scrambler"))return false;
+        const battery=s.units.filter(u=>u.side===1 && u.hp>0 && !u.convoy && isTower(u.id) && near(u,anchor));
+        if(battery.length<2 || (!defend && battery.length<3))return false;
+        const pos=previewSite(s,1,"scrambler",Math.min(team.buildEdge,anchor+95));
+        return pos!==null && Math.abs(pos-anchor)<=200 && buildings.every(u=>u.id!=="scrambler" || !near(u,pos)) &&
+          buy("scrambler",pos);
+      };
+      if(planned()){ai.siteAt=time+gap;return;}
+    }
     if (full) return;
     const squads = a.field.length + team.queue.filter(q => mobile(q.id)).length;
     // Always leave part of the queue for the main column. Repeated sightings
@@ -3350,7 +3438,7 @@
       const antiTank = number("hunter","lancer","breaker","psychic","rocket");
       const density = a.enemy.filter(u => !u.y && mobile(u.id)).length;
       if (level === 4 && ai.plan === "wings" && air && !number("fighter") && choose(["fighter"])) return;
-      if (level === 4 && ai.plan === "disrupt" && defend && !number("cryo") && choose(["cryo"])) return;
+      if (level === 4 && ai.plan === "disrupt" && defend && (mass || rush) && !number("cryo") && choose(["cryo"])) return;
       if (air && cover < Math.max(1, Math.ceil(squads / (fleet ? 4 : 7))) &&
           choose(fleet ? ["fighter","bastion","flak"] : ["flak","fighter","bastion"])) return;
       if (veteran && !aa && !number("kamikaze") && time>=80 && lastOrder("kamikaze")<time-32 &&
@@ -3366,6 +3454,23 @@
         if (veteran && rams >= 2 && number("hunter") < 2 && choose(["hunter"])) return;
         if (veteran && sappers >= 2 && !number("heavy") && choose(["heavy"])) return;
         if (level >= 3 && raids >= 3 && number("cryo") < 2 && choose(["cryo"])) return;
+      }
+      // Refresh one specialist at a time. Never hold the production queue
+      // for a situational pick or confuse a mineral mine with a trap.
+      if(!rush && !(ai.specialistAt>time)){
+        const picks=[];
+        if(a.minefield || a.interference){
+          if(!number("volley","howitzer"))picks.push(...(a.interference?["volley","howitzer"]:["howitzer","volley"]));
+          if(!a.flak && !aa && !number("bomber"))picks.push("bomber");
+        }
+        if(mass && !number("cryo"))picks.push("cryo");
+        if(a.column && !a.screened && !number("coil"))picks.push("coil");
+        if(mass && !a.flak && !aa && number("fighter")<(level>=3?2:1))picks.push("fighter");
+        const pick=picks.find(id=>available(id) && team.gold>=catalog[id].cost);
+        if(pick && buy(pick)){
+          ai.specialistAt=time+[36,26,18,12,8][level];
+          return;
+        }
       }
       // Keep a small reserve for exposed ground groups. Pay for a lead
       // tank first, never repeatedly throw charges at an empty fort.
@@ -3563,9 +3668,9 @@
     for (const u of s.units) {
       if (u.side === side) units.push(u);
       else if (!u.returning && visible(s, side, u)) {
-        const {uid,id,x,y,file,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
+        const {uid,id,x,y,file,hp,maxHp,holding,moving,cooldown,capacitor,burnUntil,slowUntil,stoppedUntil,corrodedUntil,disabledUntil,repairUntil,
           shieldHp,shieldUntil,empUntil,line,outpost,range,openingRange,groundRange,level,stacks,retreating,ramming,diveAngle}=u;
-        units.push({uid,id,x,y,...(file?{file}:{}),side:u.side,hp,maxHp,holding,moving,cooldown,burnUntil,slowUntil,corrodedUntil,disabledUntil,repairUntil,
+        units.push({uid,id,x,y,...(file?{file}:{}),side:u.side,hp,maxHp,holding,moving,cooldown,capacitor,burnUntil,slowUntil,stoppedUntil,corrodedUntil,disabledUntil,repairUntil,
           shieldHp,shieldUntil,empUntil,line,outpost,range,openingRange,groundRange,level,stacks,retreating,ramming,diveAngle,
           convoy:u.convoy,sealed:line && protectedTarget(s,u)});
       }
@@ -3810,7 +3915,7 @@
       if (s.tick % 15 === 0 && u.burnUntil > s.time)
         deal(s,{id:u.burnSource || "flame",side:1-u.side},u,targetClass(u)==="inf" ? 7 : 3);
       if (u.hp <= 0) continue;
-      if (u.empUntil > s.time || (u.followUid && u.disabledUntil > s.time)) { u.moving=false; continue; }
+      if (u.stoppedUntil > s.time || u.empUntil > s.time || (u.followUid && u.disabledUntil > s.time)) { u.moving=false; continue; }
       if (!mobile(u.id)) continue;
       const local = mirror(u.side,u.x);
       const behind = s.teams[u.side].buildEdge - local;

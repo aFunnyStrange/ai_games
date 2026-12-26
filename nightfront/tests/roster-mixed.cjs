@@ -355,7 +355,7 @@ async function main() {
   if (v.help) {
     console.log("node tests/roster-mixed.cjs [--assets 目录] [--jobs 1..4] [--json]");
     console.log("--sniper 加测鼠式掩护、反装甲与防空混编，以及等价步兵对照组。");
-    console.log("--escorted 用一艘防空巡舰替换穿甲与干扰的两班坦克杀手，保留相同对手。");
+    console.log("--escorted 用一艘防空巡舰替换穿甲与干扰的两班反坦克枪兵，保留相同对手。");
     console.log("默认 14 编队交叉、两种底队逐一替补、空位消融。--ids medic,flak 仅筛选替补兵种。");
     console.log("--vs "+opponents.join(",")+" 选替补对手。--distances 240,600 --seconds 24 适用于所有组合。");
     return;
@@ -387,6 +387,6 @@ async function main() {
   else print(result);
 }
 
-module.exports={proposals,produce,place,empty,saving,windowSeconds,budget,seed};
+module.exports={experiments,run,pairStats,proposals,produce,place,empty,saving,windowSeconds,budget,seed};
 if (require.main===module && !isMainThread) parentPort.postMessage(run(workerData));
 else if (require.main===module) main().catch(error=>{console.error(error);process.exitCode=1;});

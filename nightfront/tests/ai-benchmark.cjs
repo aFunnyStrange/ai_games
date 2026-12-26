@@ -642,7 +642,7 @@ function run(sim, { level, seed, seconds, plan, doctrine }) {
   const score = (s.winner === 1 ? 6 : s.winner === 0 ? -6 : 0) + frontDelta +
     (s.winner === 1 ? .5 * (1 - s.time / seconds) : 0);
   return { plan, level, seed, doctrine, result, contact, ...policy.stats, duration: s.time,
-    hp: s.teams.map(t => t.hp), breakthroughs, telemetry, reviews, frontDelta, score };
+    hp: s.teams.map(t => t.hp), aiOrders:s.teams[1].stats.orders, breakthroughs, telemetry, reviews, frontDelta, score };
 }
 
 function batch({ assets, tasks }) {

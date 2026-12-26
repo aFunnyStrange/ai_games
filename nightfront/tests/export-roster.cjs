@@ -45,7 +45,7 @@ for (const [kind,list] of [["duel",mobile.pairs],["defense",fixed.rows]]){
 }
 
 function display({cards,mobile,fixed,duel,defense,units}){
-  const $=id=>document.getElementById(id), names={inf:"步兵",armor:"装甲",vehicle:"战车",elite:"精锐",air:"空军",fleet:"空舰",build:"建筑",turret:"炮塔",special:"特防",frontier:"要塞"};
+  const $=id=>document.getElementById(id), names={inf:"步兵",armor:"坦克",vehicle:"战车",elite:"精锐",air:"空军",fleet:"空舰",build:"建筑",turret:"火力",special:"特防"};
   const classes={inf:"步兵",armor:"装甲",air:"空军",build:"建筑"};
   const ids=Object.keys(cards);
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -168,7 +168,7 @@ function display({cards,mobile,fixed,duel,defense,units}){
     return domain+" · "+w.damage+(shots>1?" × "+shots:"");
   }
   const reach=d=>d.groundRange?d.groundRange+" 地 / "+d.range+" 空":d.range||"—";
-  const cadence=d=>d.suicide?"仅一次":d.id==="bomber"?"每轮 6 枚":d.damage?d.reload+" 秒":"—";
+  const cadence=d=>d.suicide||d.trapPower?"仅一次":d.id==="bomber"?"每轮 6 枚":d.damage?d.reload+" 秒":"—";
   const splash=d=>d.airSplash?d.airSplash+" 对空":d.splash||"—";
   const multiplier=(d,key)=>{
     const w=key==="air"?(d.air?d:d.secondary):d;

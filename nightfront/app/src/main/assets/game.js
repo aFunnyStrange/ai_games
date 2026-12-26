@@ -280,10 +280,10 @@
         ["远程反击","部分预设塔有两种射程。主动射程内正常开火，更远处只反击刚开火暴露的目标。普通远程塔也能借助雷达和友军视野还击。"],
         ["迷雾","蓝色虚线标出侦察范围。末线预设塔尚存时，基地到末线之间持续可见。让侦察车或无人机在炮兵前方提供视野。敌人开火会短暂暴露位置。"],
         ["配兵","步枪班抢补给，火箭班掩护坦克并兼顾对空。光棱武器一击最多命中 5 名步兵，喷火能灼烧前方整排。机枪和范围火力压制自爆群。"],
-        ["磁轨穿透","磁轨炮和穿甲歼击车由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
+        ["磁轨穿透","磁轨炮和坦克杀手由近到远穿透 3 格，依次造成 100%、65%、35% 伤害。主战坦克、重坦克和天启各消耗 2 格，其他地面目标消耗 1 格。两辆坦克能挡住整发。"],
         ["自爆","自爆兵和自爆战车接敌或被击毁时原地炸一次，只伤敌方地面目标，半径分别为 108 和 133。直接撞上固定塔可造成全额基础伤害，提前被击毁和波及邻塔仍按范围衰减。"],
         ["坦克掩护","主力出击后，待主战、重坦或天启向固定塔开炮再冲锋。每次开炮后 "+Sim.ESCORT.seconds+" 秒，距该坦克 "+Sim.ESCORT.radius+" 以内的冲锋队只承受固定塔 "+Math.round(Sim.ESCORT.damage*100)+"% 的基础伤害。坦克撤退、瘫痪或被毁会失去掩护。"],
-        ["拦截","用光棱坦克或机枪塔拦截自爆兵，用坦克杀手或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
+        ["拦截","用光棱坦克或机枪塔拦截自爆兵，用反坦克枪兵或反坦克炮拦截自爆战车。三线固定声波塔能让冲击点周围 "+Sim.SONIC_INTERCEPT.radius+" 内缺少掩护的自爆单位停顿 "+Sim.SONIC_INTERCEPT.seconds+" 秒。"],
         ["空中堡垒","主炮轰击地面目标，防空机炮独立拦截近处的敌机。主炮装填时，机炮仍可射击。长按卡片可查两门炮各自的射程和间隔。"],
         ["无人母舰","占 3 格，10 架掠袭。每架对地投 1 弹，对空扫射 3 发，越过目标再折返，途中可被击落。幸存者返舰回满耐久，全返整备 3 秒，每损失一架加 0.7 秒，全损 10 秒。青格在舱，蓝箭头出动，金条整备。"],
         ["掠袭","战斗机和轰炸机首次交火后只飞一屏（1040）就脱离，返航整备恢复 20% 耐久。一般地面直击只造成 30% 伤害，防空车、空中拦截与防空破片造成全额伤害。"],
@@ -320,17 +320,18 @@
   }
   const pair=["tank","apocalypse"];
   let picker=0, returnGuide=false;
-  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
+  const weaponTarget=d=>d.heal?(d.altitude?"己方空军":"己方步兵"):!d.damage && !d.trapPower?"—":d.airOnly?"仅对空":d.air?(window.Locale?.english?"Air & ground":"空地"):"仅对地";
   const weaponRange=d=>d.groundRange?"地 "+d.groundRange+" / 空 "+d.range:d.range||"—";
   const weaponPower=d=>{
+    if(d.chargeSeconds)return d.chargeMin+"–"+d.damage;
     if(d.droneCap)return window.Locale?.english?"Ground 32 / Air 8 × 3":"地 32 / 空 8 × 3";
     const count=d.burst||d.volleyOffsets?.length||d.bombCount;
     if(count)return d.damage+" × "+count+(d.bombCount?" 枚 / 架次":" 发");
-    return d.heal?"治疗 "+d.heal:d.damage||"—";
+    return d.heal?"治疗 "+d.heal:d.damage||d.trapPower||"—";
   };
   const cadence=d=>{
     if(d.droneCap)return window.Locale?.english?"Gun 0.1s · Refit 3–10s":"机炮 0.1 秒 · 整备 3～10 秒";
-    if(d.suicide && !d.rammer)return "自爆一次";
+    if(d.trapPower || (d.suicide && !d.rammer))return "自爆一次";
     if(!d.reload)return "—";
     const form=d.heal?"治疗":d.bombCount?"投弹":d.burstInterval||d.automatic?"连射":"射击";
     return form+"间隔 "+(d.burstInterval||d.reload)+"秒";
@@ -419,7 +420,7 @@
   function unitInfo(unit,match){
     const lines=[(unit.squad?"单兵耐久 ":"耐久 ")+unit.hp,...(unit.speed?["移速 "+unit.speed]:[]),"侦察 "+unit.sight,"生产 "+unit.time+"秒","冷却 "+(match?Sim.cooldownFor(match,side,unit.cooldown):unit.cooldown)+"秒"];
     if(unit.suicide && !unit.rammer)lines.push("<br>自爆伤害 "+unit.damage,"直接撞击固定塔可打满伤害","<br>坦克向固定塔开火后 "+Sim.ESCORT.seconds+" 秒内，距坦克 "+Sim.ESCORT.radius+" 以内冲锋可获掩护");
-    else if(unit.damage||unit.heal) {
+    else if(unit.damage||unit.trapPower||unit.heal) {
       lines.push("<br>"+(unit.secondary?"主炮 · ":"")+weaponTarget(unit),
         (unit.heal?"":"单发伤害 ")+weaponPower(unit),"射程 "+weaponRange(unit),cadence(unit));
       const more=[reloadInfo(unit),weaponEffect(unit)];
@@ -437,7 +438,7 @@
     cancelBuild();
     cancelSelection();
     clearCard();
-    const ids={build:"factory",turret:"cannon",special:"tesla",frontier:"prism",inf:"rifle",armor:"tank",vehicle:"volley",elite:"apocalypse",air:"fighter",fleet:"fortress"};
+    const ids={build:"factory",turret:"cannon",special:"sam",inf:"rifle",armor:"tank",vehicle:"volley",elite:"apocalypse",air:"fighter",fleet:"fortress"};
     for (const b of all("[data-tab]")) {
       const on=b.dataset.tab===tab;
       b.classList.toggle("active",on);
@@ -2022,6 +2023,10 @@
     const state=group.some(u=>u.retreating)?"撤退中":group.some(u=>u.raidWait)?"等待护航":group.some(u=>u.ramming)?"突击中":group.every(u=>u.followUid)?"跟随坦克":group.some(u=>u.counterUid)?"反击中":group.every(u=>u.post!==undefined)?
       (group.some(u=>u.moving)?"前往防线":"前线驻防"):"";
     let label=unit?unit.name+" ×"+n+" · "+(state?state+" · ":"")+"侦察 "+unit.sight:"已选 "+n+" · 点敌集火";
+    if(unit?.chargeSeconds){
+      const percent=Math.round(100*group.reduce((sum,u)=>sum+(u.capacitor||0),0)/n);
+      label+=trAssist(n>1?" · 平均电量 ":" · 电量 ",n>1?" · Avg charge ":" · Charge ")+percent+"%";
+    }
     if(unit?.droneCap){
       const docked=group.reduce((sum,u)=>sum+u.drones,0);
       const flying=group.reduce((sum,u)=>sum+u.inFlight,0);
@@ -2068,7 +2073,7 @@
     $("#inspect strong").textContent=d.name+suffix+power+(count>1?" · "+label:"");
     const speed=u.id==="factory" && u.rateBonus?"　产速 +"+Math.round(100*u.rateBonus)+"%":"";
     $("#inspect small").textContent="耐久 "+Math.ceil(u.hp)+"/"+u.maxHp+(speed||"　侦察 "+Sim.sight(u))+
-      (u.empUntil>s.time?"　瘫痪中":u.id==="interceptor"?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??weaponRange(d)):"");
+      (u.empUntil>s.time?"　瘫痪中":u.stoppedUntil>s.time?"　冻结中":u.id==="interceptor"?"　拦截 ×"+(u.blocks||0)+"　"+Math.ceil(u.cooldown)+"s":d.income?"　+"+(u.income??d.income)+" 金/秒":d.suicide?"　自爆半径 "+d.splash:d.range?"　射程 "+(u.groundRange?weaponRange(u):u.range??weaponRange(d)):"");
     if(u.openingRange)$("#inspect small").textContent+=trAssist(" · 主动射程 "," · Opening range ")+u.openingRange;
     $("#inspect .gold").hidden=!!u.line;
     $("#inspect .gold").textContent="拆除 +"+Sim.refund(u);

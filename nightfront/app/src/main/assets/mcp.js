@@ -16,7 +16,7 @@
     return {
       cards:cards.map(d=>({id:d.id,name:d.name,group:d.group,cost:d.cost,
         place:!d.speed && !d.income,...(group?{hp:d.hp,range:d.range,groundRange:d.groundRange,time:d.time,cooldown:d.cooldown,
-          speed:d.speed,sight:d.sight,damage:d.damage,zeppelinBonus:d.zeppelinBonus,bomberTracking:d.bomberTracking,reload:d.reload,squad:d.squad,slots:d.slots,description:d.desc,counter:d.counter}:{})})),
+          speed:d.speed,sight:d.sight,damage:d.trapPower||d.damage,...(d.chargeSeconds?{chargeMin:d.chargeMin,chargeSeconds:d.chargeSeconds}:{}),zeppelinBonus:d.zeppelinBonus,bomberTracking:d.bomberTracking,reload:d.reload,squad:d.squad,slots:d.slots,description:d.desc,counter:d.counter}:{})})),
       skills:Object.entries(Tactics.skills).map(([id,d])=>({id,name:d.name,cost:d.cost,cooldown:d.cooldown,description:d.desc}))
     };
   }
@@ -81,6 +81,7 @@
           ...(own && u.id==="apc" && !u.convoy?{passengers:u.empty?0:2}:{}),
           ...(own && u.depart?{departIn:(u.depart-s.tick)/30}:{}),
           ...(own && u.id==="carrier"?{docked:u.drones,airborne:u.inFlight,refit:Math.max(0,(u.refit||0)-u.rebuild)}:{}),
+          ...(u.id==="storm"?{charge:Math.round((u.capacitor||0)*100)}:{}),
           ...(own && u.id==="listener"?{setup:u.setup||0}:{}),
           ...(u.line?{fixedLine:u.line}:{}),...(u.stacks?{stacks:u.stacks}:{}),
           ...(own && Sim.catalog[u.id].speed?{order:u.retreating?"retreat":u.holding?"reserve":u.guard?"guard":u.moving?"moving":"engaged"}:{})});
@@ -228,7 +229,7 @@
         if(typeof params?.protocolVersion!=="string")return fail(id,-32602,"Missing protocolVersion");
         phase="negotiated";
         return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.14.1"},
+          capabilities:{tools:{}},serverInfo:{name:solo?"nightfront-solo":"nightfront-pvp",version:"1.15.0"},
           instructions:fairPlay+" "+(solo?"You control the human seat against the built-in AI. Observe first. If in lobby, call ready with ready=true. Stop at finished.":
             (attached?"Observe your seat and host or join when disconnected. ":"Join an existing room. ")+"Ready your seat when both players arrive.")});
       }

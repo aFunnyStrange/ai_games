@@ -21,8 +21,8 @@
     ...all("[data-sector]").filter(b=>b.dataset.sector!=="front").map(b=>["jump."+b.dataset.sector,b.dataset.sector==="objective"?"战场目标":b.textContent,
       b.dataset.sector==="home"?"Home":b.dataset.sector==="enemy"?"End":""])
   ];
-  const tabs=all("[data-tab]").map((b,i)=>["tab."+b.dataset.tab,b.textContent.trim(),"Key"+"QWERTYUIOL"[i]]);
-  const slots=Array.from({length:8},(_,i)=>["slot."+i,"第 "+(i+1)+" 张卡 / 技能","Digit"+(i+1)]);
+  const tabs=all("[data-tab]").map((b,i)=>["tab."+b.dataset.tab,b.textContent.trim(),"Key"+"QWETYUIOL"[i]]);
+  const slots=Array.from({length:12},(_,i)=>["slot."+i,"第 "+(i+1)+" 张卡 / 技能",i<10?"Digit"+((i+1)%10):"Shift+Digit"+(i-9)]);
   const spells=[["skills","战术技能面板","KeyG"],...Object.entries(Tactics.skills).map(([id,d])=>["spell."+id,d.name,""])];
   const units=Object.values(Sim.catalog).map(d=>["buy."+d.id,d.name,""]);
   // The pointer layer replaces the two ordinary camera bindings while on.
@@ -51,10 +51,10 @@
       if(typeof value==="string" && (value==="" || valid.test(value)))keys[id]=value;
     }
     // An older profile may use the new default as a custom shortcut.
-    for(const id of ["raid","settings",...pointer.map(([id])=>id)])if(saved && saved[id]===undefined) {
+    for(const id of ["raid","settings",...pointer.map(([id])=>id),...slots.slice(8).map(([id])=>id)])if(saved && saved[id]===undefined) {
       const used=new Set(Object.keys(keys).filter(k=>conflict(k,id)).map(k=>keys[k]));
       if(used.has(keys[id])) {
-        const candidates=mouseOnly(id)?["Numpad0","Period","Comma","Minus","Slash","Insert","KeyM","Shift+"+keys[id]]:["Shift+"+keys[id],"F4"];
+        const candidates=mouseOnly(id)?["Numpad0","Period","Comma","Minus","Slash","Insert","KeyM","Shift+"+keys[id]]:[(keys[id].startsWith("Shift+")?"Ctrl+":"Shift+")+keys[id],"F4"];
         keys[id]=candidates.find(code=>!used.has(code)) || "";
       }
     }

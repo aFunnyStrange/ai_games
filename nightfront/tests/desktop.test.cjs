@@ -493,6 +493,16 @@ test("tutorial arrows turn pages and combat keys stay inactive", () => {
   assert.equal(g.panning.length, 0);
 });
 
+test("expanded infantry tab exposes all twelve cards on the keyboard",()=>{
+  const g=desktop();
+  g.start();
+  g.press("KeyT");
+  const cards=g.$("#cards").children;
+  assert.equal(cards.length,12);
+  assert.equal(cards[11].dataset.id,"engineer");
+  assert.deepEqual(Array.from(cards.slice(8),b=>b.dataset.hotkey),["9","0","Shift+1","Shift+2"]);
+});
+
 function trainWing(g) {
   const s = g.start();
   assert.equal(g.$("#raid").disabled, true);
@@ -505,7 +515,7 @@ function trainWing(g) {
     assert.equal(s.teams[0].queue[0].id, id);
     g.Sim.step(s, g.Sim.catalog[id].time);
   }
-  g.press("KeyR"); // Refresh the HUD and verify the fortress tab still works.
+  g.press("KeyW"); // Prism now lives in the direct fire and artillery tab.
   assert.ok(g.$("#cards").children.some(b => b.dataset.id === "prism"));
   assert.equal(g.Sim.raidReady(s, 0).length, 2);
   assert.equal(Number(g.$("#raidCount").textContent), 2);
